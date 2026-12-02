@@ -1,0 +1,82 @@
+@model GeneralDiscoveryPage
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var filter = Model.Filter;
+    string Link(int peerPage, int expertPage, bool clear = false)
+    {
+        var values = new Dictionary<string, string?>();
+        foreach (var name in new[] { "lang", "theme", "wave" })
+            if (Context.Request.Query.TryGetValue(name, out var value)) values[name] = value.ToString();
+        if (!clear)
+        {
+            values["search"] = filter.Search;
+            values["categoryId"] = filter.CategoryId?.ToString();
+            values["skillId"] = filter.SkillId?.ToString();
+            values["level"] = filter.Level?.ToString();
+            values["sort"] = filter.Sort.ToString();
+            values["page"] = peerPage.ToString();
+            values["expertPage"] = expertPage.ToString();
+        }
+        return QueryHelpers.AddQueryString("/skill-partners.html", values);
+    }
+}
+@section Head {
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find Partners - Skills Swap</title>
+    <link rel="stylesheet" href="/css/shared.css" /><link rel="stylesheet" href="/css/partners.css" />
+    <script src="/js/site-preferences-init.js"></script>
+    <link rel="stylesheet" href="/css/site-preferences.css" /><link rel="stylesheet" href="/css/responsive-refinements.css" />
+    <link rel="stylesheet" href="/css/brand.css" /><link rel="stylesheet" href="/css/interface-polish.css" />
+}
+<partial name="_Navigation" />
+<main class="partners-section"><div class="container discovery-shell">
+    <header class="partners-header animate-fade-rise"><h1>Find Partners</h1><p>Find peer teachers and verified experts by name or skill.</p></header>
+    @if (Model.IsVisitor)
+    {
+        <section class="discovery-empty"><h2>Sign in to find learning partners</h2>
+            <a class="btn btn-primary" href="@QueryHelpers.AddQueryString("/login.html", "returnUrl", Link(1, 1, true))">Log in</a></section>
+    }
+    else
+    {
+        @if (ViewData["DiscoveryNotice"] is string notice) { <p class="discovery-empty compact" role="status">@notice</p> }
+        <form method="get" action="/skill-partners.html" class="discovery-filters general-discovery-filters" data-live-discovery aria-label="Filter results">
+            @foreach (var name in new[] { "lang", "theme", "wave" })
+            { @if (Context.Request.Query.TryGetValue(name, out var preference)) { <input type="hidden" name="@name" value="@preference" /> } }
+            <div class="filter-field filter-search"><label for="partner-search">Name or skill</label><input id="partner-search" name="search" maxlength="150" value="@filter.Search" /></div>
+            <div class="filter-field"><label for="partner-category">Category</label><select id="partner-category" name="categoryId"><option value="">All categories</option>
+                @foreach (var option in Model.Categories) { <option value="@option.Id" selected="@(filter.CategoryId == option.Id)">@option.Name</option> }
+            </select></div>
+            <div class="filter-field"><label for="partner-skill">Skill</label><select id="partner-skill" name="skillId"><option value="">All skills</option>
+                @foreach (var option in Model.Skills) { <option value="@option.Id" selected="@(filter.SkillId == option.Id)">@option.Name</option> }
+            </select></div>
+            <div class="filter-field"><label for="partner-level">Teaching level</label><select id="partner-level" name="level"><option value="">All levels</option>
+                @foreach (var level in Enum.GetValues<SkillLevel>()) { <option value="@level" selected="@(filter.Level == level)">@level</option> }
+            </select></div>
+            <a class="btn btn-outline discovery-clear" href="@Link(1, 1, true)">Clear filters</a>
+            <noscript><button type="submit" class="btn btn-primary">Search</button></noscript>
+        </form>
+        <div data-discovery-results>
+        @foreach (var (title, results, expert) in new[] { ("Learning partners", Model.Partners, false), ("Verified experts", Model.Experts, true) })
+        {
+            <section class="discovery-results"><div class="section-heading"><h2>@title</h2><p>@results.Count results</p></div>
+                @if (results.People.Count == 0) { <p class="discovery-empty" role="status">No results. Try another search or clear the filters.</p> }
+                else { <div class="discovery-card-grid">@foreach (var person in results.People) { <partial name="_DiscoveryPersonCard" model="person" /> }</div> }
+                @if (results.Pages > 1)
+                {
+                    <nav class="discovery-pagination" aria-label="@title pages">
+                        @if (results.Page > 1) { <a href="@Link(expert ? Model.Partners.Page : results.Page - 1, expert ? results.Page - 1 : Model.Experts.Page)">Previous</a> }
+                        <span>Page @results.Page of @results.Pages</span>
+                        @if (results.Page < results.Pages) { <a href="@Link(expert ? Model.Partners.Page : results.Page + 1, expert ? results.Page + 1 : Model.Experts.Page)">Next</a> }
+                    </nav>
+                }
+            </section>
+        }
+        </div>
+        <p data-discovery-status role="status" hidden></p>
+    }
+</div></main>
+<partial name="_Footer2" />
+<script src="/js/animations.js"></script><script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script><script src="/js/interface-polish.js"></script>
+
+<script src="~/js/general-discovery.js" asp-append-version="true" defer></script>

@@ -46,24 +46,3 @@ public sealed class AdminUserStatusFormViewModel
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
 }
-
-public sealed class AdminExpertApplicationsViewModel
-{
-    public string Status { get; init; } = "all";
-    public int UnderReviewCount { get; init; }
-    public int ApprovedCount { get; init; }
-    public int NeedsInformationCount { get; init; }
-    public int RejectedCount { get; init; }
-    public IReadOnlyList<AdminExpertApplicationRowViewModel> Applications { get; init; } = [];
-}
-
-public sealed record AdminExpertApplicationRowViewModel(int Id, Guid UserId, string UserName, string Email,
-    string SkillName, string Experience, string TeachingApproach, string? PortfolioUrl, string? SampleUrl,
-    ExpertApplicationStatus Status, string? AdminReason, DateTime SubmittedAtUtc, DateTime? ReviewedAtUtc);
-
-public sealed class ExpertDecisionViewModel
-{
-    public int Id { get; set; }
-    [Required] public ExpertApplicationStatus Decision { get; set; }
-    [Required, StringLength(1500, MinimumLength = 10)] public string Reason { get; set; } = string.Empty;
-}

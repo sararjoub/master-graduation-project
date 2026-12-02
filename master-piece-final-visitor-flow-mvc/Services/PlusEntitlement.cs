@@ -15,6 +15,12 @@ public sealed class PlusEntitlement(ApplicationDbContext db, TimeProvider clock)
     public static IQueryable<Subscription> Active(ApplicationDbContext db, DateTime now) =>
         Verified(db).Where(s => s.Status == SubscriptionStatus.Active && s.StartsAtUtc <= now && now < s.EndsAtUtc);
 
+    public Task<bool> HasExpiredAccessAsync(Guid member, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return Verified(db).AnyAsync(s => s.UserId == member && s.EndsAtUtc <= now, ct);
+    }
+
     public Task<bool> HasAccessAsync(Guid member, CancellationToken ct = default) =>
         Active(db, clock.GetUtcNow().UtcDateTime).AnyAsync(s => s.UserId == member, ct);
 }

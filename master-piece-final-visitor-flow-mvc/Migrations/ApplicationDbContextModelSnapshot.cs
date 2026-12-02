@@ -444,6 +444,9 @@ namespace SkillsSwap.Migrations
                         .HasMaxLength(1500)
                         .HasColumnType("nvarchar(1500)");
 
+                    b.Property<int?>("CurrentRevisionNumber")
+                        .HasColumnType("int");
+
                     b.Property<string>("Experience")
                         .IsRequired()
                         .HasMaxLength(3000)
@@ -458,6 +461,12 @@ namespace SkillsSwap.Migrations
 
                     b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("SampleUrl")
                         .HasMaxLength(500)
@@ -484,10 +493,164 @@ namespace SkillsSwap.Migrations
 
                     b.HasIndex("SkillId");
 
+                    b.HasIndex("Id", "CurrentRevisionNumber");
+
                     b.HasIndex("UserId", "SkillId")
                         .IsUnique();
 
                     b.ToTable("ExpertApplications");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertApplicationDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisplayFileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<DateTime?>("RetainUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("RevisionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId")
+                        .IsUnique()
+                        .HasFilter("[Type] = 0");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.ToTable("ExpertApplicationDocuments", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpertDocument_Metadata", "[SizeBytes] BETWEEN 1 AND 5242880 AND [Type] IN (0, 1) AND [Status] IN (0, 1, 2, 3) AND [ContentType] = 'application/pdf'");
+                        });
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertApplicationEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("ExpertApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PreviousStatus")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<long?>("RevisionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("ExpertApplicationId", "RevisionId");
+
+                    b.ToTable("ExpertApplicationEvents");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertApplicationRevision", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Experience")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)");
+
+                    b.Property<int>("ExpertApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PortfolioUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SampleUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("SubmittedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TeachingApproach")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.ToTable("ExpertApplicationRevisions", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpertRevision_Number", "[RevisionNumber] > 0");
+                        });
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.ExpertAvailability", b =>
@@ -2007,7 +2170,7 @@ namespace SkillsSwap.Migrations
                     b.HasOne("SkillsSwap.Models.Skill", "Skill")
                         .WithMany()
                         .HasForeignKey("SkillId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("SkillsSwap.Models.ApplicationUser", "User")
@@ -2016,9 +2179,66 @@ namespace SkillsSwap.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SkillsSwap.Models.ExpertApplicationRevision", "CurrentRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "CurrentRevisionNumber")
+                        .HasPrincipalKey("ExpertApplicationId", "RevisionNumber")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CurrentRevision");
+
                     b.Navigation("Skill");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertApplicationDocument", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ExpertApplicationRevision", "Revision")
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Revision");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertApplicationEvent", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ExpertApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ExpertApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ExpertApplicationRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ExpertApplicationId", "RevisionId")
+                        .HasPrincipalKey("ExpertApplicationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertApplicationRevision", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ExpertApplication", "Application")
+                        .WithMany()
+                        .HasForeignKey("ExpertApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Application");
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.ExpertAvailability", b =>

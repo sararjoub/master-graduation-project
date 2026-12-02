@@ -8,7 +8,7 @@ public enum SkillLevel { Beginner, Intermediate, Advanced }
 public enum AccessTier { Free, Plus }
 public enum PublicationStatus { Draft, Published, Archived }
 public enum RequestStatus { Pending, Accepted, Declined, Cancelled, Completed }
-public enum ExpertApplicationStatus { UnderReview, NeedsInformation, Approved, Rejected, Withdrawn }
+public enum ExpertApplicationStatus { UnderReview, NeedsInformation, Approved, Rejected, Withdrawn, Revoked }
 public enum SubscriptionStatus { Pending, Active, PastDue, Cancelled, Expired }
 public enum PaymentStatus { Pending, Paid, Failed, Refunded, Cancelled }
 public enum SessionStatus { Scheduled, Completed, Cancelled, NoShow, PendingConfirmation, Declined, Withdrawn, Expired }
@@ -80,6 +80,9 @@ public sealed class ExpertApplication
     public Guid? ReviewedByUserId { get; set; }
     public DateTime SubmittedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAtUtc { get; set; }
+    public byte[] RowVersion { get; private set; } = [];
+    public int? CurrentRevisionNumber { get; set; }
+    public ExpertApplicationRevision? CurrentRevision { get; set; }
 }
 
 public sealed class ExpertAvailability

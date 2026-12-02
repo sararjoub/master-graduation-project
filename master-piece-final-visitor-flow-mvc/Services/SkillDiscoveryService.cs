@@ -4,7 +4,7 @@ using SkillsSwap.Models;
 
 namespace SkillsSwap.Services;
 
-public sealed class SkillDiscoveryService(ApplicationDbContext db, TimeProvider? clock = null)
+public sealed partial class SkillDiscoveryService(ApplicationDbContext db, TimeProvider? clock = null, LocalExpertDocuments? localDocuments = null)
 {
     public const int PageSize = 8;
 
@@ -101,20 +101,19 @@ public sealed class SkillDiscoveryService(ApplicationDbContext db, TimeProvider?
             partner.ProfileImageUrl = SafePublicImageUrl(partner.ProfileImageUrl);
         }
 
-        var approvedExpertIds = db.ExpertApplications.AsNoTracking()
-            .Where(x => x.SkillId == skill.Id && x.Status == ExpertApplicationStatus.Approved)
+        var approvedExpertIds = ExpertEligibilityService.Eligible(db, now, localDocuments?.IsAvailable == true).Where(x => x.SkillId == skill.Id)
             .Select(x => x.UserId);
         var expertRows = basePartners.Where(x => approvedExpertIds.Contains(x.UserId))
             .Select(x => new DiscoveryPersonViewModel
             {
                 UserId = x.UserId,
+                SkillId = x.SkillId,
                 DisplayName = x.User.FullName,
                 ProfileImageUrl = x.User.ProfileImageUrl,
                 Biography = x.User.Bio,
                 SkillName = x.Skill.NameEn,
                 TeachingLevel = x.Level,
-                Experience = db.ExpertApplications.Where(a => a.UserId == x.UserId && a.SkillId == skill.Id &&
-                    a.Status == ExpertApplicationStatus.Approved).Select(a => a.Experience).FirstOrDefault(),
+                Experience = x.Experience,
                 ReviewCount = validReviews.Count(r => r.ReviewedUserId == x.UserId &&
                     r.LearningSession.LearningRequest.SkillId == skill.Id),
                 Rating = validReviews.Where(r => r.ReviewedUserId == x.UserId &&
@@ -126,7 +125,7 @@ public sealed class SkillDiscoveryService(ApplicationDbContext db, TimeProvider?
             });
         var expertCount = await expertRows.CountAsync(cancellationToken);
         var experts = await expertRows.OrderByDescending(x => x.Rating.HasValue).ThenByDescending(x => x.Rating)
-            .ThenBy(x => x.DisplayName).Take(PageSize).ToListAsync(cancellationToken);
+            .ThenBy(x => x.DisplayName).ThenBy(x => x.UserId).Take(PageSize).ToListAsync(cancellationToken);
         foreach (var expert in experts)
         {
             expert.Initials = NameFormatting.Initials(expert.DisplayName);
@@ -149,6 +148,28 @@ public sealed class SkillDiscoveryService(ApplicationDbContext db, TimeProvider?
             Partners = partners, Experts = experts, PartnerCount = partnerCount, ExpertCount = expertCount,
             RelatedSkills = related, Page = page, TotalPages = totalPages
         };
+    }
+
+    public async Task<VerifiedExpertProfile?> ExpertProfileAsync(Guid viewer, Guid expert, int skillId, CancellationToken ct)
+    {
+        if (viewer == expert) return null;
+        var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        var learnerPlus = await PlusEntitlement.Active(db, now).AnyAsync(s => s.UserId == viewer, ct);
+        var eligible = ExpertEligibilityService.Eligible(db, now, localDocuments?.IsAvailable == true);
+        var result = await db.UserSkills.AsNoTracking()
+            .Where(s => s.SkillId == skillId && s.UserId == expert && s.Intent == SkillIntent.Teach &&
+                (s.Skill.AccessTier == AccessTier.Free || learnerPlus) &&
+                eligible.Any(a => a.SkillId == s.SkillId && a.UserId == s.UserId))
+            .Select(s => new VerifiedExpertProfile(s.Skill.Slug, new DiscoveryPersonViewModel
+            {
+                UserId = s.UserId, SkillId = s.SkillId, SkillName = s.Skill.NameEn,
+                DisplayName = s.User.FullName, ProfileImageUrl = s.User.ProfileImageUrl,
+                Biography = s.User.Bio, Experience = s.Experience, TeachingLevel = s.Level, IsVerifiedExpert = true
+            }, learnerPlus)).SingleOrDefaultAsync(ct);
+        if (result is null) return null;
+        result.Person.Initials = NameFormatting.Initials(result.Person.DisplayName);
+        result.Person.ProfileImageUrl = SafePublicImageUrl(result.Person.ProfileImageUrl);
+        return result;
     }
 
     private static SkillDiscoveryViewModel CreateEmpty(int id, string name, string slug, string category,

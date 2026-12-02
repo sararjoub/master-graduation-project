@@ -17,6 +17,24 @@ builder.Services.AddScoped<SkillDiscoveryService>();
 builder.Services.AddScoped<PeerRequestService>();
 builder.Services.AddScoped<PeerSessionService>();
 builder.Services.AddScoped<PlusEntitlement>();
+builder.Services.AddOptions<ExpertDocumentOptions>().BindConfiguration("ExpertDocuments")
+    .Validate(o => o.DocumentBytes is > 0 and <= ExpertDocumentOptions.MaxDocumentBytes &&
+        o.BatchBytes >= o.DocumentBytes && o.BatchBytes <= ExpertDocumentOptions.MaxBatchBytes &&
+        (o.StorageRoot is null || Path.IsPathFullyQualified(o.StorageRoot)), "Invalid expert document configuration.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IExpertMalwareScanner, UnavailableExpertMalwareScanner>();
+builder.Services.AddSingleton<ExpertDocumentStorage>();
+builder.Services.AddScoped<ExpertDocumentService>();
+builder.Services.AddScoped<ExpertApplicationRules>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<LocalExpertDocuments>();
+builder.Services.AddSingleton<IExpertUploadReadiness>(sp => sp.GetRequiredService<LocalExpertDocuments>());
+builder.Services.AddScoped<ExpertMemberWorkflow>();
+builder.Services.AddScoped<ExpertMemberQueries>();
+builder.Services.AddScoped<ExpertAdminReview>();
+builder.Services.AddScoped<ExpertEligibilityService>();
+builder.Services.AddScoped<ExpertAdminQueries>();
+builder.Services.AddScoped<IAuthorizationHandler, ExpertReviewAuthorization>();
 builder.Services.AddScoped<SubscriptionPayments>();
 builder.Services.AddSingleton<IPaymentGateway, SimulatedPaymentGateway>();
 builder.Services.AddHostedService<ExpertCreditWorker>();
@@ -52,6 +70,8 @@ builder.Services.AddScoped<IAuthorizationHandler, MemberStateAuthorizationHandle
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, MemberAuthorizationResultHandler>();
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(ExpertReviewRequirement.Policy, policy => policy.RequireAuthenticatedUser().RequireRole("Admin")
+        .AddRequirements(new ExpertReviewRequirement()));
     options.AddPolicy(SecurityPolicies.ActiveMember, policy =>
         policy.RequireAuthenticatedUser().AddRequirements(new ActiveMemberRequirement()));
     options.AddPolicy(SecurityPolicies.CompleteProfile, policy =>
@@ -64,6 +84,10 @@ builder.Services.AddOptions<SkillsSwap.Models.VideoMeetingOptions>().BindConfigu
 var rateLimits = builder.Configuration.GetSection(AccountRateLimitOptions.SectionName).Get<AccountRateLimitOptions>() ?? new();
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("expert-member-write", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ??
+        context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
@@ -138,3 +162,5 @@ app.MapControllerRoute("areas", "{area:exists}/{controller=Dashboard}/{action=In
 app.MapControllerRoute("default", "{controller}/{action}/{id?}");
 
 app.Run();
+
+public partial class Program;

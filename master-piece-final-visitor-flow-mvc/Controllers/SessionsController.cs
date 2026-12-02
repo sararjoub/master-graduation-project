@@ -44,7 +44,12 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
     public IActionResult ExpertBooking() => View();
 
     [HttpGet("/expert-workspace.html")]
-    public IActionResult ExpertWorkspace() => View();
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ExpertWorkspace([FromServices] ExpertEligibilityService eligibility, CancellationToken ct)
+    {
+        if (User.IsInRole("Admin")) return Forbid();
+        return View(await eligibility.WorkspaceAsync(Actor, ct));
+    }
 
     [HttpGet("/session-details.html")]
     public async Task<IActionResult> SessionDetails(long id, CancellationToken ct)

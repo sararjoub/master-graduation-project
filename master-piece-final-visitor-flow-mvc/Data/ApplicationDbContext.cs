@@ -13,6 +13,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Skill> Skills => Set<Skill>();
     public DbSet<UserSkill> UserSkills => Set<UserSkill>();
     public DbSet<ExpertApplication> ExpertApplications => Set<ExpertApplication>();
+    public DbSet<ExpertApplicationRevision> ExpertApplicationRevisions => Set<ExpertApplicationRevision>();
+    public DbSet<ExpertApplicationDocument> ExpertApplicationDocuments => Set<ExpertApplicationDocument>();
+    public DbSet<ExpertApplicationEvent> ExpertApplicationEvents => Set<ExpertApplicationEvent>();
     public DbSet<ExpertAvailability> ExpertAvailabilities => Set<ExpertAvailability>();
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
@@ -28,6 +31,31 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CareerPath> CareerPaths => Set<CareerPath>();
     public DbSet<CareerPathStep> CareerPathSteps => Set<CareerPathStep>();
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ProtectExpertHistory();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ProtectExpertHistory();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void ProtectExpertHistory()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if ((entry.Entity is ExpertApplicationRevision or ExpertApplicationEvent &&
+                entry.State is EntityState.Modified or EntityState.Deleted) ||
+                (entry.Entity is ExpertApplicationDocument && (entry.State == EntityState.Deleted ||
+                 entry.State == EntityState.Modified && entry.Properties.Any(p => p.IsModified &&
+                     p.Metadata.Name is not (nameof(ExpertApplicationDocument.RetainUntilUtc) or nameof(ExpertApplicationDocument.DeletedAtUtc))))))
+                throw new InvalidOperationException("Expert verification history is immutable.");
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -37,6 +65,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         b.Entity<Skill>().HasIndex(x => x.Slug).IsUnique();
         b.Entity<UserSkill>().HasKey(x => new { x.UserId, x.SkillId, x.Intent });
         b.Entity<ExpertApplication>().HasIndex(x => new { x.UserId, x.SkillId }).IsUnique();
+        b.ConfigureExpertVerification();
         b.Entity<ExpertAvailability>().ToTable(t => t.HasCheckConstraint("CK_ExpertAvailability_Time", "[StartsAt] < [EndsAt]"));
         b.Entity<Plan>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Plan>().Property(x => x.MonthlyPrice).HasPrecision(10, 2);

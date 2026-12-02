@@ -1,0 +1,118 @@
+@model ExpertAdminDetails
+@{
+    var application = Model.Application;
+    var summary = application.Summary;
+    var current = Model.Selected?.Number == summary.RevisionNumber && Model.Selected is not null;
+    var review = current && summary.Status == ExpertApplicationStatus.UnderReview;
+    var revoke = current && summary.Status == ExpertApplicationStatus.Approved;
+}
+@section Head { <partial name="~/Views/Admin/_ExpertAdminHead.cshtml" /> }
+<div class="admin-layout">
+<partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+<main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar">☰</button><div class="wf-admin-content expert-admin">
+    <header class="wf-header">
+        <a class="btn btn-outline" asp-action="Index">Expert applications</a>
+        <h1>@summary.Skill</h1>
+        <p>@summary.Category / @summary.SubCategory · @ExpertStatusText.Label(summary.Status)</p>
+    </header>
+    @if (TempData["ExpertReviewSuccess"] is string success) { <p class="expert-notice" role="status">@success</p> }
+    @if (TempData["ExpertReviewError"] is string error) { <p class="expert-notice" role="alert">@error</p> }
+    <section class="wf-card expert-card"><h2>Applicant overview</h2>
+        <dl class="expert-review-facts">
+            <div><dt>Name</dt><dd>@Model.Name</dd></div><div><dt>Email</dt><dd><bdi>@Model.Email</bdi></dd></div>
+            <div><dt>Account</dt><dd>@Model.AccountStatus</dd></div>
+            <div><dt>Email verification</dt><dd>@(Model.EmailConfirmed ? "Verified" : "Unverified")</dd></div>
+            <div><dt>Profile</dt><dd>@(Model.ProfileComplete ? "Complete" : "Incomplete")</dd></div>
+            <div><dt>Membership</dt><dd>@(application.HasPlus ? "Plus active" : "No active paid Plus")</dd></div>
+            <div><dt>Teach Skill</dt><dd>@(application.HasEligibleSkill ? "Eligible" : "Unavailable")</dd></div>
+            <div><dt>Latest submission</dt><dd><partial name="_ExpertLocalDate" model="summary.SubmittedAtUtc" /></dd></div>
+            @if (summary.LatestDecisionAtUtc is DateTime decision)
+            { <div><dt>Latest decision</dt><dd><partial name="_ExpertLocalDate" model="decision" /></dd></div> }
+        </dl>
+        @if (application.Feedback is not null) { <p class="expert-text">@application.Feedback</p> }
+    </section>
+    <section class="wf-card expert-card"><h2>Revision history</h2>
+        @if (application.Revisions.Count == 0) { <p>No recorded revision is available to review.</p> }
+        else
+        {
+            <nav class="expert-review-links" aria-label="Revisions">
+            @foreach (var revision in application.Revisions)
+            {
+                <a class="btn btn-outline" asp-action="Details" asp-route-id="@summary.Id" asp-route-revision="@revision.Number"
+                   aria-current="@(revision.Number == Model.Selected?.Number ? "page" : null)">Revision @revision.Number @(revision.Number == summary.RevisionNumber ? "· Current" : "")</a>
+            }
+            </nav>
+        }
+    </section>
+    @if (Model.Selected is { } selected)
+    {
+        <section class="wf-card expert-card"><h2>Professional background · revision @selected.Number</h2>
+            <p><partial name="_ExpertLocalDate" model="selected.Timestamp" /></p>
+            <h3>Experience</h3><p class="expert-text">@selected.Experience</p>
+            <h3>Teaching approach</h3><p class="expert-text">@selected.TeachingApproach</p>
+            @if (selected.PortfolioUrl is not null) { <p class="expert-text">Portfolio · @selected.PortfolioUrl</p> }
+            @if (selected.WorkSampleUrl is not null) { <p class="expert-text">Work sample · @selected.WorkSampleUrl</p> }
+        </section>
+        <section class="wf-card expert-card"><h2>Supporting documents</h2>
+            <partial name="_ExpertDocuments" model="selected.Documents" />
+        </section>
+    }
+    <section class="wf-card expert-card"><h2>Decision timeline</h2>
+        @if (Model.Events.Count == 0) { <p>No recorded events are available.</p> }
+        else
+        {
+            <ol class="expert-review-timeline">
+                @foreach (var item in Model.Events)
+                {
+                    <li><strong>@ExpertStatusText.Event(item.Type)</strong> · @item.Actor · <partial name="_ExpertLocalDate" model="item.Time" />
+                        @if (item.Revision.HasValue) { <span> · Revision @item.Revision</span> }
+                        @if (item.Reason is not null) { <p class="expert-text">@item.Reason</p> }
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+    @if (review || revoke)
+    {
+        <section class="wf-card expert-card"><h2>Review actions</h2>
+        @if (review)
+        {
+            @foreach (var (action, heading, hint) in new[] {
+                (ExpertApplicationEventType.Approved, "Approve this skill", "Confirms qualification for this skill. All required documents must be clean and available."),
+                (ExpertApplicationEventType.NeedsInformation, "Request more information", "The applicant receives your instructions and can submit a new revision."),
+                (ExpertApplicationEventType.Rejected, "Reject this application", "The applicant receives your reason and may reapply.") })
+            {
+                var reasonId = $"reason-{action}";
+                <details><summary>@heading</summary>
+                    <p>@hint</p>
+                    <form class="expert-decision" asp-action="Decide" asp-route-id="@summary.Id" method="post">
+                        <input type="hidden" name="Decision" value="@action" />
+                        <input type="hidden" name="RevisionNumber" value="@summary.RevisionNumber" />
+                        <input type="hidden" name="Version" value="@application.Version" />
+                        <label for="@reasonId">@(action == ExpertApplicationEventType.Approved ? "Approval note (optional)" : "Reason or instructions (required)")</label>
+                        <textarea id="@reasonId" name="Reason" class="form-textarea" rows="3" maxlength="1500"
+                                  minlength="@(action == ExpertApplicationEventType.Approved ? null : "10")" required="@(action != ExpertApplicationEventType.Approved)"></textarea>
+                        <button type="submit" class="btn btn-primary">Confirm decision</button>
+                    </form>
+                </details>
+            }
+        }
+        else
+        {
+            <details><summary>Revoke approval</summary>
+                <p>Revokes this skill qualification and preserves the approval history. Reinstatement requires a new submission.</p>
+                <form class="expert-decision" asp-action="Revoke" asp-route-id="@summary.Id" method="post">
+                    <input type="hidden" name="RevisionNumber" value="@summary.RevisionNumber" />
+                    <input type="hidden" name="Version" value="@application.Version" />
+                    <label for="revoke-reason">Revocation reason (required)</label>
+                    <textarea id="revoke-reason" name="Reason" class="form-textarea" rows="3" minlength="10" maxlength="1500" required></textarea>
+                    <label><input type="checkbox" name="ConfirmRevocation" value="true" required /> I confirm revocation for this skill.</label>
+                    <button type="submit" class="btn btn-primary">Confirm revocation</button>
+                </form>
+            </details>
+        }
+        </section>
+    }
+</div></main></div>
+<script src="~/Admin/admin-js/admin-shared.js"></script>
+<script src="~/js/membership-dates.js"></script>

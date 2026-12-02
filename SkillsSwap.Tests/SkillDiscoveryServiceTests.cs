@@ -58,16 +58,136 @@ public sealed class SkillDiscoveryServiceTests
     [InlineData(ExpertApplicationStatus.NeedsInformation,false)]
     [InlineData(ExpertApplicationStatus.Rejected,false)]
     [InlineData(ExpertApplicationStatus.Withdrawn,false)]
+    [InlineData(ExpertApplicationStatus.Revoked,false)]
     public async Task Only_approved_skill_specific_experts_appear(ExpertApplicationStatus status,bool expected)
     {
         await using var db=CreateDb(); var data=await SeedCatalogueAsync(db);
         var learner=await AddMemberAsync(db,"Learner"); var expert=await AddMemberAsync(db,"Expert");
         db.UserSkills.Add(new(){UserId=expert.Id,SkillId=data.Skill.Id,Intent=SkillIntent.Teach,Level=SkillLevel.Advanced});
-        db.ExpertApplications.Add(new(){UserId=expert.Id,SkillId=data.Skill.Id,Status=status,Experience="Real experience",TeachingApproach="Practice"});
-        await db.SaveChangesAsync();
+        await AddQualificationAsync(db, expert, data.Skill, status);
+        await AddPaidPlusAsync(db, expert, DateTime.UtcNow);
         var result=await new SkillDiscoveryService(db).DiscoverAsync(data.Skill.Slug,learner.Id,new());
         Assert.Equal(expected,result!.Experts.Any(x=>x.UserId==expert.Id));
     }
+
+    [Theory]
+    [InlineData("valid", true)]
+    [InlineData("legacy", false)]
+    [InlineData("basic", false)]
+    [InlineData("expired", false)]
+    [InlineData("unpaid", false)]
+    [InlineData("future", false)]
+    [InlineData("renewed", true)]
+    [InlineData("suspended", false)]
+    [InlineData("closed", false)]
+    [InlineData("unconfirmed", false)]
+    [InlineData("incomplete", false)]
+    [InlineData("non-member", false)]
+    [InlineData("removed", false)]
+    [InlineData("restored", true)]
+    [InlineData("draft", false)]
+    [InlineData("category", false)]
+    [InlineData("subcategory", false)]
+    public async Task Current_service_eligibility_is_separate_from_approval(string scenario, bool expected)
+    {
+        var now = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        await using var db = CreateDb();
+        var catalogue = await SeedCatalogueAsync(db);
+        var expert = await AddMemberAsync(db, "Expert");
+        var teacher = new UserSkill { UserId = expert.Id, SkillId = catalogue.Skill.Id, Intent = SkillIntent.Teach };
+        if (scenario != "removed") db.UserSkills.Add(teacher);
+        if (scenario == "restored")
+        {
+            await db.SaveChangesAsync();
+            db.UserSkills.Remove(teacher);
+            await db.SaveChangesAsync();
+            db.UserSkills.Add(teacher);
+        }
+        if (scenario == "legacy")
+        {
+            db.ExpertApplications.Add(new ExpertApplication { UserId = expert.Id, SkillId = catalogue.Skill.Id,
+                Status = ExpertApplicationStatus.Approved });
+            await db.SaveChangesAsync();
+        }
+        else await AddQualificationAsync(db, expert, catalogue.Skill, ExpertApplicationStatus.Approved);
+        if (scenario != "basic")
+        {
+            var payment = await AddPaidPlusAsync(db, expert, now);
+            if (scenario == "expired" || scenario == "renewed") payment.Subscription.EndsAtUtc = now;
+            if (scenario == "future") payment.Subscription.StartsAtUtc = now.AddMinutes(1);
+            if (scenario == "unpaid") payment.Status = PaymentStatus.Pending;
+            if (scenario == "renewed") await AddPaidPlusAsync(db, expert, now);
+        }
+        if (scenario == "suspended") expert.Status = AccountStatus.Suspended;
+        if (scenario == "closed") expert.Status = AccountStatus.Closed;
+        if (scenario == "unconfirmed") expert.EmailConfirmed = false;
+        if (scenario == "incomplete") expert.IsProfileComplete = false;
+        if (scenario == "non-member") db.UserRoles.Remove(await db.UserRoles.SingleAsync(r => r.UserId == expert.Id));
+        if (scenario == "draft") catalogue.Skill.Status = PublicationStatus.Draft;
+        if (scenario == "category") catalogue.Category.IsActive = false;
+        if (scenario == "subcategory") catalogue.SubCategory.IsActive = false;
+        await db.SaveChangesAsync();
+        var service = new ExpertEligibilityService(db, new FixedTime(now));
+        Assert.Equal(expected, await service.CanProvideAsync(expert.Id, catalogue.Skill.Id));
+        Assert.False(await service.CanProvideAsync(expert.Id, catalogue.OtherSkill.Id));
+        Assert.Equal(ExpertApplicationStatus.Approved, (await db.ExpertApplications.SingleAsync()).Status);
+    }
+
+    private static async Task AddQualificationAsync(ApplicationDbContext db, ApplicationUser expert, Skill skill, ExpertApplicationStatus status)
+    {
+        var application = new ExpertApplication { UserId = expert.Id, SkillId = skill.Id, Status = status };
+        db.Add(application);
+        await db.SaveChangesAsync();
+        var revision = new ExpertApplicationRevision { ExpertApplicationId = application.Id, RevisionNumber = 1,
+            SubmittedByUserId = expert.Id, Experience = "Private experience", TeachingApproach = "Private teaching" };
+        db.Add(revision);
+        await db.SaveChangesAsync();
+        application.CurrentRevisionNumber = 1;
+        db.Add(new ExpertApplicationEvent { ExpertApplicationId = application.Id, RevisionId = revision.Id, ActorUserId = expert.Id,
+            Type = ExpertApplicationEventType.Approved, NewStatus = ExpertApplicationStatus.Approved });
+        db.AddRange(Enum.GetValues<ExpertDocumentType>().Select(type => new ExpertApplicationDocument
+        {
+            Id = Guid.NewGuid(), RevisionId = revision.Id, Type = type, DisplayFileName = "Synthetic.pdf",
+            StorageKey = Guid.NewGuid().ToString("N"), SizeBytes = 100, Status = ExpertDocumentStatus.Clean
+        }));
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Paid_learner_entitlement_is_checked_by_both_discovery_and_direct_expert_profile()
+    {
+        await using var db = CreateDb();
+        var catalogue = await SeedCatalogueAsync(db);
+        var expert = await AddMemberAsync(db, "Expert");
+        var learner = await AddMemberAsync(db, "Learner");
+        var now = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        catalogue.Skill.AccessTier = AccessTier.Plus;
+        db.UserSkills.Add(new UserSkill { UserId = expert.Id, SkillId = catalogue.Skill.Id, Intent = SkillIntent.Teach });
+        await AddQualificationAsync(db, expert, catalogue.Skill, ExpertApplicationStatus.Approved);
+        await AddPaidPlusAsync(db, expert, now);
+        var service = new SkillDiscoveryService(db, new FixedTime(now));
+        Assert.Null(await service.DiscoverAsync(catalogue.Skill.Slug, learner.Id, new()));
+        Assert.Null(await service.ExpertProfileAsync(learner.Id, expert.Id, catalogue.Skill.Id, default));
+        await AddPaidPlusAsync(db, learner, now);
+        Assert.Single((await service.DiscoverAsync(catalogue.Skill.Slug, learner.Id, new()))!.Experts);
+        Assert.NotNull(await service.ExpertProfileAsync(learner.Id, expert.Id, catalogue.Skill.Id, default));
+    }
+
+    private static async Task<Payment> AddPaidPlusAsync(ApplicationDbContext db, ApplicationUser expert, DateTime now)
+    {
+        var plan = await db.Plans.SingleOrDefaultAsync(p => p.Code == SubscriptionTerms.Plus);
+        var payment = new Payment { Amount = 10, Status = PaymentStatus.Paid, Subscription = new Subscription
+        {
+            UserId = expert.Id, Plan = plan ?? new Plan { Code = SubscriptionTerms.Plus },
+            Status = SubscriptionStatus.Active, StartsAtUtc = now, EndsAtUtc = now.AddDays(1)
+        } };
+        db.Add(payment);
+        await db.SaveChangesAsync();
+        return payment;
+    }
+
+    private sealed class FixedTime(DateTime utc) : TimeProvider
+    { public override DateTimeOffset GetUtcNow() => new(utc); }
 
     [Fact]
     public async Task Approval_for_another_skill_does_not_verify_candidate()

@@ -7,19 +7,28 @@
     var categoriesActive = ViewContext.RouteData.Values["controller"] as string == "Skills" &&
         ViewContext.RouteData.Values["action"] as string is "Categories" or "CategoryOverview" or "SubCategory" or "SkillDetails" or "TechnologyCategory";
     var navigationInitials = NameFormatting.Initials(navigationUser?.FullName);
+    var discoverySkill = ViewData.Model switch
+    {
+        SkillDetailsViewModel skill => skill.Slug,
+        SkillDiscoveryViewModel discovery => discovery.SkillSlug,
+        VerifiedExpertProfile expert => expert.SkillSlug,
+        _ => null
+    };
+    var findPartnersUrl = string.IsNullOrWhiteSpace(discoverySkill) ? "/skill-partners.html" :
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/skill-partners.html", "skillSlug", discoverySkill);
 }
 <nav class="navbar navbar-authed">
     <div class="navbar-container">
         
         <!-- الشعار -->
-        <a href="home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
+        <a href="/home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
 
         <!-- روابط التنقل -->
         <div class="navbar-links">
-            <a href="home.html" class="navbar-link">Home</a>
-            <a href="categories.html" class="navbar-link @(categoriesActive ? "active" : "")" aria-current="@(categoriesActive ? "page" : null)">Categories</a>
-            <a href="career-path.html" class="navbar-link">Career Path</a>
-            <a href="skill-partners.html" class="navbar-link">Find Partners</a>
+            <a href="/home.html" class="navbar-link">Home</a>
+            <a href="/categories.html" class="navbar-link @(categoriesActive ? "active" : "")" aria-current="@(categoriesActive ? "page" : null)">Categories</a>
+            <a href="/career-path.html" class="navbar-link">Career Path</a>
+            <a href="@findPartnersUrl" class="navbar-link">Find Partners</a>
         </div>
 
         <!-- الإجراءات: إشعارات + رسائل + Avatar -->
@@ -50,19 +59,19 @@
                     
                     <div class="dropdown-divider"></div> @await Html.PartialAsync("_ProfileMembership", "links")
                     
-                    <a href="profile.html" class="dropdown-item">
+                    <a href="/profile.html" class="dropdown-item">
                         <span class="dropdown-icon">👤</span>
                         My Profile
                     </a>
-                    <a href="dashboard.html" class="dropdown-item">
+                    <a href="/dashboard.html" class="dropdown-item">
                         <span class="dropdown-icon">📊</span>
                         Dashboard
                     </a>
-                    <a href="my-skills.html" class="dropdown-item">
+                    <a href="/my-skills.html" class="dropdown-item">
                         <span class="dropdown-icon">🎯</span>
                         My Skills
                     </a>
-                    <a href="swap-requests.html" class="dropdown-item">
+                    <a href="/swap-requests.html" class="dropdown-item">
                         <span class="dropdown-icon">🔄</span>
                         Swap Requests
                     </a>

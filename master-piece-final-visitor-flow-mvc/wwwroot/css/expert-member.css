@@ -1,0 +1,60 @@
+.expert-member { max-width: 1040px; }
+.expert-sections, .expert-list { display: grid; gap: 1rem; }
+.expert-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.expert-card { display: grid; gap: .65rem; align-content: start; padding: clamp(1rem, 3vw, 1.75rem); min-width: 0; }
+.expert-card :is(h2,h3,p) { margin: 0; }
+.expert-card .wf-badge { justify-self: start; }
+.expert-card .btn { justify-self: start; }
+.expert-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: .9rem; }
+.expert-fields > div { min-width: 0; }
+.expert-card .form-label { margin-top: .35rem; }
+.expert-hint { font-size: .92rem; }
+.expert-notice, .expert-validation:not(:empty) {
+    border: 1px solid #9c82f5; border-radius: .85rem; padding: .8rem 1rem; margin-block: .75rem;
+    border-inline-start-width: .28rem;
+}
+.expert-validation.validation-summary-valid, .expert-member [hidden] { display: none; }
+.expert-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.expert-document { overflow-wrap: anywhere; margin-block: .3rem; }
+.expert-card details { border: 1px solid #9488ae75; border-radius: .85rem; padding: .85rem; }
+.expert-card details[open] > summary { margin-bottom: .75rem; }
+.expert-card details > :is(h3,p,ul,form) { margin-block: .65rem; }
+.expert-card summary { cursor: pointer; font-weight: 600; }
+.expert-card :focus-visible, .expert-member a:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 3px; }
+.expert-card input[type=file] { width: 100%; }
+.expert-card [data-file-list] ul { padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
+.expert-card [data-file-list] button { margin-inline-start: .45rem; text-decoration: underline; }
+.expert-member .expert-card :is(a:not(.btn), button:disabled) { overflow-wrap: anywhere; }
+.expert-member .btn:disabled { opacity: .62; cursor: not-allowed; }
+.expert-checklist, .expert-documents { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.expert-checklist li, .expert-document-row { display: flex; gap: .65rem; flex-wrap: wrap; align-items: center; min-width: 0; border: 1px solid #9488ae75; border-radius: .65rem; padding: .6rem .8rem; }
+.expert-document-row { justify-content: space-between; overflow-wrap: anywhere; }
+.expert-document-row > div { min-width: 0; flex: 1 1 12rem; }
+.expert-document-row .btn { white-space: nowrap; }
+.expert-counter { font-size: .85rem; justify-self: end; margin-block-end: .5rem; }
+.expert-actions, .expert-public-identity { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+.expert-public-identity img { inline-size:4rem; block-size:4rem; border-radius:50%; object-fit:cover; }
+.expert-card .expert-workspace-facts { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.75rem; margin:0; }
+.expert-workspace-facts > div { padding:.55rem .7rem; border:1px solid #9488ae75; border-radius:.65rem; }
+.expert-workspace-facts dt { font-weight:600; }
+.expert-workspace-facts dd { margin-inline:0; margin-block:.25rem 0; }
+@media(max-width:600px) {
+    .expert-card .expert-workspace-facts { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .expert-workspace-facts > div:last-child { grid-column:1 / -1; }
+}
+.expert-limitations { padding-inline-start:1.2rem; margin:0; }
+.skill-manager { scroll-margin-top:6rem; }
+.skill-manager [hidden] { display:none; }
+.member-skill-row { padding:.85rem; border:1px solid #9488ae75; border-radius:.65rem; display:grid; gap:.55rem; }
+.member-skill-form { display:grid; gap:.6rem; }
+.member-skill-form label { display:grid; gap:.3rem; }
+.member-skill-form .btn { justify-self:start; }
+.expert-workspace-facts { width:100%; }
+.expert-workspace-facts > div { min-width:0; overflow-wrap:break-word; }
+.expert-workspace-facts > div:last-child dt { max-inline-size:25ch; }
+@media(max-width:400px) { .expert-card .expert-workspace-facts { gap:.45rem; } }
+.expert-tracking { margin-block-end: .75rem; }
+.expert-sections[data-expert-form] { counter-reset: expert-step; }
+.expert-sections[data-expert-form] section h2 { display: flex; align-items: center; gap: .55rem; }
+.expert-sections[data-expert-form] section h2::before { counter-increment: expert-step; content: counter(expert-step); display: inline-grid; place-items: center; inline-size: 1.7rem; block-size: 1.7rem; border: 1px solid #9488ae; border-radius: 50%; font-size: .85rem; flex: none; }
+.expert-card [data-file-list] .expert-file-remove { margin-block:.25rem; padding:.35rem .65rem; text-decoration:none; }

@@ -1,0 +1,27 @@
+@model VerifiedExpertProfile
+@{ ViewData["Title"] = $"{Model.Person.DisplayName} · Verified Expert"; ViewData["BodyClass"] = "wf-page"; }
+@section Head { <partial name="~/Views/ExpertApplications/_ExpertHead.cshtml" /> }
+<partial name="_Navigation" />
+<main class="wf-section"><div class="wf-container expert-member expert-sections">
+    <header class="wf-header">
+        <a class="btn btn-outline" asp-action="SkillPartners" asp-route-skillSlug="@Model.SkillSlug">Back to learning options</a>
+        <h1>@Model.Person.DisplayName</h1>
+        <p class="wf-badge">Verified expert for @Model.Person.SkillName</p>
+    </header>
+    <section class="wf-card expert-card">
+        <div class="expert-public-identity">
+            @if (Model.Person.ProfileImageUrl is { } photo)
+            { <img src="@photo" alt="Profile photo of @Model.Person.DisplayName" /> }
+            else { <span class="avatar avatar-md" aria-hidden="true">@Model.Person.Initials</span> }
+            <div><h2>@Model.Person.SkillName</h2><p>Teaching level · @Model.Person.TeachingLevel</p></div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Person.Biography)) { <h3>About</h3><p class="expert-text">@Model.Person.Biography</p> }
+        @if (!string.IsNullOrWhiteSpace(Model.Person.Experience)) { <h3>Public teaching experience</h3><p class="expert-text">@Model.Person.Experience</p> }
+    </section>
+    <section class="wf-card expert-card">
+        <h2>Expert services</h2><p>Expert session booking is not available yet. Booking will require a Plus membership.</p>
+        @if (!Model.LearnerHasPlus) { <a class="btn btn-outline" href="/pricing.html">View Plus plans</a> }
+    </section>
+</div></main>
+<partial name="_Footer2" />
+<partial name="~/Views/ExpertApplications/_ExpertScripts.cshtml" />

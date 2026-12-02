@@ -71,7 +71,16 @@ public sealed class SkillDiscoveryQuery
     public SkillLevel? Level { get; set; }
     public DiscoverySort Sort { get; set; } = DiscoverySort.Newest;
     public int Page { get; set; } = 1;
+    public int ExpertPage { get; set; } = 1;
+    public int? CategoryId { get; set; }
+    public int? SkillId { get; set; }
 }
+
+public sealed record DiscoveryFilterOption(int Id, string Name);
+public sealed record DiscoveryTeachingSkill(int Id, string Name, string Slug, SkillLevel Level);
+public sealed record DiscoverySection(int Count, int Page, int Pages, List<DiscoveryPersonViewModel> People);
+public sealed record GeneralDiscoveryPage(SkillDiscoveryQuery Filter, List<DiscoveryFilterOption> Categories,
+    List<DiscoveryFilterOption> Skills, DiscoverySection Partners, DiscoverySection Experts, bool IsVisitor = false);
 
 public sealed class SkillDiscoveryViewModel
 {
@@ -98,6 +107,7 @@ public sealed class SkillDiscoveryViewModel
 
 public sealed class DiscoveryPersonViewModel
 {
+    public IReadOnlyList<DiscoveryTeachingSkill> TeachingSkills { get; set; } = [];
     public long? PendingPeerRequestId { get; set; }
     public long? AcceptedRelationshipId { get; set; }
     public int SkillId { get; set; }

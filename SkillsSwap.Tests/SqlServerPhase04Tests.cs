@@ -37,19 +37,21 @@ public sealed class SqlServerAutomaticCompletionFactAttribute : FactAttribute
 public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
 {
     private const string Connection = "Server=localhost;Database=SkillsSwap_Phase04_Integration;Integrated Security=True;TrustServerCertificate=True";
+    private const string CurrentConnection = "Server=localhost;Database=SkillsSwap_Phase07B_Integration;Integrated Security=True;TrustServerCertificate=True";
 
-    private static async Task<SqlConnection> OpenAsync()
+    private static async Task<SqlConnection> OpenAsync(bool currentSchema = false)
     {
-        var connection = new SqlConnection(Connection);
+        var connection = new SqlConnection(currentSchema ? CurrentConnection : Connection);
         try
         {
             await connection.OpenAsync();
             await using var guard = connection.CreateCommand();
             guard.CommandText = """
-                IF DB_NAME() <> N'SkillsSwap_Phase04_Integration'
+                IF DB_NAME() <> @target
                    OR CAST(SERVERPROPERTY('ServerName') AS nvarchar(128)) <> N'DESKTOP-70O9F5H'
                     THROW 51000, 'Integration database allowlist mismatch', 1;
                 """;
+            guard.Parameters.AddWithValue("@target", currentSchema ? "SkillsSwap_Phase07B_Integration" : "SkillsSwap_Phase04_Integration");
             await guard.ExecuteNonQueryAsync();
             return connection;
         }
@@ -279,7 +281,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
     [SqlServerAutomaticCompletionFact]
     public async Task Direct_peer_lifecycle_persists_requests_completion_reviews_and_closure()
     {
-        await using var connection = await OpenAsync();
+        await using var connection = await OpenAsync(currentSchema: true);
         await using var db = Context(connection);
         var learner = Guid.NewGuid();
         var teacher = Guid.NewGuid();
@@ -303,7 +305,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
 
         async Task<string?> Act(Guid actor, string action, long? session = null, long? item = null, SessionScheduleInput? input = null)
         {
-            await using var workerConnection = await OpenAsync();
+            await using var workerConnection = await OpenAsync(currentSchema: true);
             await using var worker = Context(workerConnection);
             return await new PeerSessionService(worker, clock).ChangeAsync(relationship.Id, session, item, actor, action, input ?? new(), default);
         }
@@ -337,7 +339,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             Assert.Contains(race, error => error?.Contains("overlaps", StringComparison.Ordinal) == true);
             var firstId = await db.LearningSessions.Where(s => s.LearningRequestId == relationship.Id).Select(s => s.Id).SingleAsync();
             Assert.Equal(SessionStatus.Scheduled, (await ReadSession(firstId)).Status);
-            await using (var crossConnection = await OpenAsync())
+            await using (var crossConnection = await OpenAsync(currentSchema: true))
             {
                 await using var crossContext = Context(crossConnection);
                 var conflict = await new PeerSessionService(crossContext, clock).ChangeAsync(
@@ -346,7 +348,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             }
             var reverseSlot = new SessionScheduleInput { Title = "Reverse role fixture", Objectives = "Practice the skill",
                 TimeZoneId = "UTC", LocalStart = "2090-01-02T15:00", DurationMinutes = 30 };
-            await using (var reverseConnection = await OpenAsync())
+            await using (var reverseConnection = await OpenAsync(currentSchema: true))
             {
                 await using var reverseContext = Context(reverseConnection);
                 Assert.Null(await new PeerSessionService(reverseContext, clock).ChangeAsync(
@@ -387,7 +389,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             Assert.NotNull(await Act(learner, "complete", secondId));
             async Task<bool> Complete(long requestId, long sessionId)
             {
-                await using var sql = await OpenAsync();
+                await using var sql = await OpenAsync(currentSchema: true);
                 await using var worker = Context(sql);
                 return await new PeerSessionService(worker, clock).CompleteDueSessionAsync(requestId, sessionId, default);
             }
@@ -497,7 +499,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             Assert.IsType<NotFoundResult>(await controller.Change(relationship.Id, secondId, null, "review", new() { Rating = 1 }, default));
             Assert.IsType<BadRequestResult>(await controller.Change(relationship.Id, secondId, null, "confirm", new(), default));
 
-            await using var reopenedConnection = await OpenAsync();
+            await using var reopenedConnection = await OpenAsync(currentSchema: true);
             await using var reopenedContext = Context(reopenedConnection);
             var reopened = await new PeerRequestService(reopenedContext).CreateAsync(learner,
                 new PeerRequestInput { TeacherId = teacher, SkillId = skill.Id, Message = "After closure" }, default);
@@ -508,7 +510,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             reverseSlot.LocalStart = "2090-01-05T15:00";
             async Task<string?> RaceClosure(string action)
             {
-                await using var sql = await OpenAsync();
+                await using var sql = await OpenAsync(currentSchema: true);
                 await using var context = Context(sql);
                 if (Interlocked.Increment(ref closureReady) == 2) closureGate.TrySetResult();
                 await closureGate.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -546,7 +548,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
                 var workerServices = new ServiceCollection();
                 workerServices.AddLogging();
                 workerServices.AddSingleton<TimeProvider>(restartClock);
-                workerServices.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(Connection));
+                workerServices.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(CurrentConnection));
                 workerServices.AddScoped<PeerSessionService>();
                 await using var workerProvider = workerServices.BuildServiceProvider();
                 using var worker = new SessionCompletionWorker(workerProvider.GetRequiredService<IServiceScopeFactory>(),
@@ -577,7 +579,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
 
                 async Task<string?> RaceEnd()
                 {
-                    await using var sql = await OpenAsync();
+                    await using var sql = await OpenAsync(currentSchema: true);
                     await using var workerDb = Context(sql);
                     return await new PeerSessionService(workerDb, restartClock)
                         .ChangeAsync(recoveryRequest.Id, null, null, learner, "end", new(), default);

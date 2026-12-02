@@ -81,31 +81,4 @@ public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<Appl
         return result.Succeeded;
     }
 
-    public async Task<AdminExpertApplicationsViewModel> GetExpertApplicationsAsync(string? status)
-    {
-        status=(status ?? "all").ToLowerInvariant();
-        var query=db.ExpertApplications.AsNoTracking();
-        if(Enum.TryParse<ExpertApplicationStatus>(status,true,out var parsed)) query=query.Where(x=>x.Status==parsed);
-        return new AdminExpertApplicationsViewModel
-        {
-            Status=status,
-            UnderReviewCount=await db.ExpertApplications.CountAsync(x=>x.Status==ExpertApplicationStatus.UnderReview),
-            ApprovedCount=await db.ExpertApplications.CountAsync(x=>x.Status==ExpertApplicationStatus.Approved),
-            NeedsInformationCount=await db.ExpertApplications.CountAsync(x=>x.Status==ExpertApplicationStatus.NeedsInformation),
-            RejectedCount=await db.ExpertApplications.CountAsync(x=>x.Status==ExpertApplicationStatus.Rejected),
-            Applications=await query.OrderByDescending(x=>x.SubmittedAtUtc).Select(x=>new AdminExpertApplicationRowViewModel(
-                x.Id,x.UserId,x.User.FullName,x.User.Email ?? string.Empty,x.Skill.NameEn,x.Experience,x.TeachingApproach,
-                x.PortfolioUrl,x.SampleUrl,x.Status,x.AdminReason,x.SubmittedAtUtc,x.ReviewedAtUtc)).ToListAsync()
-        };
-    }
-
-    public async Task<string> DecideExpertApplicationAsync(ExpertDecisionViewModel model, Guid adminId)
-    {
-        if(model.Decision is not (ExpertApplicationStatus.Approved or ExpertApplicationStatus.NeedsInformation or ExpertApplicationStatus.Rejected)) return "InvalidDecision";
-        var application=await db.ExpertApplications.SingleOrDefaultAsync(x=>x.Id==model.Id);
-        if(application is null) return "NotFound";
-        application.Status=model.Decision; application.AdminReason=model.Reason.Trim();
-        application.ReviewedByUserId=adminId; application.ReviewedAtUtc=DateTime.UtcNow;
-        await db.SaveChangesAsync(); return "Success";
-    }
 }

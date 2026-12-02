@@ -9,7 +9,7 @@ public sealed partial class SqlServerPhase04Tests
     [SqlServerPhase04Fact]
     public async Task Premium_discovery_and_new_requests_require_current_paid_learner_entitlement()
     {
-        await using var sql = await OpenAsync();
+        await using var sql = await OpenAsync(currentSchema: true);
         await using var db = Context(sql);
         var learner = Guid.NewGuid();
         var teacher = Guid.NewGuid();

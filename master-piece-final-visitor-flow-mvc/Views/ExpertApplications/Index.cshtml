@@ -1,0 +1,35 @@
+@model IReadOnlyList<ExpertApplicationSummary>
+@{ ViewData["Title"] = "My expert applications"; ViewData["BodyClass"] = "wf-page"; }
+@section Head { <partial name="_ExpertHead" /> }
+<partial name="_Navigation" />
+<main class="wf-section"><div class="wf-container expert-member">
+    <header class="wf-header">
+        <h1>My expert applications</h1>
+        <p>Track your skill verifications and respond to review feedback.</p>
+        <a class="btn btn-primary" asp-action="Apply">Apply as an expert</a>
+        @if (Model.Any(a => a.Status is ExpertApplicationStatus.Approved or ExpertApplicationStatus.Revoked))
+        { <a class="btn btn-outline" href="/expert-workspace.html">Expert Workspace</a> }
+    </header>
+    @if (TempData["ExpertMessage"] is string message) { <p class="expert-notice" role="status">@message</p> }
+    @if (Model.Count == 0)
+    { <section class="wf-card expert-card"><h2>No applications yet</h2><p>When you submit an application for a teaching skill, its status and feedback will appear here.</p></section> }
+    else
+    {
+        <div class="expert-list">
+        @foreach (var application in Model)
+        {
+            <article class="wf-card expert-card">
+                <p class="wf-badge">@ExpertStatusText.Label(application.Status)</p>
+                <h2>@application.Skill</h2>
+                <p>@application.Category / @application.SubCategory</p>
+                <p>Submitted <partial name="_ExpertLocalDate" model="application.SubmittedAtUtc" /></p>
+                @if (application.LatestDecisionAtUtc is DateTime decision) { <p>Latest decision <partial name="_ExpertLocalDate" model="decision" /></p> }
+                @if (application.RevisionNumber.HasValue) { <p>Revision @application.RevisionNumber</p> }
+                <a class="btn btn-outline" asp-action="Details" asp-route-id="@application.Id">View application</a>
+            </article>
+        }
+        </div>
+    }
+</div></main>
+<partial name="_Footer2" />
+<partial name="_ExpertScripts" />

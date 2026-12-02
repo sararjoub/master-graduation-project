@@ -1,0 +1,27 @@
+.expert-admin { display: grid; gap: 1rem; min-width: 0; }
+.expert-admin .wf-header { margin-block-end: .5rem; }
+.expert-review-facts, .expert-review-filters, .expert-review-counts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:.8rem; }
+.expert-review-counts { grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); }
+.expert-review-counts .expert-card { margin:0; padding:.95rem; }
+.expert-review-counts strong { font-size:1.25rem; }
+.expert-review-facts dd { margin: .25rem 0 0; overflow-wrap:anywhere; }
+.expert-review-facts dt { font-weight:600; }
+.expert-review-filters label { display:block; margin-block-end:.3rem; }
+.expert-review-filters .btn { align-self:end; }
+.expert-review-links { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.expert-review-links [aria-current=page] { outline:2px solid #8b5cf6; outline-offset:2px; }
+.expert-decision { display:grid; gap:.65rem; justify-items:start; margin-block-start:.65rem; }
+.expert-decision textarea { inline-size:100%; }
+.expert-review-timeline { margin:0; padding-inline-start:1.25rem; }
+.expert-review-timeline li { padding-block:.4rem; }
+.expert-review-table { overflow-x:auto; }
+.expert-review-table table { width:100%; min-inline-size:980px; table-layout:auto; border-collapse:collapse; }
+.expert-review-table :is(th,td):first-child { min-inline-size:150px; }
+.expert-review-table :is(th,td):nth-child(2) { min-inline-size:130px; }
+.expert-review-table :is(th,td):last-child { min-inline-size:125px; }
+.expert-review-table td time { white-space:normal; word-break:normal; }
+.expert-review-table .btn { white-space:nowrap; word-break:normal; overflow-wrap:normal; }
+.expert-review-table :is(th,td) { text-align:start; padding:.6rem; border-block-end:1px solid #9488ae75; vertical-align:top; }
+.expert-review-table td small { display:block; overflow-wrap:anywhere; }
+.expert-admin :focus-visible { outline:2px solid #8b5cf6; outline-offset:3px; }
+@media(max-width:700px) { .expert-review-table .btn { white-space:nowrap; } }

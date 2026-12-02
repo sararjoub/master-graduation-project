@@ -169,21 +169,46 @@ public class SkillsController(
     }
 
     [HttpGet("/skill-partners.html")]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> SkillPartners(string? skillSlug, [FromQuery] SkillDiscoveryQuery query,
         CancellationToken cancellationToken)
     {
         if (User.IsInRole("Admin")) return Forbid();
-        if (string.IsNullOrWhiteSpace(skillSlug)) return NotFound();
+        if (User.Identity?.IsAuthenticated != true && string.IsNullOrWhiteSpace(skillSlug))
+            return View("GeneralPartners", new GeneralDiscoveryPage(query, [], [], new(0, 1, 1, []), new(0, 1, 1, []), true));
+        var auth = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
+        if (!(await auth.AuthorizeAsync(User, SecurityPolicies.CompleteProfile)).Succeeded)
+        {
+            if (User.Identity?.IsAuthenticated != true) return Challenge();
+            var member = await userManager.GetUserAsync(User);
+            return User.IsInRole("Member") && member is { Status: AccountStatus.Active, EmailConfirmed: true, IsProfileComplete: false }
+                ? LocalRedirect("/profile-setup.html") : Forbid();
+        }
         var user = await userManager.GetUserAsync(User);
         if (user is null) return Challenge();
-        var model = await discoveryService.DiscoverAsync(skillSlug.Trim(), user.Id, query, cancellationToken);
-        return model is null ? NotFound() : View(model);
+        if (string.IsNullOrWhiteSpace(skillSlug))
+            return View("GeneralPartners", await discoveryService.BrowseAsync(user.Id, query, cancellationToken));
+        var model = skillSlug.Length <= 120
+            ? await discoveryService.DiscoverAsync(skillSlug.Trim(), user.Id, query, cancellationToken) : null;
+        if (model is not null) return View(model);
+        ViewData["DiscoveryNotice"] = "This skill is unavailable or requires Plus. Choose another skill to see learning options.";
+        return View("GeneralPartners", await discoveryService.BrowseAsync(user.Id, query, cancellationToken));
     }
 
-    [HttpGet("/my-skills.html")]
-    public IActionResult MySkills() => View();
 
     [HttpGet("/partner-profile.html")]
     public IActionResult PartnerProfile() => View();
+
+    [HttpGet("/expert-profile.html")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ExpertProfile(Guid expertId, int skillId, CancellationToken ct)
+    {
+        if (User.IsInRole("Admin")) return Forbid();
+        var viewer = ExpertMemberWorkflow.MemberId(User);
+        if (viewer is null) return Challenge();
+        var model = await discoveryService.ExpertProfileAsync(viewer.Value, expertId, skillId, ct);
+        return model is null ? NotFound() : View(model);
+    }
 
 }

@@ -1,0 +1,2 @@
+@model DateTime
+<time data-membership-date datetime="@DateTime.SpecifyKind(Model, DateTimeKind.Utc).ToString("O")"><bdi>@ExpertStatusText.Date(Model)</bdi></time>

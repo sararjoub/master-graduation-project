@@ -1,0 +1,84 @@
+@model ExpertApplicationDetails
+@using SkillsSwap.Services
+@{
+    ViewData["Title"] = "Expert application details";
+    ViewData["BodyClass"] = "wf-page";
+    var summary = Model.Summary;
+    var canWithdraw = ExpertApplicationRules.CanTransition(summary.Status, ExpertApplicationEventType.Withdrawn, null);
+    var canResubmit = ExpertApplicationRules.CanTransition(summary.Status, ExpertApplicationEventType.Resubmitted, null);
+}
+@section Head { <partial name="_ExpertHead" /> }
+<partial name="_Navigation" />
+<main class="wf-section"><div class="wf-container expert-member expert-sections">
+    <header class="wf-header">
+        <a asp-action="Index">My expert applications</a>
+        <h1>@summary.Skill</h1>
+        <p>@summary.Category / @summary.SubCategory</p>
+        <span class="wf-badge">@ExpertStatusText.Label(summary.Status)</span>
+        <p>Latest submission <partial name="_ExpertLocalDate" model="summary.SubmittedAtUtc" /></p>
+        @if (summary.LatestDecisionAtUtc is DateTime decision) { <p>Latest decision <partial name="_ExpertLocalDate" model="decision" /></p> }
+    </header>
+    @if (TempData["ExpertMessage"] is string message) { <p class="expert-notice" role="status">@message</p> }
+    @if (summary.Status == ExpertApplicationStatus.Approved)
+    {
+        <section class="wf-card expert-card">
+            <h2>Professional qualification</h2><p>Approved for @summary.Skill.</p>
+            @if (!Model.HasPlus) { <p>Expert service eligibility is inactive until your <a href="/pricing.html">Plus membership</a> is active.</p> }
+            @if (!Model.HasEligibleSkill) { <p>Expert service eligibility requires this published skill in your <a href="/my-skills.html#teach-skills">Teach Skills</a>.</p> }
+        </section>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Feedback))
+    { <section class="wf-card expert-card"><h2>Review feedback</h2><p class="expert-text">@Model.Feedback</p></section> }
+    <section class="wf-card expert-card">
+        <h2>Revision history and supporting documents</h2>
+        @if (Model.Revisions.Count == 0)
+        { <p>No submitted revision records are available.</p><h3>Professional experience</h3><p class="expert-text">@Model.Experience</p><h3>Teaching approach</h3><p class="expert-text">@Model.TeachingApproach</p> }
+        @foreach (var revision in Model.Revisions)
+        {
+            <details open="@(revision.Number == summary.RevisionNumber)">
+                <summary>Revision @revision.Number · <partial name="_ExpertLocalDate" model="revision.Timestamp" /> @(revision.Number == summary.RevisionNumber ? "· Current" : "")</summary>
+                <h3>Professional experience</h3><p class="expert-text">@revision.Experience</p>
+                <h3>Teaching approach</h3><p class="expert-text">@revision.TeachingApproach</p>
+                @if (revision.PortfolioUrl is not null) { <p class="expert-text">Portfolio · @revision.PortfolioUrl</p> }
+                @if (revision.WorkSampleUrl is not null) { <p class="expert-text">Work sample · @revision.WorkSampleUrl</p> }
+                <partial name="_ExpertDocuments" model="revision.Documents" />
+            </details>
+        }
+    </section>
+    <section class="wf-card expert-card"><h2>Application timeline</h2>
+        @if (Model.Timeline.Count == 0) { <p>No recorded events are available.</p> }
+        else
+        {
+            <ol>
+            @foreach (var item in Model.Timeline)
+            { <li><strong>@ExpertStatusText.Event(item.Type)</strong> · <partial name="_ExpertLocalDate" model="item.Timestamp" />
+                @if (!string.IsNullOrWhiteSpace(item.Reason)) { <p class="expert-text">@item.Reason</p> }
+            </li> }
+            </ol>
+        }
+    </section>
+    @if (canResubmit || canWithdraw)
+    {
+        <section class="wf-card expert-card"><h2>Available actions</h2>
+        @if (canResubmit)
+        {
+            @if (!Model.HasPlus) { <p><a href="/pricing.html">Activate Plus</a> to submit another revision.</p> }
+            else if (!Model.HasEligibleSkill) { <p>Add this eligible skill to your <a href="/my-skills.html#teach-skills">Teach Skills</a> before resubmitting.</p> }
+            else { <a class="btn btn-outline" asp-action="Resubmit" asp-route-id="@summary.Id">Prepare a new revision</a>
+                @if (!Model.DocumentsAvailable) { <p>Document submission is temporarily unavailable.</p> } }
+        }
+        @if (canWithdraw)
+        {
+            <details><summary>Withdraw application</summary>
+                <p>Withdrawing ends this review and preserves your submission history.</p>
+                <form asp-action="Withdraw" asp-route-id="@summary.Id" method="post">
+                    <input type="hidden" name="version" value="@Model.Version" />
+                    <button type="submit" class="btn btn-outline">Confirm withdrawal</button>
+                </form>
+            </details>
+        }
+        </section>
+    }
+</div></main>
+<partial name="_Footer2" />
+<partial name="_ExpertScripts" />

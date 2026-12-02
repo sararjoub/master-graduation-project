@@ -507,16 +507,6 @@ public class AccountController(
         });
     }
 
-    [HttpGet("/apply-expert.html")]
-    [Authorize(Policy = SecurityPolicies.CompleteProfile)]
-    public async Task<IActionResult> ApplyExpert()
-    {
-        var user = await userManager.GetUserAsync(User);
-        if (user is null) return Challenge();
-        if (!user.IsProfileComplete) return RedirectToAction(nameof(ProfileSetup));
-        return View();
-    }
-
     private string EmailLanguage() =>
         AccountEmailLinks.Language(Request.HasFormContentType ? Request.Form["EmailLanguage"].ToString() : Request.Query["lang"].ToString());
 

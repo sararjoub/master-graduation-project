@@ -1,0 +1,153 @@
+@model ExpertApplicationForm
+@using SkillsSwap.Services
+@{
+    ViewData["BodyClass"] = "wf-page";
+    ViewData["Title"] = Model.RevisionOf.HasValue ? "Submit a new revision" : "Apply as an expert";
+    var arabic = Context.Request.Query["lang"] == "ar";
+    var ready = Model.HasPlus && Model.DocumentsAvailable && Model.Skills.Count > 0;
+    var selected = Model.Skills.SingleOrDefault(s => s.Id == Model.Input.SkillId);
+}
+@section Head { <partial name="_ExpertHead" /> }
+<partial name="_Navigation" />
+<main class="wf-section">
+<div class="wf-container expert-member">
+    <header class="wf-header">
+        <a class="btn btn-outline expert-tracking" asp-action="Index">My expert applications</a>
+        <h1>@ViewData["Title"]</h1>
+        <p>Apply for professional verification in a skill you teach.</p>
+    </header>
+    @if (!Model.HasPlus)
+    {
+        <section class="wf-card expert-card" aria-labelledby="plus-required" lang="@(arabic ? "ar" : "en")" dir="@(arabic ? "rtl" : "ltr")">
+            <h2 id="plus-required">@(arabic ? (Model.HadPlus ? "جدّد اشتراك Plus" : "الترقية إلى Plus") : (Model.HadPlus ? "Renew Plus" : "Upgrade to Plus"))</h2>
+            <p>@(arabic ? (Model.HadPlus ? "انتهى اشتراكك. جدّده لإرسال طلب اعتماد أو تحديثه." : "يتطلب تقديم طلب اعتماد خبير اشتراك Plus فعّالًا.") : (Model.HadPlus ? "Your Plus membership has expired. Renew it to submit or revise an expert application." : "An active Plus membership is required to apply for expert verification."))</p>
+            <a class="btn btn-primary" href="/pricing.html">@(arabic ? (Model.HadPlus ? "خيارات التجديد" : "الترقية إلى Plus") : (Model.HadPlus ? "View renewal options" : "Upgrade to Plus"))</a>
+            <a class="btn btn-outline" href="/dashboard.html">@(arabic ? "العودة إلى لوحة التحكم" : "Back to Dashboard")</a>
+        </section>
+    }
+    else
+    {
+    <section class="wf-card expert-card" aria-labelledby="eligibility">
+        <h2 id="eligibility">Eligibility</h2>
+        <ul class="expert-checklist">
+            <li><strong>Email verification</strong><span class="wf-badge">@(Model.EmailConfirmed ? "Verified" : "Required")</span>
+                @if (!Model.EmailConfirmed) { <a href="/verify-email.html">Confirm your email</a> }</li>
+            <li><strong>Member profile</strong><span class="wf-badge">@(Model.ProfileComplete ? "Complete" : "Required")</span>
+                @if (!Model.ProfileComplete) { <a href="/profile-setup.html">Complete your profile</a> }</li>
+            <li><strong>Plus membership</strong><span class="wf-badge">@(Model.HasPlus ? "Plus active" : "Required")</span>
+                @if (!Model.HasPlus) { <a href="/pricing.html">View Plus plans</a> }</li>
+            <li><strong>Published teaching skills</strong><span class="wf-badge">@(Model.Skills.Count > 0 ? $"{Model.Skills.Count} eligible" : "Required")</span>
+                @if (Model.Skills.Count == 0) { <a href="/my-skills.html#teach-skills">Add a Teach Skill</a> }</li>
+        </ul>
+        @if (Model.TrustedLocal)
+        {
+            <p class="expert-notice" role="status">Local development only. Malware scanning is unavailable. Upload only trusted demonstration PDFs you prepared yourself.</p>
+        }
+        else if (!Model.DocumentsAvailable)
+        {
+            <p class="expert-notice" role="status">Document submission is temporarily unavailable while secure document processing is being prepared. You can still view existing applications and withdraw eligible requests.</p>
+        }
+    </section>
+    @if (ready)
+    {
+    <form asp-action="Submit" method="post" enctype="multipart/form-data" class="expert-sections" data-expert-form
+          data-resubmission="@(Model.RevisionOf.HasValue || !string.IsNullOrEmpty(Model.Input.Version) ? "yes" : "no")">
+        <div asp-validation-summary="All" class="expert-validation" tabindex="-1" aria-live="polite"></div>
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <p role="status">Select your PDF files again before retrying.</p>
+        }
+        <input type="hidden" name="Version" value="@Model.Input.Version" />
+        <section class="wf-card expert-card" aria-labelledby="expertise">
+            <h2 id="expertise">Area of expertise</h2>
+            @if (Model.RevisionOf.HasValue || !string.IsNullOrEmpty(Model.Input.Version))
+            {
+                <p>@selected?.Category / @selected?.SubCategory / <strong>@selected?.Name</strong></p>
+                <input type="hidden" name="SkillId" value="@Model.Input.SkillId" />
+                <p>Submit a new set of documents. Previously submitted documents stay with their original revision.</p>
+            }
+            else
+            {
+                <div class="expert-fields">
+                    <div hidden data-expert-parent><label class="form-label" for="expert-category">Category</label>
+                        <select class="form-input" id="expert-category"><option value="">Choose a category</option>
+                        @foreach (var group in Model.Skills.DistinctBy(s => s.CategoryId))
+                        { <option value="@group.CategoryId">@group.Category</option> }
+                        </select></div>
+                    <div hidden data-expert-parent><label class="form-label" for="expert-subcategory">Subcategory</label>
+                        <select class="form-input" id="expert-subcategory"><option value="">Choose a subcategory</option>
+                        @foreach (var group in Model.Skills.DistinctBy(s => s.SubCategoryId))
+                        { <option value="@group.SubCategoryId" data-category="@group.CategoryId">@group.SubCategory</option> }
+                        </select></div>
+                    <div><label class="form-label" for="expert-skill">Skill <span>(required)</span></label>
+                        <select class="form-input" id="expert-skill" name="SkillId" required>
+                            <option value="">Choose a teaching skill</option>
+                            @foreach (var skill in Model.Skills)
+                            {
+                                <option value="@skill.Id" data-category="@skill.CategoryId" data-subcategory="@skill.SubCategoryId"
+                                        data-existing="@skill.ApplicationId" data-name="@skill.Name"
+                                        selected="@(selected?.Id == skill.Id)">@skill.Name — @skill.Category / @skill.SubCategory</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div data-existing-applications aria-live="polite">
+                    @foreach (var skill in Model.Skills.Where(s => s.ApplicationId.HasValue))
+                    {
+                        <p data-existing-skill="@skill.Id"><strong>@skill.Name · @ExpertStatusText.Label(skill.Status!.Value).</strong>
+                            <a asp-action="Details" asp-route-id="@skill.ApplicationId">View application</a>
+                            @if (ExpertApplicationRules.CanTransition(skill.Status, ExpertApplicationEventType.Resubmitted, null))
+                            { <a asp-action="Resubmit" asp-route-id="@skill.ApplicationId">Prepare a new revision</a> }
+                        </p>
+                    }
+                </div>
+            }
+        </section>
+        <section class="wf-card expert-card" aria-labelledby="background">
+            <h2 id="background">Professional background</h2>
+            <label class="form-label" for="expert-experience">Professional experience (required)</label>
+            <p class="expert-hint" id="experience-help">Describe relevant work and projects in up to 3,000 characters.</p>
+            <textarea class="form-textarea" name="Experience" id="expert-experience" required maxlength="3000" rows="5" aria-describedby="experience-help experience-count">@Model.Input.Experience</textarea>
+            <output id="experience-count" class="expert-counter" for="expert-experience" aria-live="polite">@(Model.Input.Experience?.Length ?? 0) / 3000 characters</output>
+            <label class="form-label" for="expert-teaching">Teaching approach (required)</label>
+            <p class="expert-hint" id="teaching-help">Explain how you teach this skill in up to 2,000 characters.</p>
+            <textarea class="form-textarea" name="TeachingApproach" id="expert-teaching" required maxlength="2000" rows="5" aria-describedby="teaching-help teaching-count">@Model.Input.TeachingApproach</textarea>
+            <output id="teaching-count" class="expert-counter" for="expert-teaching" aria-live="polite">@(Model.Input.TeachingApproach?.Length ?? 0) / 2000 characters</output>
+        </section>
+        <section class="wf-card expert-card" aria-labelledby="documents">
+            <h2 id="documents">Supporting documents</h2>
+            <p id="expert-file-help">PDF only. Up to 5 MiB per file and 20 MiB total. Your documents are private.</p>
+            <p class="expert-hint">After a failed submission, select your files again.</p>
+            <div class="expert-fields">
+                <div><label class="form-label" for="expert-cv">Curriculum vitae (one PDF required)</label>
+                    <input class="form-input" id="expert-cv" type="file" name="cv" accept=".pdf,application/pdf" required disabled="@(!ready)" aria-describedby="expert-file-help" />
+                    <div data-file-list="expert-cv"></div></div>
+                <div><label class="form-label" for="expert-evidence">Qualification evidence (one to three PDFs required)</label>
+                    <input class="form-input" id="expert-evidence" type="file" name="evidence" accept=".pdf,application/pdf" multiple required disabled="@(!ready)" aria-describedby="expert-file-help" />
+                    <div data-file-list="expert-evidence"></div></div>
+            </div>
+            <p data-file-summary role="status"></p>
+        </section>
+        <section class="wf-card expert-card" aria-labelledby="extras">
+            <h2 id="extras">Additional information</h2>
+            <p class="expert-hint">Use a full HTTP or HTTPS link. HTTPS is preferred.</p>
+            <div class="expert-fields">
+                <div><label class="form-label" for="expert-portfolio">Portfolio URL (optional)</label>
+                    <input class="form-input" id="expert-portfolio" type="url" name="PortfolioUrl" maxlength="500" value="@Model.Input.PortfolioUrl" /></div>
+                <div><label class="form-label" for="expert-sample">Work sample URL (optional)</label>
+                    <input class="form-input" id="expert-sample" type="url" name="WorkSampleUrl" maxlength="500" value="@Model.Input.WorkSampleUrl" /></div>
+            </div>
+        </section>
+        <section class="wf-card expert-card" aria-labelledby="submission">
+            <h2 id="submission">Review and submit</h2>
+            <p>Selected skill <strong data-skill-summary>@(selected?.Name ?? "Choose a teaching skill")</strong></p>
+            <p>An administrator reviews your private application. Approval is granted per skill and depends on the evidence you submit.</p>
+            <button type="submit" class="btn btn-primary" disabled="@(!ready)" data-ready="@(ready ? "yes" : "no")" data-expert-submit>Submit for review</button>
+        </section>
+    </form>
+    }
+    }
+</div>
+</main>
+<partial name="_Footer2" />
+<partial name="_ExpertScripts" />
