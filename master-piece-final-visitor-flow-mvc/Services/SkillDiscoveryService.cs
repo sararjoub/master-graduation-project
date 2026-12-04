@@ -169,7 +169,14 @@ public sealed partial class SkillDiscoveryService(ApplicationDbContext db, TimeP
         if (result is null) return null;
         result.Person.Initials = NameFormatting.Initials(result.Person.DisplayName);
         result.Person.ProfileImageUrl = SafePublicImageUrl(result.Person.ProfileImageUrl);
-        return result;
+        var ratings = await db.Set<ExpertBooking>().AsNoTracking()
+            .Where(b => b.Session.LearningRequest.TeacherId == expert && b.Session.LearningRequest.SkillId == skillId &&
+                b.Session.Status == SessionStatus.Completed && b.Session.CompletedAtUtc != null)
+            .Join(db.Reviews, b => b.LearningSessionId, r => r.LearningSessionId, (b, r) => r)
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Average = g.Average(r => (double)r.Rating) })
+            .SingleOrDefaultAsync(ct);
+        return ratings is null ? result : result with { ExpertReviewCount = ratings.Count, ExpertRating = ratings.Average };
     }
 
     private static SkillDiscoveryViewModel CreateEmpty(int id, string name, string slug, string category,

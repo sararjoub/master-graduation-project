@@ -18,7 +18,7 @@ public sealed partial class SqlServerPhase04Tests
     [SqlServerPhase04Fact]
     public async Task Phase05_meeting_and_chat_enforce_relationship_and_serialize_writes_in_SQL_Server()
     {
-        await using var connection = await OpenAsync();
+        await using var connection = await OpenAsync(currentSchema: true);
         await using var db = Context(connection);
         var learner = Guid.NewGuid();
         var teacher = Guid.NewGuid();
@@ -59,7 +59,7 @@ public sealed partial class SqlServerPhase04Tests
 
         async Task<IActionResult> Meet(Guid actor, bool post, long? id = null)
         {
-            await using var sql = await OpenAsync();
+            await using var sql = await OpenAsync(currentSchema: true);
             await using var worker = Context(sql);
             var controller = WithActor(new VideoMeetingController(worker, new PeerSessionService(worker, clock),
                 auth, Options.Create(new VideoMeetingOptions()), clock), actor);
@@ -68,7 +68,7 @@ public sealed partial class SqlServerPhase04Tests
 
         async Task<IActionResult> Chat(Guid actor, Func<LearningChatController, Task<IActionResult>> action)
         {
-            await using var sql = await OpenAsync();
+            await using var sql = await OpenAsync(currentSchema: true);
             await using var worker = Context(sql);
             return await action(WithActor(new LearningChatController(worker, new PeerSessionService(worker, clock), auth, clock), actor));
         }
@@ -143,7 +143,7 @@ public sealed partial class SqlServerPhase04Tests
 
             async Task<string?> Close()
             {
-                await using var sql = await OpenAsync();
+                await using var sql = await OpenAsync(currentSchema: true);
                 await using var worker = Context(sql);
                 return await new PeerSessionService(worker, clock).ChangeAsync(request.Id, null, null, teacher, "end", new(), default);
             }

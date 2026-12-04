@@ -34,6 +34,7 @@ public sealed class SqlServerAutomaticCompletionFactAttribute : FactAttribute
     }
 }
 
+[Collection("SQL Server integration serial")]
 public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
 {
     private const string Connection = "Server=localhost;Database=SkillsSwap_Phase04_Integration;Integrated Security=True;TrustServerCertificate=True";

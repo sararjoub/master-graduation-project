@@ -1,3 +1,4 @@
+@inject SkillsSwap.Services.DefenseDemoMode DefenseDemo
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,6 +13,12 @@
     }
 </head>
 <body class="@ViewData["BodyClass"]">
+    @if (DefenseDemo.Enabled)
+    {
+        <aside class="wf-note" aria-label="Demonstration environment" style="margin:0;padding:.55rem 1rem;background:#fff3cf;color:#382700;text-align:center">
+            <strong>Graduation defense demo</strong> · Isolated database · Simulated payments and earnings
+        </aside>
+    }
     @RenderBody()
     @if (User.Identity?.IsAuthenticated == true)
     {

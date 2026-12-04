@@ -7,6 +7,9 @@ public static class SubscriptionTerms
 {
     public const string Plus = "PLUS";
     public const string Currency = "USD";
+    public static int CreditsForPeriod(Subscription subscription, DateTime endUtc) =>
+        subscription.ExpertCreditsUpgradedAtUtc is { } activation && endUtc > activation
+            ? Math.Max(4, subscription.PurchasedMonthlyCredits) : subscription.PurchasedMonthlyCredits;
     public static DateTime End(DateTime start, BillingPeriod period) =>
         period == BillingPeriod.Yearly ? start.AddYears(1) : start.AddMonths(1);
 

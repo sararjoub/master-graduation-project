@@ -2,7 +2,16 @@
     const container = document.querySelector('#learningMeeting');
     const status = document.querySelector('#meetingStatus');
     const retry = document.querySelector('#retryMeeting');
+    const attendance = document.querySelector('#expertAttendance');
     let api;
+    let joined = false;
+
+    function reportAttendance(kind) {
+        if (!attendance) return;
+        const body = new URLSearchParams(new FormData(attendance));
+        body.set('kind', kind);
+        fetch(attendance.action, { method: 'POST', body, keepalive: true }).catch(() => {});
+    }
 
     function dispose() {
         api?.dispose();
@@ -26,6 +35,8 @@
                 userInfo: { displayName: container.dataset.displayName }
             });
             api.addListener('videoConferenceJoined', () => {
+                joined = true;
+                reportAttendance('joined');
                 status.textContent = 'Connected to the video meeting.';
             });
             api.addListener('errorOccurred', () => fail(
@@ -33,9 +44,16 @@
             api.addListener('cameraError', () => fail('Check your camera permissions or continue with audio.'));
             api.addListener('micError', () => fail('Check your microphone permissions in your browser.'));
             api.addListener('peerConnectionFailure', () => fail('Jitsi lost the media connection. Check your network.'));
+            function reportLeave() {
+                if (joined) reportAttendance('left');
+                joined = false;
+            }
+            api.addListener('videoConferenceLeft', reportLeave);
             api.addListener('readyToClose', () => {
+                reportLeave();
                 dispose();
-                status.textContent = 'You left the meeting. Return to Session Details to continue.';
+                status.textContent = attendance ? 'You left the meeting. Return to Expert Sessions to continue.' :
+                    'You left the meeting. Return to Session Details to continue.';
                 retry.hidden = true;
             });
         } catch {

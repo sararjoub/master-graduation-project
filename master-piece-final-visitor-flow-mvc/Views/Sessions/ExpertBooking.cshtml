@@ -1,14 +1,78 @@
-@{
-    ViewData["Title"] = "Expert session booking";
-    ViewData["BodyClass"] = "wf-page";
-}
+@model ExpertBookingPage
+@{ ViewData["Title"] = "Expert session booking"; ViewData["BodyClass"] = "wf-page"; }
 @section Head { <partial name="~/Views/ExpertApplications/_ExpertHead.cshtml" /> }
 <partial name="_Navigation" />
-<main class="wf-section"><div class="wf-container expert-member">
-    <section class="wf-card expert-card">
+<main class="wf-section"><div class="wf-container expert-member expert-sections">
+    <header class="wf-header">
         <h1>Expert session booking</h1>
-        <p>Expert session booking is not available yet. Booking will require a Plus membership.</p>
-        <a class="btn btn-outline" href="/categories.html">Browse skills</a>
+        @if (Model is { HasPlus: true }) { <p>@Model.Skill with @Model.Expert</p> }
+    </header>
+    <section class="wf-card expert-card">
+        @if ((TempData["ExpertBookingError"] ?? ViewData["BookingError"]) is string error)
+        { <p class="expert-notice" role="alert">@error</p> }
+        @if (Model is null)
+        {
+            <p>Choose a verified expert to see available times.</p>
+            <a class="btn btn-primary" href="/skill-partners.html">Find an expert</a>
+        }
+        else if (!Model.HasPlus)
+        {
+            <h2>Plus membership required</h2>
+            <p>Upgrade to Plus to book an included expert session.</p>
+            <a class="btn btn-primary" href="/pricing.html">View Plus plans</a>
+        }
+        else
+        {
+            <p><strong>Available credits</strong> @Model.Remaining</p>
+            @if (Model.CanBookDemo)
+            {
+                <form asp-action="Confirm" method="post" class="expert-sections">
+                    <input type="hidden" name="ExpertId" value="@Model.ExpertId" />
+                    <input type="hidden" name="SkillId" value="@Model.SkillId" />
+                    <input type="hidden" name="ConfirmationKey" value="@Model.ConfirmationKey" />
+                    <input type="hidden" name="DemoImmediate" value="true" />
+                    <p>Book an available expert now using one credit. This demonstration can end early.</p>
+                    <label><input type="checkbox" name="AcceptPolicy" value="true" required /> I agree to use one credit for this demonstration.</label>
+                    <div class="expert-actions"><button class="btn btn-primary" type="submit">Book now · Demo only</button></div>
+                </form>
+            }
+            @if (Model.Remaining == 0)
+            { <p>You have no available credits in your current period.</p><a class="btn btn-outline" href="/subscription.html">View subscription</a> }
+            else if (Model.Selected is { } selected)
+            {
+                <h2>Confirm your session</h2>
+                <p><partial name="_ExpertLocalDate" model="selected.StartsAtUtc.UtcDateTime" /> · @((int)(selected.EndsAtUtc - selected.StartsAtUtc).TotalMinutes) minutes</p>
+                <p>Confirming uses one credit. Learners cannot cancel or reschedule confirmed expert bookings.</p>
+                <form asp-action="Confirm" method="post" class="expert-sections">
+                    <input type="hidden" name="ExpertId" value="@Model.ExpertId" />
+                    <input type="hidden" name="SkillId" value="@Model.SkillId" />
+                    <input type="hidden" name="Start" value="@selected.StartsAtUtc.ToString("O")" />
+                    <input type="hidden" name="ConfirmationKey" value="@Model.ConfirmationKey" />
+                    <label><input type="checkbox" name="AcceptPolicy" value="true" required /> I agree to the booking policy.</label>
+                    <div class="expert-actions">
+                        <button class="btn btn-primary" type="submit">Confirm booking</button>
+                        <a class="btn btn-outline" asp-action="Choose" asp-route-expertId="@Model.ExpertId"
+                           asp-route-skillId="@Model.SkillId">Choose another time</a>
+                    </div>
+                </form>
+            }
+            else if (Model.Slots.Count == 0)
+            { <p>No times are available within your current credit period.</p> }
+            else
+            {
+                <h2>Choose an available time</h2>
+                <p>Times use your device time zone when available.</p>
+                <div class="expert-actions expert-slot-list">
+                    @foreach (var slot in Model.Slots)
+                    {
+                        <a class="btn btn-outline" asp-action="Choose" asp-route-expertId="@Model.ExpertId" asp-route-skillId="@Model.SkillId"
+                           asp-route-start="@slot.StartsAtUtc.ToString("O")">
+                            <partial name="_ExpertLocalDate" model="slot.StartsAtUtc.UtcDateTime" />
+                        </a>
+                    }
+                </div>
+            }
+        }
     </section>
 </div></main>
 <partial name="_Footer2" />

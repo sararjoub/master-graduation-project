@@ -10,13 +10,35 @@ using SkillsSwap.Services;
 using SkillsSwap.Services.Email;
 
 var builder = WebApplication.CreateBuilder(args);
+var defenseDemo = DefenseDemoMode.FromConfiguration(
+    builder.Configuration.GetValue<bool>("DefenseDemo:Enabled"), builder.Environment.IsDevelopment());
+builder.Services.AddSingleton(defenseDemo);
+builder.Services.AddScoped<DefenseDemoSessionService>();
+if (defenseDemo.Enabled)
+{
+    builder.Configuration["AccountEmail:EnableDevelopmentPreview"] = "true";
+    builder.Configuration["AccountEmail:PublicBaseUrl"] = "https://localhost:7198";
+    builder.Configuration["ExpertBooking:IncludedCompensation"] = "2.50";
+    builder.Configuration["Payments:EnableSimulation"] = "true";
+    builder.Configuration["AdminSeed:Email"] = builder.Configuration["DefenseDemo:AdminEmail"];
+    builder.Configuration["AdminSeed:Password"] = builder.Configuration["DefenseDemo:AdminPassword"];
+    builder.Configuration["ExpertDocuments:AllowTrustedLocalUpload"] = "true";
+    builder.Configuration["ExpertDocuments:StorageRoot"] = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkillsSwap", "DefenseDemoDocuments");
+    builder.Services.AddAntiforgery(options => options.Cookie.Name = "SkillsSwap.DefenseDemo.Csrf");
+}
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<ChatPdfStorage>();
+if (builder.Environment.IsDevelopment()) builder.Services.AddHostedService<ChatPdfCleanupWorker>();
 builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddScoped<SkillDiscoveryService>();
 builder.Services.AddScoped<PeerRequestService>();
 builder.Services.AddScoped<PeerSessionService>();
 builder.Services.AddScoped<PlusEntitlement>();
+builder.Services.AddOptions<ExpertBookingOptions>().BindConfiguration("ExpertBooking")
+    .Validate(o => o.IncludedCompensation is > 0 and <= 99999999.99m && decimal.Round(o.IncludedCompensation, 2) == o.IncludedCompensation,
+        "Invalid fixed expert compensation.").ValidateOnStart();
 builder.Services.AddOptions<ExpertDocumentOptions>().BindConfiguration("ExpertDocuments")
     .Validate(o => o.DocumentBytes is > 0 and <= ExpertDocumentOptions.MaxDocumentBytes &&
         o.BatchBytes >= o.DocumentBytes && o.BatchBytes <= ExpertDocumentOptions.MaxBatchBytes &&
@@ -33,6 +55,11 @@ builder.Services.AddScoped<ExpertMemberWorkflow>();
 builder.Services.AddScoped<ExpertMemberQueries>();
 builder.Services.AddScoped<ExpertAdminReview>();
 builder.Services.AddScoped<ExpertEligibilityService>();
+builder.Services.AddScoped<ExpertAvailabilityService>();
+builder.Services.AddScoped<ExpertSlotService>();
+builder.Services.AddScoped<ExpertBookingLedger>();
+builder.Services.AddScoped<ExpertBookingService>();
+builder.Services.AddScoped<ExpertSettlementService>();
 builder.Services.AddScoped<ExpertAdminQueries>();
 builder.Services.AddScoped<IAuthorizationHandler, ExpertReviewAuthorization>();
 builder.Services.AddScoped<SubscriptionPayments>();
@@ -108,7 +135,7 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, rateLimits.RegistrationPermitLimit), Window = TimeSpan.FromMinutes(Math.Max(1, rateLimits.WindowMinutes)), QueueLimit = 0 }));
 });
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(defenseDemo.Enabled ? DefenseDemoMode.DatabaseConnection : builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
     {
@@ -126,6 +153,7 @@ builder.Services
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    if (defenseDemo.Enabled) options.Cookie.Name = "SkillsSwap.DefenseDemo.Identity";
     options.LoginPath = "/login.html";
     options.AccessDeniedPath = "/access-denied.html";
     options.ExpireTimeSpan = TimeSpan.FromDays(14);
@@ -151,6 +179,21 @@ using (var scope = app.Services.CreateScope())
         scope.ServiceProvider,
         builder.Configuration
     );
+}
+
+if (defenseDemo.Enabled)
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Connection.RemoteIpAddress is not { } address ||
+            !System.Net.IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        await next();
+    });
 }
 
 app.UseStaticFiles();

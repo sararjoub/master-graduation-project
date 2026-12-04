@@ -1,13 +1,42 @@
 (() => {
     const chat = document.querySelector('#learningChat[data-request]');
-    if (!chat?.dataset.request) return;
+    if (!chat) return;
+    let dateFormat, sizeFormat;
+    function formatDate(time) {
+        const date = new Date(time.dateTime);
+        if (time.dateTime && !Number.isNaN(date.valueOf())) time.textContent = dateFormat.format(date);
+    }
+    function formatSize(node) {
+        const bytes = Number(node.dataset.pdfSize);
+        node.textContent = sizeFormat.format(bytes >= 1048576 ? bytes / 1048576 : bytes / 1024) +
+            (document.documentElement.lang === 'ar' ? (bytes >= 1048576 ? ' ميبيبايت' : ' كيبيبايت') :
+                (bytes >= 1048576 ? ' MiB' : ' KiB'));
+    }
+    function localizeDetails() {
+        const locale = document.documentElement.lang === 'ar' ? 'ar-JO-u-nu-arab' : 'en';
+        dateFormat = new Intl.DateTimeFormat(locale, {
+            dateStyle: 'medium', timeStyle: 'short'
+        });
+        sizeFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+        document.querySelectorAll('[data-chat-time]').forEach(formatDate);
+        chat.querySelectorAll('[data-pdf-size]').forEach(formatSize);
+    }
+    localizeDetails();
+    new MutationObserver(localizeDetails).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    if (!chat.dataset.request) return;
     const id = chat.dataset.request;
     const endpoint = '/chat/' + id + '/messages';
     const list = document.querySelector('#chatMessages');
     const status = document.querySelector('#chatStatus');
     const form = document.querySelector('#chatCompose');
     const input = document.querySelector('#messageInput');
-    const submit = form.querySelector('button');
+    const attachment = document.querySelector('#chatPdf');
+    const submit = form.querySelector('[type="submit"]');
+    const selection = document.querySelector('#chatPdfSelection');
+    const filename = document.querySelector('#chatPdfName');
+    const remove = document.querySelector('#chatPdfRemove');
+    const error = document.querySelector('#chatComposeError');
+    const pdfCard = document.querySelector('#chatPdfCard');
     const older = document.querySelector('#chatOlder');
     const token = form.elements.__RequestVerificationToken.value;
     const selected = document.querySelector('[data-conversation="' + id + '"]');
@@ -18,16 +47,37 @@
     let fetching = false;
     let sending = false;
     let canSend = !input.disabled;
-    let sendError = '';
+
 
     function post(url, values) {
         values.set('__RequestVerificationToken', token);
         return fetch(url, { method: 'POST', body: values });
     }
-    function show(message) { status.textContent = sendError || message; }
+    function show(message) { status.textContent = message; }
+    function showError(message) {
+        error.textContent = message;
+        error.hidden = !message;
+    }
+    function updateSelection() {
+        const file = attachment.files[0];
+        filename.textContent = file?.name || '';
+        selection.hidden = !file;
+    }
+    attachment?.addEventListener('change', () => {
+        updateSelection();
+        showError('');
+    });
+    remove?.addEventListener('click', () => {
+        attachment.value = '';
+        updateSelection();
+        showError('');
+        attachment.focus();
+    });
     function updateComposer() {
         input.disabled = !canSend;
         submit.disabled = sending || !canSend;
+        if (attachment) attachment.disabled = sending || !canSend;
+        if (remove) remove.disabled = sending;
     }
     function render(rows, before) {
         const fragment = document.createDocumentFragment();
@@ -41,11 +91,31 @@
             content.className = 'message-content';
             const bubble = document.createElement('div');
             bubble.className = 'message-bubble';
-            bubble.textContent = row.body;
+            if (row.body) {
+                const caption = document.createElement('bdi');
+                caption.dataset.userContent = '';
+                caption.textContent = row.body;
+                bubble.append(caption);
+            } else if (!row.pdf) {
+                bubble.textContent = 'Attachment unavailable';
+            }
+            if (row.pdf) {
+                const card = pdfCard.content.cloneNode(true);
+                card.querySelector('[data-pdf-filename]').textContent = row.pdf.name;
+                const size = card.querySelector('[data-pdf-size]');
+                size.dataset.pdfSize = row.pdf.bytes;
+                formatSize(size);
+                const link = card.querySelector('[data-pdf-download]');
+                link.href = row.pdf.downloadUrl;
+                link.setAttribute('download', '');
+                bubble.append(card.querySelector('.chat-pdf-card'));
+            }
             const time = document.createElement('time');
             time.className = 'message-time';
             time.dateTime = row.utc;
-            time.textContent = new Date(row.utc).toLocaleString();
+            time.dataset.chatTime = '';
+            time.dataset.noTranslate = '';
+            formatDate(time);
             content.append(bubble, time);
             message.append(content);
             fragment.append(message);
@@ -94,7 +164,14 @@
                 if (!previous) {
                     latest = rows.at(-1).id;
                     const last = rows.at(-1);
-                    selected.querySelector('.conversation-preview').textContent = last.body;
+                    const preview = document.createElement(last.body ? 'bdi' : 'span');
+                    if (last.body) preview.dataset.userContent = '';
+                    preview.textContent = last.body || (last.pdf ? 'PDF attachment' : 'Attachment unavailable');
+                    selected.querySelector('.conversation-preview').replaceChildren(preview);
+                    const time = selected.querySelector('.conversation-time');
+                    time.dateTime = last.utc;
+                    time.hidden = false;
+                    formatDate(time);
                 }
             }
             if (firstPage || previous) older.hidden = !data.more;
@@ -116,18 +193,30 @@
     }
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (sending || !canSend || !input.value.trim()) return;
+        const file = attachment?.files[0];
+        if (sending || !canSend || (!input.value.trim() && !file)) return;
         sending = true;
-        sendError = '';
+        showError('');
         updateComposer();
         const body = input.value;
         try {
-            const response = await post(endpoint, new URLSearchParams({ body }));
+            const fields = file ? new FormData() : new URLSearchParams();
+            fields.set('body', body);
+            if (file) fields.set('attachment', file);
+            const response = await post(endpoint, fields);
+            if (file && [400, 403, 409, 413, 429, 503].includes(response.status)) {
+                const type = response.headers.get('content-type') || '';
+                showError(type.startsWith('text/plain') ? await response.text() : 'The PDF could not be accepted.');
+                return;
+            }
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error();
             if (input.value === body) input.value = '';
+            if (file) {
+                attachment.value = '';
+                updateSelection();
+            }
         } catch {
-            sendError = 'Sending could not be confirmed. Check the conversation before retrying.';
-            show('');
+            showError('Sending could not be confirmed. Check the conversation before retrying.');
         } finally {
             sending = false;
             updateComposer();

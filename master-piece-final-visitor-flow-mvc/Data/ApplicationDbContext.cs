@@ -66,6 +66,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         b.Entity<UserSkill>().HasKey(x => new { x.UserId, x.SkillId, x.Intent });
         b.Entity<ExpertApplication>().HasIndex(x => new { x.UserId, x.SkillId }).IsUnique();
         b.ConfigureExpertVerification();
+        b.ConfigureExpertBooking();
         b.Entity<ExpertAvailability>().ToTable(t => t.HasCheckConstraint("CK_ExpertAvailability_Time", "[StartsAt] < [EndsAt]"));
         b.Entity<Plan>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Plan>().Property(x => x.MonthlyPrice).HasPrecision(10, 2);
@@ -86,6 +87,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         DirectSchedulingModel.Configure(b);
         b.Entity<Message>().HasOne(x => x.Sender).WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Message>().HasIndex(x => new { x.LearningRequestId, x.SentAtUtc });
+        var attachment = b.Entity<ChatAttachment>();
+        attachment.HasKey(a => a.MessageId);
+        attachment.HasOne(a => a.Message).WithOne().HasForeignKey<ChatAttachment>(a => a.MessageId);
+        attachment.Property(a => a.FileName).HasMaxLength(180);
+        attachment.Property(a => a.StorageKey).HasMaxLength(64).IsUnicode(false);
+        attachment.HasIndex(a => a.StorageKey).IsUnique();
+        attachment.HasIndex(a => a.UploadedAtUtc);
+        attachment.ToTable("ChatAttachments", t => t.HasCheckConstraint("CK_ChatAttachment_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 5242880"));
         b.Entity<Review>().HasIndex(x => x.LearningSessionId).IsUnique();
         b.Entity<Review>().ToTable(t => t.HasCheckConstraint("CK_Review_Rating", "[Rating] BETWEEN 1 AND 5"));
 
@@ -99,7 +108,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
         b.Entity<Plan>().HasData(
             new Plan { Id = 1, Code = "FREE", Name = "Free", MonthlyPrice = 0, YearlyPrice = 0, MonthlyExpertCredits = 0 },
-            new Plan { Id = 2, Code = "PLUS", Name = "Plus", MonthlyPrice = 14.99m, YearlyPrice = 149.99m, MonthlyExpertCredits = 2, AdditionalExpertPrice = 5m, ExpertSessionMinutes = 30, ExpertSharePercent = 70m });
+            new Plan { Id = 2, Code = "PLUS", Name = "Plus", MonthlyPrice = 14.99m, YearlyPrice = 149.99m, MonthlyExpertCredits = 4, AdditionalExpertPrice = 5m, ExpertSessionMinutes = 40, ExpertSharePercent = 70m });
         ModelSeed.Configure(b);
     }
 

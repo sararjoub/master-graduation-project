@@ -1,0 +1,83 @@
+@model List<SkillsSwap.Services.ExpertEarningRow>
+@{
+    var now = ViewData["SettlementNow"] is DateTimeOffset time ? time : DateTimeOffset.UtcNow;
+    var evidence = ViewData["SettlementEvidence"] as List<ExpertAttendanceIndicator>;
+}
+@section Head { <partial name="~/Views/Admin/_ExpertAdminHead.cshtml" /> }
+<div class="admin-layout"><partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+<main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar">☰</button><div class="wf-admin-content expert-admin">
+<header class="wf-header">
+    <h1>Expert settlement</h1>
+    <p>Review simulated compensation and learner disputes.</p>
+    <a class="btn btn-outline" href="/Admin/admin-html/expert-applications.html">Expert applications</a>
+    @if (evidence is not null) { <a class="btn btn-outline" asp-action="Index">Back to pending sessions</a> }
+</header>
+@if (TempData["ExpertSettlementFeedback"] is string feedback) { <p class="wf-note" role="status">@feedback</p> }
+@if (Model.Count == 0)
+{
+    <section class="wf-card"><p>No expert earnings are pending.</p></section>
+}
+@foreach (var row in Model)
+{
+    var cutoff = row.StartsAt.AddMinutes(row.Duration).AddHours(24);
+    <article class="wf-card expert-card">
+        <h2>@row.Skill · Booking #@row.BookingId</h2>
+        <p>Expert @row.Expert · Learner @row.Learner</p>
+        <p><partial name="_ExpertLocalDate" model="row.StartsAt.UtcDateTime" /> · @row.SessionStatus · USD @row.Amount.ToString("0.00") · @row.State</p>
+        @if (row.DisputeReason is string dispute) { <p class="wf-rich"><strong>Case reason</strong> @dispute</p> }
+        @if (row.DecisionReason is string reason) { <p class="wf-rich"><strong>Decision reason</strong> @reason</p> }
+        @if (evidence is null)
+        {
+            <a class="btn btn-outline" asp-action="Index" asp-route-bookingId="@row.BookingId">Review booking</a>
+        }
+        else
+        {
+            <h3>Commitment indicators</h3>
+            <p>Server access records and browser updates are supporting evidence.</p>
+            @if (evidence.Count == 0) { <p>No indicators recorded.</p> }
+            else
+            {
+                <ul class="wf-list">
+                @foreach (var indicator in evidence)
+                {
+                    <li>@(Equals(ViewData["ExpertParticipant"], indicator.ParticipantId) ? "Expert" : "Learner")
+                        · @indicator.Source · @indicator.Kind · <partial name="_ExpertLocalDate" model="indicator.ReceivedAtUtc.UtcDateTime" /></li>
+                }
+                </ul>
+            }
+            @if (row.State == ExpertEarningState.Pending && (now >= cutoff &&
+                row.SessionStatus is (SessionStatus.Completed or SessionStatus.Cancelled) ||
+                row.SessionStatus == SessionStatus.Scheduled && now < row.StartsAt && row.Decision is null))
+            {
+                <form method="post" action="/Admin/expert-settlement/@row.BookingId">
+                    @Html.AntiForgeryToken()
+                    <label class="form-label">Reason<textarea class="form-textarea" name="reason" required
+                        maxlength="@(now < row.StartsAt ? 500 : 1500)" rows="3"></textarea></label>
+                    <div class="wf-actions">
+                    @if (now < row.StartsAt)
+                    {
+                        <button class="btn btn-outline" name="decision" value="cancel">Record exceptional expert cancellation</button>
+                    }
+                    else if (row.SessionStatus == SessionStatus.Cancelled)
+                    {
+                        <button class="btn btn-outline" name="decision" value="absent">Void cancellation and restore eligible credit</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary" name="decision" value="earn">Mark earned</button>
+                        <button class="btn btn-outline" name="decision" value="absent">Void for confirmed expert absence</button>
+                        <button class="btn btn-outline" name="decision" value="void">Void for technical failure</button>
+                    }
+                    </div>
+                </form>
+            }
+            else if (row.State == ExpertEarningState.Pending && now < cutoff)
+            {
+                <p>Settlement opens <partial name="_ExpertLocalDate" model="cutoff.UtcDateTime" />.</p>
+            }
+        }
+    </article>
+}
+</div></main></div>
+<script src="~/Admin/admin-js/admin-shared.js"></script>
+<script src="/js/membership-dates.js" asp-append-version="true" defer></script>

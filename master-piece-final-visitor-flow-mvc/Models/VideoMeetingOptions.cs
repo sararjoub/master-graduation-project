@@ -22,4 +22,7 @@ public sealed class VideoMeetingOptions
 }
 
 public sealed record VideoMeetingPage(long Id, string Title, string Skill, string Teacher, string Learner,
-    DateTimeOffset StartsAt, int Duration, string DisplayName, string? Room, string Domain, string Availability);
+    DateTimeOffset StartsAt, int Duration, string DisplayName, string? Room, string Domain, string Availability)
+{
+    public bool IsExpert { get; init; }
+}

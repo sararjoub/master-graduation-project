@@ -19,8 +19,19 @@
         @if (!string.IsNullOrWhiteSpace(Model.Person.Experience)) { <h3>Public teaching experience</h3><p class="expert-text">@Model.Person.Experience</p> }
     </section>
     <section class="wf-card expert-card">
-        <h2>Expert services</h2><p>Expert session booking is not available yet. Booking will require a Plus membership.</p>
+        <h2>Expert services</h2>
+        @if (Model.ExpertRating is double rating)
+        {
+            <p>Expert session rating · @rating.ToString("0.0") / 5 (@Model.ExpertReviewCount)</p>
+        }
+        else { <p>No expert session reviews yet.</p> }
+        <p>Book an included expert session using one Plus credit.</p>
         @if (!Model.LearnerHasPlus) { <a class="btn btn-outline" href="/pricing.html">View Plus plans</a> }
+        else
+        {
+            <a class="btn btn-primary" asp-controller="ExpertBookings" asp-action="Choose" asp-route-expertId="@Model.Person.UserId"
+               asp-route-skillId="@Model.Person.SkillId">View available times</a>
+        }
     </section>
 </div></main>
 <partial name="_Footer2" />

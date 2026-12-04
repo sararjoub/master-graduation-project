@@ -25,6 +25,7 @@ public sealed record PeerSessionPage(long? RequestId, bool CanPropose, int Page,
     IReadOnlyList<SessionRow> Sessions, DateTimeOffset Now)
 {
     public bool IsTeacher { get; init; }
+    public IReadOnlyList<ExpertSessionDisplay> ExpertSessions { get; init; } = [];
     public bool RelationshipActive { get; init; }
     public IReadOnlyList<SessionRequestRow> Requests { get; init; } = [];
     public string? FormError { get; init; }

@@ -18,12 +18,25 @@
         <div class="wf-header"><h1>Video Meeting</h1></div>
         <section class="wf-card">
             <h2>@Model.Title</h2>
-            <p>@Model.Skill · @Model.StartsAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC · @Model.Duration min</p>
+            @if (Model.IsExpert)
+            {
+                <p>@Model.Skill · <partial name="_ExpertLocalDate" model="Model.StartsAt.UtcDateTime" /> · @Model.Duration min</p>
+            }
+            else
+            {
+                <p>@Model.Skill · @Model.StartsAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC · @Model.Duration min</p>
+            }
             <p>Teacher: @Model.Teacher · Learner: @Model.Learner</p>
             <p id="meetingStatus" role="status">@Model.Availability</p>
             @if (Model.Room is not null)
             {
                 <p>Jitsi may ask the host to sign in separately. If prompted to wait for a moderator, keep this page open while the host signs in. Anyone with the external room details may be able to reach the room outside Skills Swap.</p>
+                @if (Model.IsExpert)
+                {
+                    <form id="expertAttendance" method="post" action="/meetings/@Model.Id/attendance" hidden>
+                        @Html.AntiForgeryToken()
+                    </form>
+                }
                 <div id="learningMeeting" data-room="@Model.Room" data-domain="@Model.Domain"
                      data-display-name="@Model.DisplayName"></div>
                 <button type="button" id="retryMeeting" class="btn btn-outline" hidden>Retry meeting connection</button>
@@ -31,13 +44,14 @@
             }
             else if (Model.Availability == "Meeting is available.")
             {
-                <p>Open the meeting from Session Details to initialize this room.</p>
+                <p>@(Model.IsExpert ? "Start or join from Expert Sessions." : "Open the meeting from Session Details to initialize this room.")</p>
             }
-            <a class="btn btn-outline" href="/session-details.html?id=@Model.Id">Return to Session Details</a>
+            <a class="btn btn-outline" href="@(Model.IsExpert ? "/sessions.html#expert-sessions" : $"/session-details.html?id={Model.Id}")">@(Model.IsExpert ? "Return to Expert Sessions" : "Return to Session Details")</a>
         </section>
     </div>
 </main>
 @await Html.PartialAsync("_Footer2")
+@if (Model.IsExpert) { <script src="/js/membership-dates.js" asp-append-version="true" defer></script> }
 <script src="/js/animations.js"></script>
 <script src="/js/site-preferences.js"></script>
 <script src="/js/icon-tones.js"></script>

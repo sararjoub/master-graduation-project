@@ -39,6 +39,18 @@ public sealed class ExpertEligibilityService(ApplicationDbContext db, TimeProvid
         Eligible(db, clock.GetUtcNow().UtcDateTime, localDocuments?.IsAvailable == true)
             .AnyAsync(a => a.UserId == expert && a.SkillId == skillId, ct);
 
+    internal Task<long?> CurrentApprovalAsync(Guid expert, int skillId, CancellationToken ct) =>
+        Eligible(db, clock.GetUtcNow().UtcDateTime, localDocuments?.IsAvailable == true)
+            .Where(a => a.UserId == expert && a.SkillId == skillId)
+            .SelectMany(a => db.ExpertApplicationEvents.Where(e => e.ExpertApplicationId == a.Id &&
+                e.RevisionId == a.CurrentRevision!.Id && e.Type == ExpertApplicationEventType.Approved &&
+                e.NewStatus == ExpertApplicationStatus.Approved))
+            .OrderByDescending(e => e.Id).Select(e => (long?)e.Id).FirstOrDefaultAsync(ct);
+
+    public Task<bool> CanProvideAnyAsync(Guid expert, CancellationToken ct) =>
+        Eligible(db, clock.GetUtcNow().UtcDateTime, localDocuments?.IsAvailable == true)
+            .AnyAsync(a => a.UserId == expert, ct);
+
     public Task<bool> HasQualificationAsync(Guid member, CancellationToken ct) =>
         db.ExpertApplications.AnyAsync(a => a.UserId == member && a.Status == ExpertApplicationStatus.Approved, ct);
 

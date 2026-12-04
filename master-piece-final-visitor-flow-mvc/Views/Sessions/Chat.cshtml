@@ -1,6 +1,7 @@
 @model LearningChatPage
 @{
     var selected = Model.Conversations.SingleOrDefault(c => c.Id == Model.SelectedId);
+    string UtcIso(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc).ToString("O");
 }
 @section Head {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -32,22 +33,32 @@
                             else { <span>@char.ToUpperInvariant(conversation.Partner.FirstOrDefault(' '))</span> }
                         </div>
                         <div class="conversation-info">
-                            <div class="conversation-top"><strong>@conversation.Partner</strong></div>
-                            <small>@conversation.Skill</small>
+                            <div class="conversation-top"><strong><bdi data-user-content>@conversation.Partner</bdi></strong></div>
+                            <small>@conversation.Skill @if (conversation.IsExpert) { <span>· Expert session</span> }</small>
+                            @if (conversation.SessionStartsAt is DateTimeOffset starts)
+                            {
+                                <small class="chat-scheduled"><span>Scheduled</span>
+                                    <time datetime="@UtcIso(starts.UtcDateTime)" data-chat-time data-no-translate>@starts.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                                </small>
+                            }
                             <div class="conversation-bottom">
-                                <span class="conversation-preview">@(conversation.LastBody ?? "No messages yet")</span>
+                                <span class="conversation-preview">
+                                    @if (conversation.LastBody == "") { <span>PDF attachment</span> }
+                                    else if (conversation.LastBody is { } preview) { <bdi data-user-content>@preview</bdi> }
+                                    else { <span>No messages yet</span> }
+                                </span>
                                 <span class="unread-badge" hidden="@(conversation.Unread == 0)">@conversation.Unread</span>
                             </div>
-                            @if (conversation.LastAt is DateTime last)
-                            {
-                                <time class="conversation-time">@last.ToString("yyyy-MM-dd HH:mm") UTC</time>
-                            }
+                            <time class="conversation-time" datetime="@(conversation.LastAt is DateTime last ? UtcIso(last) : null)"
+                                  hidden="@(!conversation.LastAt.HasValue)" data-chat-time data-no-translate>
+                                @if (conversation.LastAt is DateTime utc) { @utc.ToString("yyyy-MM-dd HH:mm") <text> UTC</text> }
+                            </time>
                         </div>
                     </a>
                 }
                 @if (Model.Conversations.Count == 0)
                 {
-                    <p class="learning-chat-note">Conversations appear after a learning request is accepted.
+                    <p class="learning-chat-note">Conversations appear after a learning request is accepted or an expert booking is confirmed.
                         <a href="/swap-requests.html">View learning requests</a>
                     </p>
                 }
@@ -61,19 +72,71 @@
             else
             {
                 <div class="chat-header">
-                    <div><strong>@selected.Partner</strong><div>@selected.Skill</div></div>
-                    <a href="/sessions.html?requestId=@selected.Id">Relationship Sessions</a>
+                                        <div><strong><bdi data-user-content>@selected.Partner</bdi></strong><div>@selected.Skill</div>
+                        @if (selected.SessionStartsAt is DateTimeOffset starts)
+                        {
+                            <small class="chat-scheduled"><span>Scheduled</span>
+                                <time datetime="@UtcIso(starts.UtcDateTime)" data-chat-time data-no-translate>@starts.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                            </small>
+                        }
+                    </div>
+                    @if (selected.IsExpert)
+                    {
+                        <a href="/sessions.html#expert-sessions">Expert Sessions</a>
+                    }
+                    else
+                    {
+                        <a href="/sessions.html?requestId=@selected.Id">Relationship Sessions</a>
+                    }
                 </div>
                 <p class="learning-chat-note" id="chatStatus" role="status">Loading messages…</p>
                 <button type="button" class="btn btn-outline" id="chatOlder" hidden>Load earlier messages</button>
                 <div class="chat-messages" id="chatMessages"></div>
-                <form class="chat-input-wrapper" id="chatCompose">
+                <form class="chat-compose" id="chatCompose" method="post" enctype="multipart/form-data">
                     @Html.AntiForgeryToken()
-                    <label for="messageInput" class="learning-chat-label">Message</label>
-                    <input id="messageInput" name="body" class="chat-input" maxlength="4000" required
-                           placeholder="Type a message…" disabled="@(!Model.CanSend)">
-                    <button type="submit" class="chat-send-btn" disabled="@(!Model.CanSend)">Send</button>
+                    @if (Model.AllowPdf)
+                    {
+                        <div class="chat-pdf-selection" id="chatPdfSelection" hidden>
+                            <bdi id="chatPdfName" data-user-content role="status"></bdi>
+                            <button id="chatPdfRemove" type="button" class="btn btn-outline">Remove attachment</button>
+                        </div>
+                    }
+                    <div class="chat-input-wrapper">
+                        @if (Model.AllowPdf)
+                        {
+                            <input class="learning-chat-label chat-pdf-input" id="chatPdf" name="attachment" type="file"
+                                   accept=".pdf,application/pdf" disabled="@(!Model.CanSend)" aria-describedby="chatPdfHint chatPdfName" />
+                            <label for="chatPdf" class="chat-input-icon chat-pdf-trigger" title="Attach PDF">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" d="M8 13l6-6a3 3 0 0 1 4 4l-8 8a4.5 4.5 0 0 1-6-6l9-9" />
+                                </svg>
+                                <span class="learning-chat-label">Attach PDF</span>
+                            </label>
+                        }
+                        <label for="messageInput" class="learning-chat-label">Message</label>
+                        <input id="messageInput" name="body" class="chat-input" maxlength="4000" required="@(!Model.AllowPdf)"
+                               placeholder="Type a message…" disabled="@(!Model.CanSend)">
+                        <button type="submit" class="chat-send-btn" disabled="@(!Model.CanSend)">Send</button>
+                    </div>
+                    <p class="chat-compose-error" id="chatComposeError" role="alert" hidden></p>
+                    @if (Model.AllowPdf)
+                    {
+                        <p class="chat-pdf-hint" id="chatPdfHint">Trusted local PDFs only · 5 MiB per message · Not malware scanned</p>
+                    }
                 </form>
+                <template id="chatPdfCard">
+                    <div class="chat-pdf-card">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                            <path stroke-linejoin="round" d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6" />
+                        </svg>
+                        <div class="chat-pdf-details">
+                            <bdi data-pdf-filename data-user-content></bdi>
+                            <small data-pdf-size data-no-translate></small>
+                            <small>PDF · Not malware scanned</small>
+                        </div>
+                        <a class="learning-chat-pdf-link" data-pdf-download>Download PDF</a>
+                    </div>
+                </template>
             }
         </main>
     </div>
@@ -81,6 +144,7 @@
 @await Html.PartialAsync("_Footer2")
 <script src="/js/animations.js"></script>
 <script src="/js/chat.js" asp-append-version="true" defer></script>
+<script src="/js/site-ar.js" asp-append-version="true"></script>
 <script src="/js/site-preferences.js"></script>
 <script src="/js/icon-tones.js"></script>
 <script src="/js/interface-polish.js"></script>

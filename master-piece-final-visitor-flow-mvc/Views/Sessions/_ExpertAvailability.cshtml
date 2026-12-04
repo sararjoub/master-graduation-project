@@ -1,0 +1,89 @@
+@model ExpertAvailabilityPage
+@using System.Globalization
+@{
+    var input = Model.Input;
+    var zones = TimeZoneInfo.GetSystemTimeZones().Where(z => z.Id.Length <= 60)
+        .Select(z => (Id: z.Id, Label: z.DisplayName)).ToList();
+    if (!zones.Any(z => z.Id == input.TimeZoneId) && TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZoneId, out var selectedZone))
+        zones.Insert(0, (input.TimeZoneId, selectedZone.DisplayName));
+}
+<section id="expert-availability" class="wf-card expert-card" aria-labelledby="availability-title">
+    <h2 id="availability-title">Weekly availability</h2>
+    <p>Your weekly schedule applies to all your approved skills. Changes apply to future availability.</p>
+    @if (TempData["AvailabilityMessage"] is string message)
+    {
+        <p class="expert-notice" role="status">@message</p>
+    }
+    @if (Model.Windows.Count == 0)
+    {
+        <p class="expert-hint">No available periods yet. Add your first period below.</p>
+    }
+    else
+    {
+        <p><strong>Schedule time zone</strong> @Model.Windows[0].TimeZoneId</p>
+        <ul class="expert-availability-list">
+            @foreach (var window in Model.Windows)
+            {
+                <li class="expert-actions">
+                    <div>
+                        <strong>@window.DayOfWeek</strong>
+                        <span>@window.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture) – @window.EndsAt.ToString("HH:mm", CultureInfo.InvariantCulture)</span>
+                    </div>
+                    <a class="btn btn-outline" asp-action="ExpertWorkspace" asp-route-availabilityId="@window.Id"
+                       asp-fragment="availability-editor" aria-label="Edit @window.DayOfWeek period at @window.StartsAt">Edit</a>
+                    <form asp-action="RemoveExpertAvailability" asp-route-id="@window.Id" method="post">
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <button type="submit" class="btn btn-outline"
+                                aria-label="Remove @window.DayOfWeek period at @window.StartsAt">Remove</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+    <form id="availability-editor" asp-action="SaveExpertAvailability" method="post" class="expert-card expert-availability-editor">
+        <h3>@(input.WindowId.HasValue ? "Edit period" : "Add a period")</h3>
+        <div asp-validation-summary="All" class="expert-validation" role="alert"></div>
+        <input type="hidden" name="Version" value="@input.Version" />
+        @if (input.WindowId is int id)
+        {
+            <input type="hidden" name="WindowId" value="@id" />
+        }
+        <div>
+            <label class="form-label" for="availability-zone">Time zone</label>
+            <select class="form-input" id="availability-zone" name="TimeZoneId" aria-describedby="availability-zone-help" required>
+                @foreach (var zone in zones)
+                {
+                    <option value="@zone.Id" selected="@(zone.Id == input.TimeZoneId)">@zone.Label</option>
+                }
+            </select>
+            <p class="expert-hint" id="availability-zone-help">Changing the time zone applies to every period and keeps the local hours.</p>
+        </div>
+        <div class="expert-fields">
+            <div>
+                <label class="form-label" for="availability-day">Day</label>
+                <select class="form-input" id="availability-day" name="Day" required>
+                    <option value="">Choose a day</option>
+                    @foreach (var day in Enum.GetValues<DayOfWeek>())
+                    {
+                        <option value="@day" selected="@(day == input.Day)">@day</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="availability-start">Start time</label>
+                <input class="form-input" id="availability-start" type="time" name="Start" value="@input.Start" required />
+            </div>
+            <div>
+                <label class="form-label" for="availability-end">End time</label>
+                <input class="form-input" id="availability-end" type="time" name="End" value="@input.End" required />
+            </div>
+        </div>
+        <div class="expert-actions">
+            <button type="submit" class="btn btn-primary">@(input.WindowId.HasValue ? "Save changes" : "Add period")</button>
+            @if (input.WindowId.HasValue)
+            {
+                <a class="btn btn-outline" asp-action="ExpertWorkspace" asp-fragment="expert-availability">Cancel edit</a>
+            }
+        </div>
+    </form>
+</section>

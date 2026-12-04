@@ -58,3 +58,17 @@
 .expert-sections[data-expert-form] section h2 { display: flex; align-items: center; gap: .55rem; }
 .expert-sections[data-expert-form] section h2::before { counter-increment: expert-step; content: counter(expert-step); display: inline-grid; place-items: center; inline-size: 1.7rem; block-size: 1.7rem; border: 1px solid #9488ae; border-radius: 50%; font-size: .85rem; flex: none; }
 .expert-card [data-file-list] .expert-file-remove { margin-block:.25rem; padding:.35rem .65rem; text-decoration:none; }
+
+.expert-availability-list { list-style: none; margin: 0; padding: 0; }
+.expert-availability-list li { padding-block: .6rem; border-block-end: 1px solid #9488ae75; }
+.expert-availability-list li > div { flex: 1 1 11rem; display: grid; gap: .2rem; }
+.expert-availability-list .btn { padding: .45rem .9rem; }
+.expert-availability-editor { margin-block-start: .65rem; border: 1px solid #9488ae75; border-radius: .85rem; }
+
+@media (max-width: 480px) {
+    .expert-availability-list li { display: grid; grid-template-columns: max-content max-content; }
+    .expert-availability-list li > div { grid-column: 1 / -1; }
+}
+
+.expert-slot-list { max-block-size: 22rem; overflow: auto; padding: .25rem; align-content: start; }
+.expert-slot-list .btn { white-space: normal; }

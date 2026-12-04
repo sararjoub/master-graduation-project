@@ -159,7 +159,7 @@ public sealed class ExpertDocumentStorage(
         string.IsNullOrEmpty(contentType) || string.Equals(contentType, PdfType, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(contentType, "application/octet-stream", StringComparison.OrdinalIgnoreCase);
 
-    private static void ValidatePdf(string path, bool trustedLocal)
+    internal static void ValidatePdf(string path, bool trustedLocal)
     {
         using var input = File.OpenRead(path);
         Span<byte> header = stackalloc byte[5];
@@ -248,7 +248,7 @@ public sealed class ExpertDocumentStorage(
 
     internal string Root() => Root(provisionLocalRoot: false);
 
-    private string Root(bool provisionLocalRoot)
+    private string Root(bool provisionLocalRoot, string? localRootOverride = null)
     {
         if (options.Value.StorageRoot is not { } configured || !Path.IsPathFullyQualified(configured))
             throw new ExpertStorageException("CONFIG");
@@ -266,7 +266,7 @@ public sealed class ExpertDocumentStorage(
         var rootDirectory = new DirectoryInfo(root);
         var expectedLocalRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "SkillSwap-Development", "ExpertDocuments");
-        var isDefaultLocalRoot = string.Equals(root, expectedLocalRoot, StringComparison.OrdinalIgnoreCase);
+        var isDefaultLocalRoot = string.Equals(root, localRootOverride ?? expectedLocalRoot, StringComparison.OrdinalIgnoreCase);
         var location = isDefaultLocalRoot ? "LOCAL" : "CUSTOM";
         var directories = new Stack<DirectoryInfo>();
         for (var directory = rootDirectory; directory is not null; directory = directory.Parent)
@@ -334,7 +334,7 @@ public sealed class ExpertDocumentStorage(
             throw new ExpertStorageException("ROOTACL");
     }
 
-    private static void RestrictFileExecution(string path)
+    internal static void RestrictFileExecution(string path)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -360,11 +360,11 @@ public sealed class ExpertDocumentStorage(
             !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    internal string Resolve(string key, bool provisionLocalRoot = false)
+    internal string Resolve(string key, bool provisionLocalRoot = false, string? localRootOverride = null)
     {
         if (key.Length != 64 || !key.All(Uri.IsHexDigit) || key != key.ToUpperInvariant())
             throw new InvalidDataException("Invalid document identifier.");
-        var path = Path.Combine(Root(provisionLocalRoot), key + ".pdf");
+        var path = Path.Combine(Root(provisionLocalRoot, localRootOverride), key + ".pdf");
         try
         {
             if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))

@@ -46,3 +46,6 @@
         grid-column: 1 / -1;
     }
 }
+
+.expert-booked-sessions { display: grid; gap: .75rem; margin-block: .75rem; padding-inline-start: 1.25rem; }
+.expert-booked-sessions p { margin-block: .2rem; }

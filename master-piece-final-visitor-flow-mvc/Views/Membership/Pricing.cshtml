@@ -47,8 +47,8 @@
                 <div class="membership-period yearly"><p class="membership-price"><bdi>@plan.YearlyPrice.ToString("0.00") USD</bdi></p><span>Billed yearly</span>
                 <p><span>Equivalent per month</span> <bdi>@((plan.YearlyPrice / 12).ToString("0.00")) USD</bdi></p>
                 @if (savings > 0) { <p class="membership-savings"><span>Annual savings</span> <bdi>@savings.ToString("0.00") USD · @((savings / (plan.MonthlyPrice * 12)).ToString("P1"))</bdi></p> }</div>
-                <ul><li>Advanced skills</li><li><bdi>@plan.MonthlyExpertCredits</bdi> <span>expert credits per month when booking launches</span></li>
-                    <li>Additional expert sessions when booking launches</li></ul>
+                <ul><li>Advanced skills</li><li><bdi>@plan.MonthlyExpertCredits</bdi> <span>expert credits per month</span></li>
+                    <li>Additional expert sessions · Coming Soon</li></ul>
                 @if (Model.Current is { } current)
                 {
                     <p><strong>Current membership</strong> · <span>@current.BillingPeriod</span> · <span>Expires</span> @await Html.PartialAsync("_LocalDate", current.EndsAtUtc)</p>
@@ -77,8 +77,9 @@
         <tr><th scope="row">Advanced skills</th><td>—</td><td>Included</td></tr>
         <tr><th scope="row">AI career paths and free learning stages</th><td>Planned</td><td>Planned</td></tr>
         <tr><th scope="row">Advanced learning stages</th><td>—</td><td>Planned</td></tr>
-        <tr><th scope="row">Expert booking and expert applications</th><td>—</td><td>Planned</td></tr>
-        <tr><th scope="row">Monthly expert credits for future bookings</th><td>—</td><td>@(Model.Plus?.MonthlyExpertCredits.ToString() ?? "—")</td></tr>
+        <tr><th scope="row">Expert booking</th><td>—</td><td>Included with credits</td></tr>
+        <tr><th scope="row">Expert applications</th><td>—</td><td>Eligible members can apply</td></tr>
+        <tr><th scope="row">Monthly expert credits</th><td>—</td><td>@(Model.Plus?.MonthlyExpertCredits.ToString() ?? "—")</td></tr>
         </tbody>
     </table>
 </section>
@@ -86,18 +87,18 @@
     <h2>How expert credits work</h2>
     <ol class="membership-steps">
         <li><strong>Receive credits</strong><p>Plus includes credits each month, even with yearly billing.</p></li>
-        <li><strong>Use one per booking</strong><p>Each included expert session will use one credit when booking launches.</p></li>
-        <li><strong>Start fresh each month</strong><p>Unused credits expire. Extra sessions will be available for purchase.</p></li>
+        <li><strong>Use one per booking</strong><p>Each included expert session uses one credit.</p></li>
+        <li><strong>Start fresh each month</strong><p>Unused credits expire. Additional sessions are coming soon.</p></li>
     </ol>
     @if (Model.Plus is { } creditPlan)
     {
-        <p><strong>@creditPlan.MonthlyExpertCredits</strong> <span>credits per month</span> · <strong><bdi>@creditPlan.AdditionalExpertPrice.ToString("0.00") USD</bdi></strong> <span>per additional session when booking launches</span></p>
+        <p><strong>@creditPlan.MonthlyExpertCredits</strong> <span>credits per month</span> · <strong><bdi>@creditPlan.AdditionalExpertPrice.ToString("0.00") USD</bdi></strong> <span>per additional @creditPlan.ExpertSessionMinutes-minute session · Coming Soon</span></p>
     }
 </section>
 <section class="membership-card membership-section">
     <h2>Frequently asked questions</h2>
     <details><summary>What is the difference between Basic and Plus?</summary><p>Basic includes free skills and peer learning. Plus also unlocks advanced skills.</p></details>
-    <details><summary>How do expert credits work?</summary><p>One included expert session will use one credit after booking launches.</p></details>
+    <details><summary>How do expert credits work?</summary><p>One included expert session uses one credit.</p></details>
     <details><summary>How does annual billing work?</summary><p>Pay once for a calendar year. Credit periods still renew monthly.</p></details>
     <details><summary>Do unused credits carry forward?</summary><p>Unused credits expire at the end of each credit period.</p></details>
     <details><summary>What happens when Plus expires?</summary><p>Basic access resumes. Your history and accepted sessions remain available.</p></details>

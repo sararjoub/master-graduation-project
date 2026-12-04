@@ -432,6 +432,41 @@ namespace SkillsSwap.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.ChatAttachment", b =>
+                {
+                    b.Property<long>("MessageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("UploadedAtUtc");
+
+                    b.ToTable("ChatAttachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatAttachment_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 5242880");
+                        });
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.ExpertApplication", b =>
                 {
                     b.Property<int>("Id")
@@ -653,6 +688,37 @@ namespace SkillsSwap.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.ExpertAttendanceIndicator", b =>
+                {
+                    b.Property<long>("ExpertBookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ExpertBookingId", "ParticipantId", "Kind", "Source");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.ToTable("ExpertAttendanceIndicators", null, t =>
+                        {
+                            t.HasTrigger("TR_ExpertAttendanceIndicators_Consistency");
+
+                            t.HasCheckConstraint("CK_ExpertAttendanceIndicator_Kind", "([Source] = 0 AND [Kind] = 0) OR ([Source] = 1 AND [Kind] IN (1,2)) OR ([Source] = 2 AND [Kind] BETWEEN 0 AND 2)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.ExpertAvailability", b =>
                 {
                     b.Property<int>("Id")
@@ -667,8 +733,14 @@ namespace SkillsSwap.Migrations
                     b.Property<TimeOnly>("EndsAt")
                         .HasColumnType("time");
 
-                    b.Property<int>("ExpertApplicationId")
-                        .HasColumnType("int");
+                    b.Property<Guid>("ExpertId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<TimeOnly>("StartsAt")
                         .HasColumnType("time");
@@ -680,12 +752,81 @@ namespace SkillsSwap.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExpertApplicationId");
+                    b.HasIndex("ExpertId", "DayOfWeek", "StartsAt")
+                        .IsUnique();
 
                     b.ToTable("ExpertAvailabilities", t =>
                         {
+                            t.HasTrigger("TR_ExpertAvailabilities_Consistency");
+
+                            t.HasCheckConstraint("CK_ExpertAvailability_Day", "[DayOfWeek] BETWEEN 0 AND 6");
+
                             t.HasCheckConstraint("CK_ExpertAvailability_Time", "[StartsAt] < [EndsAt]");
                         });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertBooking", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AllocationStartsAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("ApprovalEventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ConfirmationKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ConfirmedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("LearnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("LearningSessionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SubscriptionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalEventId");
+
+                    b.HasIndex("LearningSessionId")
+                        .IsUnique();
+
+                    b.HasIndex("LearnerId", "ConfirmationKey")
+                        .IsUnique();
+
+                    b.HasIndex("SubscriptionId", "AllocationStartsAtUtc");
+
+                    b.ToTable("ExpertBookings", null, t =>
+                        {
+                            t.HasTrigger("TR_ExpertBookings_Consistency");
+
+                            t.HasCheckConstraint("CK_ExpertBooking_Policy", "LEN(LTRIM(RTRIM([PolicyVersion]))) > 0 AND [ConfirmationKey] <> '00000000-0000-0000-0000-000000000000'");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.ExpertCreditAllocation", b =>
@@ -710,6 +851,141 @@ namespace SkillsSwap.Migrations
                     b.ToTable("ExpertCreditAllocation", t =>
                         {
                             t.HasCheckConstraint("CK_ExpertCredits_PeriodBalance", "[StartsAtUtc] < [EndsAtUtc] AND [Allocated] >= 0 AND [Remaining] BETWEEN 0 AND [Allocated]");
+                        });
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertCreditMovement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AllocationStartsAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("ExpertBookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SubscriptionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpertBookingId", "Kind")
+                        .IsUnique()
+                        .HasFilter("[ExpertBookingId] IS NOT NULL");
+
+                    b.HasIndex("SubscriptionId", "AllocationStartsAtUtc")
+                        .IsUnique()
+                        .HasFilter("[Kind] = 0");
+
+                    b.ToTable("ExpertCreditMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpertCreditMovement_Kind", "([Kind] = 0 AND [ExpertBookingId] IS NULL AND [Quantity] > 0) OR ([Kind] IN (1,2) AND [ExpertBookingId] IS NOT NULL AND [Quantity] = 1)");
+                        });
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertDispute", b =>
+                {
+                    b.Property<long>("ExpertBookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("DecidedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<Guid?>("LearnerSubmitterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("OpenedByAdministratorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<Guid?>("ReviewedByAdministratorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("SubmittedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ExpertBookingId");
+
+                    b.HasIndex("LearnerSubmitterId");
+
+                    b.HasIndex("OpenedByAdministratorId");
+
+                    b.HasIndex("ReviewedByAdministratorId");
+
+                    b.ToTable("ExpertDisputes", null, t =>
+                        {
+                            t.HasTrigger("TR_ExpertDisputes_Consistency");
+
+                            t.HasCheckConstraint("CK_ExpertDispute_Decision", "LEN(LTRIM(RTRIM([Reason]))) > 0 AND (([LearnerSubmitterId] IS NULL AND [OpenedByAdministratorId] IS NOT NULL) OR ([LearnerSubmitterId] IS NOT NULL AND [OpenedByAdministratorId] IS NULL)) AND (([Decision] = 0 AND [DecidedAtUtc] IS NULL AND [ReviewedByAdministratorId] IS NULL AND [DecisionReason] IS NULL) OR ([Decision] BETWEEN 1 AND 3 AND [DecidedAtUtc] IS NOT NULL AND [DecidedAtUtc] >= [SubmittedAtUtc] AND [ReviewedByAdministratorId] IS NOT NULL AND [DecisionReason] IS NOT NULL AND LEN(LTRIM(RTRIM([DecisionReason]))) > 0))");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertEarning", b =>
+                {
+                    b.Property<long>("ExpertBookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("SettledAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.HasKey("ExpertBookingId");
+
+                    b.ToTable("ExpertEarnings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpertEarning_Settlement", "[Amount] > 0 AND [Currency] = 'USD' AND (([State] = 0 AND [SettledAtUtc] IS NULL) OR ([State] IN (1,2) AND [SettledAtUtc] IS NOT NULL AND [SettledAtUtc] >= [CreatedAtUtc]))");
                         });
                 });
 
@@ -1072,10 +1348,10 @@ namespace SkillsSwap.Migrations
                             Id = 2,
                             AdditionalExpertPrice = 5m,
                             Code = "PLUS",
-                            ExpertSessionMinutes = 30,
+                            ExpertSessionMinutes = 40,
                             ExpertSharePercent = 70m,
                             IsActive = true,
-                            MonthlyExpertCredits = 2,
+                            MonthlyExpertCredits = 4,
                             MonthlyPrice = 14.99m,
                             Name = "Plus",
                             YearlyPrice = 149.99m
@@ -2032,7 +2308,13 @@ namespace SkillsSwap.Migrations
                     b.Property<DateTime>("EndsAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ExpertCreditsUpgradedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("PlanId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PurchasedExpertSessionMinutes")
                         .HasColumnType("int");
 
                     b.Property<int>("PurchasedMonthlyCredits")
@@ -2165,6 +2447,17 @@ namespace SkillsSwap.Migrations
                     b.Navigation("Skill");
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.ChatAttachment", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.Message", "Message")
+                        .WithOne()
+                        .HasForeignKey("SkillsSwap.Models.ChatAttachment", "MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.ExpertApplication", b =>
                 {
                     b.HasOne("SkillsSwap.Models.Skill", "Skill")
@@ -2241,15 +2534,65 @@ namespace SkillsSwap.Migrations
                     b.Navigation("Application");
                 });
 
-            modelBuilder.Entity("SkillsSwap.Models.ExpertAvailability", b =>
+            modelBuilder.Entity("SkillsSwap.Models.ExpertAttendanceIndicator", b =>
                 {
-                    b.HasOne("SkillsSwap.Models.ExpertApplication", "ExpertApplication")
+                    b.HasOne("SkillsSwap.Models.ExpertBooking", "Booking")
                         .WithMany()
-                        .HasForeignKey("ExpertApplicationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("ExpertBookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("ExpertApplication");
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertAvailability", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", "Expert")
+                        .WithMany()
+                        .HasForeignKey("ExpertId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Expert");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertBooking", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ExpertApplicationEvent", "ApprovalEvent")
+                        .WithMany()
+                        .HasForeignKey("ApprovalEventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LearnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.LearningSession", "Session")
+                        .WithOne()
+                        .HasForeignKey("SkillsSwap.Models.ExpertBooking", "LearningSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ExpertCreditAllocation", "Allocation")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId", "AllocationStartsAtUtc")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Allocation");
+
+                    b.Navigation("ApprovalEvent");
+
+                    b.Navigation("Session");
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.ExpertCreditAllocation", b =>
@@ -2261,6 +2604,61 @@ namespace SkillsSwap.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertCreditMovement", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ExpertBooking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("ExpertBookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SkillsSwap.Models.ExpertCreditAllocation", "Allocation")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId", "AllocationStartsAtUtc")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Allocation");
+
+                    b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertDispute", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ExpertBooking", "Booking")
+                        .WithOne()
+                        .HasForeignKey("SkillsSwap.Models.ExpertDispute", "ExpertBookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LearnerSubmitterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OpenedByAdministratorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdministratorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.ExpertEarning", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ExpertBooking", "Booking")
+                        .WithOne()
+                        .HasForeignKey("SkillsSwap.Models.ExpertEarning", "ExpertBookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.LearningRequest", b =>

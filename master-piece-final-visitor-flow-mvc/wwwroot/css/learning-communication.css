@@ -14,3 +14,28 @@
     #learningChat { min-height: 28rem; }
     #chatMessages { max-height: 55dvh; }
 }
+.chat-compose { border-block-start: 1px solid var(--border-light); background: var(--bg-white); }
+.chat-compose .chat-input-wrapper { border: 0; }
+.chat-pdf-trigger { color: var(--primary); flex: 0 0 2.5rem; min-height: 2.5rem; }
+.chat-pdf-input:focus-visible + .chat-pdf-trigger { outline: 2px solid var(--primary); outline-offset: 2px; }
+.chat-pdf-input:disabled + .chat-pdf-trigger { opacity: .55; cursor: not-allowed; pointer-events: none; }
+.chat-pdf-selection { padding: .65rem 1rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.chat-pdf-selection bdi, .chat-pdf-details bdi { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.chat-pdf-selection .btn { font-size: .8rem; padding: .35rem .65rem; }
+.chat-pdf-hint, .chat-compose-error { margin: 0; padding: 0 1rem .55rem; font-size: .8rem; color: var(--text-medium); }
+.chat-compose-error { color: var(--text-dark); }
+.chat-pdf-card { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; white-space: normal; }
+.chat-pdf-card > svg { flex: 0 0 1.5rem; }
+.chat-pdf-details { flex: 1 1 7rem; min-width: 0; }
+.chat-pdf-details small { display: block; }
+.learning-chat-pdf-link { color: inherit; text-decoration: underline; }
+.chat-scheduled { display: flex; flex-wrap: wrap; gap: .2rem .45rem; color: var(--text-medium); font-size: .8rem; }
+@media (max-width: 480px) {
+    .chat-compose .chat-input-wrapper { gap: .35rem; padding-inline: .6rem; }
+    #learningChat .chat-send-btn { padding-inline: .65rem; }
+    .chat-pdf-card .learning-chat-pdf-link { flex: 0 0 100%; }
+}
+#learningChat .message.sent .message-time { text-align: end; }
+html[data-theme="dark"] #chatMessages { background: linear-gradient(180deg, var(--bg-white), var(--bg-light)); }
+html[data-theme="dark"] #learningChat .message-time,
+html[data-theme="dark"] .conversations-list .conversation-time { color: var(--text-medium); }

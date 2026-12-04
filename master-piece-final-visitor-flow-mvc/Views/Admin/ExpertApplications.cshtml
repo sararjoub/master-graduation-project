@@ -3,7 +3,7 @@
 @section Head { <partial name="~/Views/Admin/_ExpertAdminHead.cshtml" /> }
 <div class="admin-layout"><partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
 <main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar">☰</button><div class="wf-admin-content expert-admin">
-<header class="wf-header"><h1>Expert applications</h1><p>Review professional qualifications by applicant and skill.</p></header>
+<header class="wf-header"><h1>Expert applications</h1><p>Review professional qualifications by applicant and skill.</p><a class="btn btn-outline" href="/Admin/admin-html/expert-settlement.html">Expert settlement</a></header>
 <section class="expert-review-counts" aria-label="Application counts">
 @foreach (var state in Enum.GetValues<ExpertApplicationStatus>())
 {

@@ -66,7 +66,8 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
             {
                 UserId = user, PlanId = plan.Id, Status = SubscriptionStatus.Pending,
                 StartsAtUtc = checkout.StartsAt, EndsAtUtc = checkout.EndsAt, BillingPeriod = period,
-                PurchasedMonthlyCredits = plan.MonthlyExpertCredits
+                PurchasedMonthlyCredits = plan.MonthlyExpertCredits,
+                PurchasedExpertSessionMinutes = plan.ExpertSessionMinutes
             },
             Provider = gateway.Provider,
             ProviderReference = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)),
@@ -123,10 +124,11 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
         foreach (var (start, end) in SubscriptionTerms.CreditPeriods(sub.StartsAtUtc, sub.EndsAtUtc, now))
         {
             if (!loaded.Add(start)) continue;
+            var credits = SubscriptionTerms.CreditsForPeriod(sub, end);
             sub.CreditAllocations.Add(new ExpertCreditAllocation
             {
-                StartsAtUtc = start, EndsAtUtc = end, Allocated = sub.PurchasedMonthlyCredits,
-                Remaining = sub.PurchasedMonthlyCredits
+                StartsAtUtc = start, EndsAtUtc = end, Allocated = credits,
+                Remaining = credits
             });
         }
     }

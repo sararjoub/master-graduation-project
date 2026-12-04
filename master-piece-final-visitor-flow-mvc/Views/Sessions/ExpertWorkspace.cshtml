@@ -6,7 +6,13 @@
     <header class="wf-header">
         <h1>Expert Workspace</h1>
         <p>Manage your skill-specific qualifications and see which ones are currently visible to learners.</p>
-        <a class="btn btn-outline" href="/my-expert-applications.html">My Expert Applications</a>
+        <div class="expert-actions">
+            <a class="btn btn-outline" href="/my-expert-applications.html">My Expert Applications</a>
+            @if (Model.Availability is not null)
+            {
+                <a class="btn btn-outline" href="#expert-availability">Weekly availability</a>
+            }
+        </div>
     </header>
     <section class="wf-card expert-card" aria-labelledby="expert-overview">
         <h2 id="expert-overview">Workspace overview</h2>
@@ -22,6 +28,31 @@
         <div class="expert-actions"><a class="btn btn-outline" href="/subscription.html">Manage subscription</a>
             <a class="btn btn-outline" href="/my-skills.html#teach-skills">Manage Teach Skills</a></div>
     </section>
+    @if (ViewData["ExpertEarnings"] is SkillsSwap.Services.ExpertEarningsPage earnings)
+    {
+        <section class="wf-card expert-card" aria-labelledby="expert-earnings">
+            <h2 id="expert-earnings">Simulated expert earnings</h2>
+            <dl class="expert-workspace-facts">
+                <div><dt>Total earned</dt><dd>USD @earnings.Earned.ToString("0.00")</dd></div>
+                <div><dt>Pending earnings</dt><dd>USD @earnings.Pending.ToString("0.00")</dd></div>
+            </dl>
+            <h3>Recent earnings history</h3>
+            @if (earnings.History.Count == 0)
+            {
+                <p>Earnings will appear here after an expert session is booked.</p>
+            }
+            else
+            {
+                <ul class="wf-list">
+                    @foreach (var row in earnings.History)
+                    {
+                        <li><strong>@row.Skill</strong> @if (row.IsDemo) { <span class="wf-badge">Defense demo</span> } · <partial name="_ExpertLocalDate" model="row.StartsAt.UtcDateTime" />
+                            · USD @row.Amount.ToString("0.00") · <span class="wf-badge">@row.State</span></li>
+                    }
+                </ul>
+            }
+        </section>
+    }
     <section aria-labelledby="expert-skills"><h2 id="expert-skills">My Verified Skills</h2>
     @if (Model.Skills.Count == 0)
     {
@@ -58,7 +89,18 @@
         <p><a href="/apply-expert.html">Apply for another teaching skill</a></p>
     }
     </section>
-    <p class="expert-notice">Expert session booking is not available yet.</p>
+    @if (Model.Availability is { } schedule)
+    {
+        <partial name="_ExpertAvailability" model="schedule" />
+    }
+    else
+    {
+        <section class="wf-card expert-card" aria-labelledby="availability-title">
+            <h2 id="availability-title">Weekly availability</h2>
+            <p>To set your availability, keep Plus active and have at least one eligible verified skill.</p>
+        </section>
+    }
+    <a class="btn btn-outline" href="/sessions.html#expert-sessions">View Expert Sessions</a>
 </div></main>
 <partial name="_Footer2" />
 <partial name="~/Views/ExpertApplications/_ExpertScripts.cshtml" />

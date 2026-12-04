@@ -21,10 +21,13 @@ public sealed class SessionCompletionWorker(IServiceScopeFactory scopes, TimePro
             try
             {
                 await SweepAsync(stoppingToken);
+                await using var settlementScope = scopes.CreateAsyncScope();
+                var settlement = settlementScope.ServiceProvider.GetService<ExpertSettlementService>();
+                if (settlement is not null) await settlement.SweepAsync(stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogWarning("Automatic completion sweep failed ({ErrorType}). Retrying on the next interval.",
+                logger.LogWarning("Scheduled session processing failed ({ErrorType}). Retrying on the next interval.",
                     ex.GetType().Name);
             }
         }
@@ -41,9 +44,9 @@ public sealed class SessionCompletionWorker(IServiceScopeFactory scopes, TimePro
             var db = queryScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var candidates = await db.LearningSessions.AsNoTracking()
                 .Where(s => s.Id > cursor && s.Status == SessionStatus.Scheduled && s.StartsAt <= now &&
-                    !s.LearningRequest.IsExpertBooking && s.LearningRequest.Status == RequestStatus.Accepted &&
+                    s.LearningRequest.Status == RequestStatus.Accepted &&
                     s.LearningRequest.EndedAtUtc == null && s.StartsAt.AddMinutes(s.DurationMinutes) <= now)
-                .OrderBy(s => s.Id).Take(100).Select(s => new { s.Id, s.LearningRequestId }).ToListAsync(ct);
+                .OrderBy(s => s.Id).Take(100).Select(s => new { s.Id, s.LearningRequestId, s.LearningRequest.IsExpertBooking }).ToListAsync(ct);
             if (candidates.Count == 0) return;
             foreach (var candidate in candidates)
             {
@@ -52,7 +55,7 @@ public sealed class SessionCompletionWorker(IServiceScopeFactory scopes, TimePro
                 {
                     await using var scope = scopes.CreateAsyncScope();
                     await scope.ServiceProvider.GetRequiredService<PeerSessionService>()
-                        .CompleteDueSessionAsync(candidate.LearningRequestId, candidate.Id, ct);
+                        .CompleteDueSessionAsync(candidate.LearningRequestId, candidate.Id, ct, candidate.IsExpertBooking);
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {

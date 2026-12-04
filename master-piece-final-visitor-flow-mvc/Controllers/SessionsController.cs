@@ -40,15 +40,54 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
                 r.ReviewedUserId == s.LearningRequest.TeacherId)
             .Select(r => new SessionReviewRow(r.Rating, r.Comment, r.CreatedAtUtc)).FirstOrDefault(), s.MeetingProviderId, s.MeetingJoinUrl));
 
-    [HttpGet("/expert-booking.html")]
-    public IActionResult ExpertBooking() => View();
-
     [HttpGet("/expert-workspace.html")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> ExpertWorkspace([FromServices] ExpertEligibilityService eligibility, CancellationToken ct)
+    public async Task<IActionResult> ExpertWorkspace(int? availabilityId, [FromServices] ExpertEligibilityService eligibility,
+        [FromServices] ExpertAvailabilityService availability, [FromServices] ExpertSettlementService settlement, CancellationToken ct)
     {
         if (User.IsInRole("Admin")) return Forbid();
-        return View(await eligibility.WorkspaceAsync(Actor, ct));
+        var workspace = await eligibility.WorkspaceAsync(Actor, ct);
+        ViewData["ExpertEarnings"] = await settlement.ForExpertAsync(Actor, ct);
+        if (workspace.EligibleCount == 0) return View(workspace);
+        var schedule = await availability.ReadAsync(Actor, availabilityId, ct);
+        return schedule is null ? NotFound() : View(workspace with { Availability = schedule });
+    }
+
+    [HttpPost("/expert-workspace/availability"), ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> SaveExpertAvailability(ExpertAvailabilityInput input,
+        [FromServices] ExpertAvailabilityService availability, [FromServices] ExpertEligibilityService eligibility, [FromServices] ExpertSettlementService settlement, CancellationToken ct)
+    {
+        if (User.IsInRole("Admin")) return Forbid();
+        var result = ModelState.IsValid
+            ? await availability.SaveAsync(Actor, input, ct) : AvailabilityResult.Invalid;
+        if (result != AvailabilityResult.Invalid) return AvailabilityRedirect(result);
+
+        var workspace = await eligibility.WorkspaceAsync(Actor, ct);
+        if (workspace.EligibleCount == 0) return Forbid();
+        var schedule = await availability.ReadAsync(Actor, input.WindowId, ct);
+        if (schedule is null) return NotFound();
+        if (input.Version != schedule.Version) return AvailabilityRedirect(AvailabilityResult.Stale);
+        ModelState.AddModelError(string.Empty, "Choose a valid time zone and a start time before the end. Periods cannot overlap.");
+        ViewData["ExpertEarnings"] = await settlement.ForExpertAsync(Actor, ct);
+        return View(nameof(ExpertWorkspace), workspace with { Availability = schedule with { Input = input } });
+    }
+
+    [HttpPost("/expert-workspace/availability/{id:int}/remove"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveExpertAvailability(int id, string? version,
+        [FromServices] ExpertAvailabilityService availability, CancellationToken ct)
+    {
+        if (User.IsInRole("Admin")) return Forbid();
+        return AvailabilityRedirect(await availability.RemoveAsync(Actor, id, version ?? "", ct));
+    }
+
+    private IActionResult AvailabilityRedirect(AvailabilityResult result)
+    {
+        if (result == AvailabilityResult.Forbidden) return Forbid();
+        if (result == AvailabilityResult.Missing) return NotFound();
+        TempData["AvailabilityMessage"] = result == AvailabilityResult.Saved
+            ? "Weekly availability saved." : "Your schedule changed or is busy. Review it and try again.";
+        return RedirectToAction(nameof(ExpertWorkspace), null, null, "expert-availability");
     }
 
     [HttpGet("/session-details.html")]
@@ -90,7 +129,9 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
         {
             RelationshipActive = relationship is { EndedAtUtc: null },
             IsTeacher = relationship?.TeacherId == Actor,
-            Requests = requests
+            Requests = requests,
+            ExpertSessions = requestId is null
+                ? await HttpContext.RequestServices.GetRequiredService<ExpertBookingService>().ListAsync(Actor, ct) : []
         });
     }
 

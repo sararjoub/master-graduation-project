@@ -65,7 +65,7 @@ public sealed partial class SqlServerPhase04Tests
     [SqlServerPhase04Fact]
     public async Task Phase06_subscription_lifecycle_and_concurrent_idempotency_use_isolated_SQL_Server()
     {
-        await using var sql = await OpenAsync();
+        await using var sql = await OpenAsync(currentSchema: true);
         await using var db = Context(sql);
         Assert.True(await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261127150937_Phase06SubscriptionEntitlements'").SingleAsync() == 1);
         var user = Guid.NewGuid();
@@ -84,7 +84,7 @@ public sealed partial class SqlServerPhase04Tests
 
             async Task<bool> Process(string reference, SimulatedOutcome outcome, IPaymentGateway? testGateway = null)
             {
-                await using var connection = await OpenAsync();
+                await using var connection = await OpenAsync(currentSchema: true);
                 await using var context = Context(connection);
                 return await new SubscriptionPayments(context, clock, testGateway ?? gateway,
                     new PeerSessionService(context, clock)).ProcessAsync(user, reference, outcome, default);
@@ -123,7 +123,7 @@ public sealed partial class SqlServerPhase04Tests
             clock.Now = clock.Now.AddMonths(3);
             async Task Refresh()
             {
-                await using var connection = await OpenAsync();
+                await using var connection = await OpenAsync(currentSchema: true);
                 await using var context = Context(connection);
                 await new SubscriptionPayments(context, clock, gateway, new PeerSessionService(context, clock))
                     .RefreshAsync(user, default);

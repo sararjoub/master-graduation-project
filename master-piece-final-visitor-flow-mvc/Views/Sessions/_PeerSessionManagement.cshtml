@@ -1,4 +1,6 @@
 @model PeerSessionPage
+@inject SkillsSwap.Services.DefenseDemoMode DefenseDemo
+@inject Microsoft.Extensions.Options.IOptions<VideoMeetingOptions> MeetingOptions
 @{
     var list = ViewData["PeerSessionScreen"] as string == "list";
     var reviewPage = ViewData["PeerSessionScreen"] as string == "review";
@@ -6,9 +8,99 @@
 }
 <main class="wf-section"><div class="wf-container">
     <div class="wf-header"><span class="wf-kicker">Skills Swap</span><h1>@(reviewPage ? "Session Review" : "Learning Sessions")</h1>
-        <p>Scheduled times are shown in UTC. The teacher sets the schedule.</p></div>
+        <p>Expert session times use your local time when available. Peer session times are shown in UTC.</p></div>
     @if (Model.FormError is string error) { <p class="wf-note" role="alert">@error</p> }
     @if (TempData["PeerSessionFeedback"] is string feedback) { <p class="wf-note" role="status">@feedback</p> }
+    @if (list && Model.RequestId is null && Model.ExpertSessions.Count > 0)
+    {
+        @if (TempData["ExpertReviewFeedback"] is string expertFeedback) { <p class="wf-note" role="status">@expertFeedback</p> }
+        @if (TempData["ExpertDisputeFeedback"] is string disputeFeedback) { <p class="wf-note" role="status">@disputeFeedback</p> }
+        @if (TempData["DefenseDemoFeedback"] is string demoFeedback) { <p class="wf-note" role="status">@demoFeedback</p> }
+        <section id="expert-sessions" class="wf-card" aria-labelledby="expert-session-heading">
+            <h2 id="expert-session-heading">Expert Sessions</h2>
+            <ul class="expert-booked-sessions">
+            @foreach (var booking in Model.ExpertSessions)
+            {
+                <li>
+                    <strong>@booking.Skill</strong>
+                    @if (booking.IsDemo) { <span class="wf-badge">Defense demo</span> }
+                    <p>Expert @booking.Expert · Learner @booking.Learner</p>
+                    <p><partial name="_ExpertLocalDate" model="booking.StartsAt.UtcDateTime" /> · @booking.DurationMinutes minutes · @(booking.DemoEndedEarly ? "Demo ended early" : booking.Status == SessionStatus.Scheduled ? "Confirmed" : booking.Status.ToString())</p>
+                    <a class="btn btn-outline" href="/chat.html?requestId=@booking.RequestId">Learning Chat</a>
+                    @if (booking.Status == SessionStatus.Scheduled)
+                    {
+                        var availability = MeetingOptions.Value.Availability(booking.Status, true, booking.StartsAt, booking.DurationMinutes, Model.Now);
+                        if (availability == "Meeting is available." && (booking.IsExpert || booking.HasRoom))
+                        {
+                            <form method="post" action="/meetings/@booking.SessionId">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-primary" type="submit">@(booking.IsExpert ? "Start Session" : "Join Session")</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <p>@(availability == "Meeting is available." ? "Waiting for the expert to start the meeting." : availability)</p>
+                        }
+                    }
+                    @if (DefenseDemo.Enabled && booking.IsDemo && booking.IsExpert)
+                    {
+                        if (booking.DemoSettled) { <p>Simulated demo settlement · Attendance unverified</p> }
+                        else if (booking.DemoEndedEarly || (booking.Status == SessionStatus.Scheduled && booking.HasRoom &&
+                            Model.Now >= booking.StartsAt && Model.Now < booking.StartsAt.AddMinutes(booking.DurationMinutes)))
+                        {
+                            <form method="post" action="/expert-booking/@booking.BookingId/demo-advance">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline" name="step" value="@(booking.DemoEndedEarly ? "settle" : "end")">
+                                    @(booking.DemoEndedEarly ? "Settle simulated earnings · Demo only" : "End early · Demo only")
+                                </button>
+                            </form>
+                        }
+                    }
+                    @if (!booking.IsExpert && booking.DisputeDecision is { } disputeDecision)
+                    {
+                        <p>@(disputeDecision == ExpertDisputeDecision.Pending ? "Dispute under review" : "Dispute resolved")</p>
+                    }
+                    else if (!booking.IsDemo && !booking.IsExpert && booking.Status is (SessionStatus.Scheduled or SessionStatus.Completed) &&
+                        SkillsSwap.Services.ExpertBookingRules.IsDisputeWindowOpen(booking.StartsAt.AddMinutes(booking.DurationMinutes), Model.Now))
+                    {
+                        <details>
+                            <summary>Report an issue with this expert session</summary>
+                            <form method="post" action="/expert-booking/@booking.BookingId/dispute">
+                                @Html.AntiForgeryToken()
+                                <label>Reason<textarea class="form-textarea" name="reason" maxlength="1500" rows="2" required></textarea></label>
+                                <button type="submit" class="btn btn-outline">Submit dispute</button>
+                            </form>
+                        </details>
+                    }
+                    @if (!booking.IsExpert && booking.Status == SessionStatus.Completed)
+                    {
+                        if (booking.Reviewed) { <p>Review submitted</p> }
+                        else
+                        {
+                            <details>
+                                <summary>Review expert session</summary>
+                                <form method="post" action="/expert-booking/@booking.BookingId/review">
+                                    @Html.AntiForgeryToken()
+                                    <label>Rating
+                                        <select name="rating" required>
+                                            <option value="">Select rating</option>
+                                            <option value="1">★ (1 of 5)</option><option value="2">★★ (2 of 5)</option>
+                                            <option value="3">★★★ (3 of 5)</option><option value="4">★★★★ (4 of 5)</option>
+                                            <option value="5">★★★★★ (5 of 5)</option>
+                                        </select>
+                                    </label>
+                                    <label>Comment (optional)<textarea name="comment" maxlength="1500" rows="2"></textarea></label>
+                                    <button class="btn btn-primary" type="submit">Submit Review</button>
+                                </form>
+                            </details>
+                        }
+                    }
+                </li>
+            }
+            </ul>
+        </section>
+        <h2>Peer Sessions</h2>
+    }
     @if (list && Model.RequestId is long requestId)
     {
         <section class="wf-card">

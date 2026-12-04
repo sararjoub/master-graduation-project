@@ -129,11 +129,8 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
         }
 
         var excluded = action == "reschedule" ? session!.Id : 0;
-        var end = start.AddMinutes(input.DurationMinutes);
-        if (await db.LearningSessions.AnyAsync(s => s.Id != excluded &&
-            s.Status == SessionStatus.Scheduled && s.StartsAt < end && start < s.StartsAt.AddMinutes(s.DurationMinutes) &&
-            (s.LearningRequest.LearnerId == request.LearnerId || s.LearningRequest.TeacherId == request.LearnerId ||
-             s.LearningRequest.LearnerId == request.TeacherId || s.LearningRequest.TeacherId == request.TeacherId), ct))
+        if (await ExpertBookingRules.HasConflictAsync(db, request.LearnerId, request.TeacherId, start,
+            input.DurationMinutes, excluded, ct))
             return "That time overlaps a scheduled session.";
 
         if (action == "schedule")
@@ -230,22 +227,25 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
         }
     }
 
-    public async Task<bool> CompleteDueSessionAsync(long requestId, long sessionId, CancellationToken ct)
+    public async Task<bool> CompleteDueSessionAsync(long requestId, long sessionId, CancellationToken ct, bool expert = false)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (!await LockAsync($"SkillSwap:Request:{requestId}", ct)) return false;
 
         var session = await db.LearningSessions.SingleOrDefaultAsync(s =>
             s.Id == sessionId && s.LearningRequestId == requestId && s.Status == SessionStatus.Scheduled &&
-            !s.LearningRequest.IsExpertBooking && s.LearningRequest.Status == RequestStatus.Accepted &&
+            s.LearningRequest.IsExpertBooking == expert && s.LearningRequest.Status == RequestStatus.Accepted &&
             s.LearningRequest.EndedAtUtc == null, ct);
         var now = clock.GetUtcNow();
         if (session is null || now - session.StartsAt < TimeSpan.FromMinutes(session.DurationMinutes))
             return false;
 
+        if (expert && !await db.Set<ExpertBooking>().AnyAsync(b => b.LearningSessionId == sessionId, ct)) return false;
+
         session.Status = SessionStatus.Completed;
         session.CompletedAtUtc = now;
-        await ResolveAbsenceAsync(session.Id, SessionAbsenceRequestStatus.ExpiredUnresolved, null, now, ct);
+        if (!expert)
+            await ResolveAbsenceAsync(session.Id, SessionAbsenceRequestStatus.ExpiredUnresolved, null, now, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;

@@ -88,8 +88,9 @@ public sealed class ExpertApplication
 public sealed class ExpertAvailability
 {
     public int Id { get; set; }
-    public int ExpertApplicationId { get; set; }
-    public ExpertApplication ExpertApplication { get; set; } = null!;
+    public Guid ExpertId { get; set; }
+    public ApplicationUser Expert { get; set; } = null!;
+    public byte[] RowVersion { get; set; } = null!;
     public DayOfWeek DayOfWeek { get; set; }
     public TimeOnly StartsAt { get; set; }
     public TimeOnly EndsAt { get; set; }
@@ -123,6 +124,8 @@ public sealed class Subscription
     public bool AutoRenew { get; set; }
     public BillingPeriod? BillingPeriod { get; set; }
     public int PurchasedMonthlyCredits { get; set; }
+    public int? PurchasedExpertSessionMinutes { get; set; }
+    public DateTime? ExpertCreditsUpgradedAtUtc { get; set; }
     public ICollection<ExpertCreditAllocation> CreditAllocations { get; set; } = [];
 }
 

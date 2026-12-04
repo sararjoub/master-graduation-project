@@ -1,0 +1,21 @@
+@model ExpertBookingReceipt
+@{ ViewData["Title"] = "Expert booking confirmed"; ViewData["BodyClass"] = "wf-page"; }
+@section Head { <partial name="~/Views/ExpertApplications/_ExpertHead.cshtml" /> }
+<partial name="_Navigation" />
+<main class="wf-section"><div class="wf-container expert-member">
+    <section class="wf-card expert-card">
+        <h1>Expert booking confirmed</h1>
+        <h2>@Model.Session.Skill</h2>
+        @if (Model.Session.IsDemo)
+        {
+            <p class="wf-note">Demonstration booking · The meeting can start immediately and may end early.</p>
+        }
+        <p>Expert <strong>@Model.Session.Expert</strong></p>
+        <p><partial name="_ExpertLocalDate" model="Model.Session.StartsAt.UtcDateTime" /> · @Model.Session.DurationMinutes minutes</p>
+        <p>Credits remaining in this booking's credit period <strong>@Model.Remaining</strong></p>
+        <a class="btn btn-outline" href="/chat.html?requestId=@Model.Session.RequestId">Learning Chat</a>
+        <a class="btn btn-primary" href="/sessions.html#expert-sessions">View My Sessions</a>
+    </section>
+</div></main>
+<partial name="_Footer2" />
+<partial name="~/Views/ExpertApplications/_ExpertScripts.cshtml" />
