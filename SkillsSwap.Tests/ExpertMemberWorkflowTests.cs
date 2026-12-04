@@ -29,6 +29,24 @@ namespace SkillsSwap.Tests;
 [CollectionDefinition("SQL Server integration serial", DisableParallelization = true)]
 public sealed class SqlServerIntegrationSerialCollection { }
 
+public sealed class AcademicPathSqlFactAttribute : FactAttribute
+{
+    public AcademicPathSqlFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("SKILLSWAP_PHASE10C_SQL") != "1")
+            Skip = "Requires the dedicated Phase 10C SQL Server test database.";
+    }
+}
+
+public sealed class AcademicAcceptanceSqlFactAttribute : FactAttribute
+{
+    public AcademicAcceptanceSqlFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("SKILLSWAP_PHASE10D_SQL") != "1")
+            Skip = "Requires the dedicated Phase 10D SQL Server test database.";
+    }
+}
+
 [Collection("SQL Server integration serial")]
 public sealed class ExpertMemberWorkflowTests
 {
@@ -1042,6 +1060,729 @@ public sealed class ExpertMemberWorkflowTests
         }
     }
 
+    [Fact]
+    public void Academic_output_requires_catalogue_ids_distinct_stages_bounds_and_free_first()
+    {
+        var skills = new AcademicCandidate[]
+        {
+            new(1,"First","",SkillLevel.Beginner,AccessTier.Free,0,0),
+            new(2,"Second","",SkillLevel.Beginner,AccessTier.Free,1,0),
+            new(3,"Third","",SkillLevel.Intermediate,AccessTier.Plus,2,1)
+        };
+        AcademicModelResult Path(params int[] ids) => new("Sample path", ids.Select(id => new AcademicStage(id, "Practise an outcome with a partner.")).ToList());
+        Assert.True(AcademicPathGenerationService.ValidOutput(Path(1, 2), skills, "en"));
+        Assert.True(AcademicPathGenerationService.ValidOutput(Path(1, 2, 3), skills, "en"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(Path(3, 1, 2), skills, "en"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(Path(1, 1), skills, "en"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(Path(1, 9), skills, "en"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(Path(1), skills, "en"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(Path(1, 2), skills, "ar"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(Path(1, 2) with { Title = new string('a', 101) }, skills, "en"));
+    }
+
+    [AcademicPathSqlFact]
+    public async Task Academic_paths_generate_with_real_ollama_in_six_categories()
+    {
+        var clock = new ExpertSessionClock();
+        var browser = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_10C_BROWSER_SCRIPT"));
+        var acceptance = Environment.GetEnvironmentVariable("SKILLSWAP_PHASE10D_SQL") == "1";
+        await using var fixture = await Fixture.CreateAsync(ready: false, kestrel: browser, clock: clock, academic: true,
+            academicAcceptance: acceptance);
+        using var basic = fixture.Client(fixture.Other);
+        using var plus = fixture.Client();
+        using var admin = fixture.AdminClient();
+        using var visitor = fixture.Visitor();
+        const string setup = "/career-path-setup.html";
+        const string generate = "/career-path/generate";
+        var tokenBasic = Field(await basic.GetStringAsync(setup), "__RequestVerificationToken");
+        var tokenPlus = Field(await plus.GetStringAsync(setup), "__RequestVerificationToken");
+        var journey = await basic.GetAsync("/learning-journey.html?lang=ar");
+        Assert.StartsWith(acceptance ? "/career-path.html" : setup, journey.Headers.Location?.OriginalString);
+        Assert.Contains("lang=ar", journey.Headers.Location?.OriginalString);
+        Assert.Contains("/learning-journey.html", await basic.GetStringAsync("/dashboard.html"));
+        var profile = await basic.GetStringAsync("/profile.html");
+        Assert.Contains("academic-profile-actions", profile);
+        Assert.Contains("Generate My Learning Path", await basic.GetStringAsync("/career-path.html"));
+        Assert.Contains("My Learning Path", profile);
+        var welcome = await basic.GetStringAsync("/welcome.html");
+        Assert.Contains("Direct Skill Swap", welcome);
+        Assert.Contains("Synthetic other member</span>", welcome);
+        Assert.DoesNotContain(">Ahmad</span>", welcome);
+        Assert.Contains("href=\"categories.html\" class=\"welcome-action-card\"", welcome);
+        Assert.Contains("Browse All Categories", await basic.GetStringAsync("/categories.html"));
+        Assert.Contains("/learning-journey.html", welcome);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(setup)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(setup)).StatusCode);
+        using (var noToken = await basic.PostAsync(generate, new FormUrlEncodedContent([])))
+            Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+
+        var samples = new (int Category, int Sub, string Lang, string Goal, int[] Desired)[]
+        {
+            (1, 1, "en", "Build interactive web pages with HTML and JavaScript and develop a React interface.", [2]),
+            (2, 4, "en", "Use Figma and UI design to create a clickable prototype, then validate it with user research.", []),
+            (3, 6, "en", "Plan a digital marketing campaign with social content and search visibility.", []),
+            (4, 8, "ar", "أريد تحسين المحادثة والكتابة الإنجليزية استعدادًا لاختبار آيلتس، دون دراسة اللغة العربية.", [26]),
+            (5, 10, "ar", "أريد فهم أساسيات الحركة قبل تصميم روتين لياقة للمبتدئين.", []),
+            (6, 12, "en", "Capture and edit a short video with clear framing and sound.", []),
+            (1, 2, "en", "Learn Python and SQL for basic data analysis.", [6])
+        };
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Guid lastId = default;
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var sample = samples[i];
+            var client = i % 2 == 0 ? basic : plus;
+            var token = i % 2 == 0 ? tokenBasic : tokenPlus;
+            var stopwatch = Stopwatch.StartNew();
+            using var generated = await PostAcademic(client, token, sample.Category, sample.Sub, sample.Lang, sample.Goal);
+            var url = generated.Headers.Location?.OriginalString;
+            Assert.True(generated.StatusCode == HttpStatusCode.Redirect && url is not null,
+                $"Category {sample.Category} failed: {System.Text.RegularExpressions.Regex.Match(await generated.Content.ReadAsStringAsync(), "role=\"alert\">([^<]+)").Groups[1].Value}");
+            var idText = Uri.UnescapeDataString(url!.Split("id=")[1].Split('&')[0]);
+            lastId = Guid.Parse(idText);
+            var row = await db.Set<AcademicPathGeneration>().AsNoTracking().SingleAsync(x => x.Id == lastId);
+            var result = System.Text.Json.JsonSerializer.Deserialize<AcademicPreviewData>(row.Payload!)!;
+            Assert.Equal(sample.Sub, result.Input.SubCategoryId);
+            var ids = result.Path.Stages.Select(s => s.SkillId).ToArray();
+            var catalogue = await db.Skills.Where(s => ids.Contains(s.Id))
+                .Select(s => new { s.Id, s.SubCategoryId, s.AccessTier }).ToDictionaryAsync(s => s.Id);
+            Assert.All(ids, id => Assert.Equal(sample.Sub, catalogue[id].SubCategoryId));
+            Assert.All(ids.Take(2), id => Assert.Equal(AccessTier.Free, catalogue[id].AccessTier));
+            Assert.All(sample.Desired, id => Assert.Contains(id, ids));
+            Assert.InRange(ids.Length, sample.Category == 1 ? 4 : 2, 6);
+            Assert.Equal(ids.Length, ids.Distinct().Count());
+            if (i == 0) Assert.Contains(4, ids);
+            if (sample.Category == 4)
+            {
+                Assert.DoesNotContain(27, ids);
+                Assert.DoesNotContain(await db.Skills.Where(s => s.Slug == "practical-arabic-conversation").Select(s => s.Id).SingleAsync(), ids);
+                Assert.Contains(await db.Skills.Where(s => s.Slug == "english-reading-and-writing").Select(s => s.Id).SingleAsync(), ids);
+            }
+            var html = await client.GetStringAsync(url);
+            Assert.Contains("AI-generated preview", html);
+            if (ids.Contains(28)) Assert.Contains("Readiness guidance", html);
+            Assert.Contains(result.Path.Stages.Count.ToString(), html);
+            using var unauthorized = await (i % 2 == 0 ? plus : basic).GetAsync(url);
+            Assert.Equal(HttpStatusCode.Redirect, unauthorized.StatusCode);
+            Assert.StartsWith(setup, unauthorized.Headers.Location?.OriginalString);
+            if (Environment.GetEnvironmentVariable("SKILLSWAP_10C_EVIDENCE") is { Length: > 0 } evidence)
+                await File.AppendAllTextAsync(evidence, $"{sample.Category}|{sample.Lang}|{stopwatch.Elapsed.TotalSeconds:F2}|{string.Join(",", ids)}|{result.Path.Title}{Environment.NewLine}");
+            if (i == 0 && browser)
+                await CaptureExpertAsync(client, setup, url, "Academic", "SKILLSWAP_10C_BROWSER_SCRIPT");
+            if (i == 0 && acceptance)
+            {
+                var edit = await client.GetStringAsync($"{setup}?edit={lastId}");
+                Assert.Contains(sample.Goal, edit);
+                Assert.Matches("id=\"academic-hours\"[^>]*value=\"4\"", edit);
+                using var accepted = await client.PostAsync("/career-path/accept", new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token, ["id"] = lastId.ToString()
+                }));
+                Assert.StartsWith("/career-path.html", accepted.Headers.Location?.OriginalString);
+                var saved = await db.CareerPaths.AsNoTracking().Include(p => p.Steps).SingleAsync(p => p.SourcePreviewId == lastId);
+                Assert.Equal(result.Path.Title, saved.Title);
+                var first = saved.Steps.Single(s => s.Order == 1);
+                Assert.Equal(ProgressStatus.Available, first.ProgressStatus);
+                Assert.Contains($"id=\"stage-{first.Id}\"", await client.GetStringAsync("/career-path.html"));
+                using var start = await client.GetAsync($"/career-path/start/{first.Id}");
+                Assert.StartsWith("/skill-partners.html?skillSlug=", start.Headers.Location?.OriginalString);
+                if (browser && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_10E_BROWSER_SCRIPT")))
+                    await CaptureExpertAsync(client, "/career-path.html", "/career-path.html", "Initial", "SKILLSWAP_10E_BROWSER_SCRIPT");
+                using var regenerated = await client.PostAsync("/career-path/regenerate", new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token, ["id"] = lastId.ToString(), ["lang"] = sample.Lang
+                }));
+                Assert.StartsWith("/career-path-preview.html", regenerated.Headers.Location?.OriginalString);
+                Assert.Equal(saved.Id, await db.CareerPaths.Where(p => p.UserId == fixture.Other && p.Status == CareerPathStatus.Active)
+                    .Select(p => p.Id).SingleAsync());
+            }
+        }
+        clock.Now = clock.Now.AddMinutes(31);
+        var expired = await basic.GetAsync($"/career-path-preview.html?id={lastId}");
+        Assert.Equal(HttpStatusCode.Redirect, expired.StatusCode);
+        Assert.StartsWith(setup, expired.Headers.Location?.OriginalString);
+
+        static Task<HttpResponseMessage> PostAcademic(HttpClient client, string token, int category, int sub,
+            string lang, string goal) => client.PostAsync("/career-path/generate", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token, ["CategoryId"] = category.ToString(), ["SubCategoryId"] = sub.ToString(),
+                ["Level"] = "Beginner", ["WeeklyHours"] = "4", ["lang"] = lang, ["Goal"] = goal
+            }));
+    }
+
+    [AcademicPathSqlFact]
+    public async Task Academic_failure_concurrency_and_success_quota_are_enforced()
+    {
+        var clock = new ExpertSessionClock { Now = new DateTimeOffset(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };
+        var handler = new AcademicOllamaStub();
+        await using var fixture = await Fixture.CreateAsync(ready: false, clock: clock, academic: true, academicHandler: handler);
+        using var learner = fixture.Client(fixture.Other);
+        using var other = fixture.Client();
+        const string setup = "/career-path-setup.html";
+        var token = Field(await learner.GetStringAsync(setup), "__RequestVerificationToken");
+        var otherToken = Field(await other.GetStringAsync(setup), "__RequestVerificationToken");
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Task<HttpResponseMessage> Generate(HttpClient client, string csrf, int category = 1, int sub = 1) =>
+            client.PostAsync("/career-path/generate", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = csrf, ["CategoryId"] = category.ToString(),
+                ["SubCategoryId"] = sub.ToString(), ["Level"] = "Beginner", ["WeeklyHours"] = "4"
+            }));
+        handler.Mode = "unavailable";
+        using (var offline = await Generate(learner, token))
+            Assert.Contains("The AI service is unavailable", await offline.Content.ReadAsStringAsync());
+        handler.Mode = "invalid";
+        using (var invalid = await Generate(learner, token))
+            Assert.Contains("A valid path could not be generated", await invalid.Content.ReadAsStringAsync());
+        using (var wrongScope = await Generate(other, otherToken, 1, 12))
+            Assert.Contains("Choose an active category and a subcategory within it", await wrongScope.Content.ReadAsStringAsync());
+        Assert.Equal(0, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.Other));
+
+        handler.Mode = "block";
+        var inFlight = Generate(other, otherToken);
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(6));
+        try
+        {
+            using var sameUser = await Generate(other, otherToken);
+            Assert.Contains("A path is being generated", await sameUser.Content.ReadAsStringAsync());
+            using var modelBusy = await Generate(learner, token);
+            Assert.Contains("A path is being generated", await modelBusy.Content.ReadAsStringAsync());
+        }
+        finally { handler.Release.TrySetResult(); }
+        using (var finished = await inFlight) Assert.Equal(HttpStatusCode.Redirect, finished.StatusCode);
+
+        handler.Mode = "valid";
+        clock.Now = clock.Now.AddMinutes(31);
+        // Use the other account for quota verification to leave room under the burst limiter.
+        for (var i = 0; i < 4; i++)
+        {
+            using var success = await Generate(other, otherToken);
+            Assert.Equal(HttpStatusCode.Redirect, success.StatusCode);
+        }
+        using (var exhausted = await Generate(other, otherToken))
+            Assert.Contains("generation limit", await exhausted.Content.ReadAsStringAsync());
+        Assert.Equal(5, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.OwnerId));
+        Assert.Equal(1, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.OwnerId && g.Payload == null));
+        Assert.Equal(0, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.Other));
+
+        using var shortPath = await Generate(learner, token);
+        var preview = shortPath.Headers.Location!.OriginalString;
+        var shortHtml = await learner.GetStringAsync(preview);
+        Assert.Contains("Fewer than four published skills", shortHtml);
+        Assert.Contains("Explore the entire category", shortHtml);
+        var previewId = new Uri(new Uri("https://localhost"), preview).Query.Split('&')[0].Split('=')[1];
+        var broader = await learner.GetStringAsync($"{setup}?edit={previewId}&broaden=true");
+        Assert.DoesNotContain("data-category=\"1\" value=\"1\" selected=", broader);
+        using var regenerate = await learner.PostAsync("/career-path/regenerate", new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["id"] = previewId, ["lang"] = "en" }));
+        Assert.StartsWith("/career-path-preview.html", regenerate.Headers.Location?.OriginalString);
+        Assert.Equal(2, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.Other));
+    }
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Academic_acceptance_is_owned_atomic_and_preserves_archived_progress()
+    {
+        var clock = new ExpertSessionClock { Now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };
+        var handler = new AcademicOllamaStub { IncludePlus = true };
+        var browser = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_10E_BROWSER_SCRIPT"));
+        await using var fixture = await Fixture.CreateAsync(ready: false, kestrel: browser, clock: clock, academic: true,
+            academicHandler: handler, academicAcceptance: true);
+        using var basic = fixture.Client(fixture.Other);
+        using var plus = fixture.Client();
+        using var admin = fixture.AdminClient();
+        const string setup = "/career-path-setup.html";
+        const string saved = "/learning-paths.html";
+        const string timeline = "/career-path.html";
+        const string accept = "/career-path/accept";
+        var basicToken = Field(await basic.GetStringAsync(setup), "__RequestVerificationToken");
+        var plusToken = Field(await plus.GetStringAsync(setup), "__RequestVerificationToken");
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var entitlement = scope.ServiceProvider.GetRequiredService<PlusEntitlement>();
+        Assert.False(await entitlement.HasAccessAsync(fixture.Other));
+        Assert.True(await entitlement.HasAccessAsync(fixture.OwnerId));
+        var empty = await basic.GetStringAsync(timeline);
+        Assert.Contains("Generate My Learning Path", empty);
+        Assert.Contains("timeline-empty-icon", empty);
+        Assert.DoesNotContain("milestone-marker", empty);
+        if (browser) await CaptureExpertAsync(basic, timeline, timeline, "Empty", "SKILLSWAP_10E_BROWSER_SCRIPT");
+
+        async Task<(Guid Id, string Url)> Generate(HttpClient client, string token)
+        {
+            using var result = await client.PostAsync("/career-path/generate", Form(new()
+            {
+                ["__RequestVerificationToken"] = token, ["CategoryId"] = "1", ["SubCategoryId"] = "1",
+                ["Level"] = "Beginner", ["WeeklyHours"] = "4", ["KnownSkillIds"] = "12",
+                ["Goal"] = "Build a web page."
+            }));
+            Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
+            var url = result.Headers.Location!.OriginalString;
+            var id = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(new Uri("https://localhost"), url).Query)["id"];
+            return (Guid.Parse(id!), url);
+        }
+
+        Task<HttpResponseMessage> Accept(HttpClient client, string token, Guid id, long? active = null, bool confirmed = false) =>
+            client.PostAsync(accept, Form(new()
+            {
+                ["__RequestVerificationToken"] = token, ["id"] = id.ToString(), ["expectedActiveId"] = active?.ToString() ?? "",
+                ["confirmReplacement"] = confirmed.ToString(), ["Title"] = "Untrusted title"
+            }));
+        static FormUrlEncodedContent Form(Dictionary<string, string> values) => new(values);
+        Task<CareerPath> Active(Guid user) => db.CareerPaths.AsNoTracking().Include(p => p.Steps)
+            .SingleAsync(p => p.UserId == user && p.Status == CareerPathStatus.Active);
+
+        var first = await Generate(basic, basicToken);
+        Assert.Contains("Accept &amp; Start Learning", await basic.GetStringAsync(first.Url));
+        using (var rejected = await basic.PostAsync(accept, Form(new() { ["id"] = first.Id.ToString() })))
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using (var foreign = await Accept(plus, plusToken, first.Id))
+            Assert.StartsWith("/career-path-preview.html", foreign.Headers.Location?.OriginalString);
+        Assert.False(await db.CareerPaths.AnyAsync(p => p.SourcePreviewId == first.Id));
+
+        var duplicates = await Task.WhenAll(Accept(basic, basicToken, first.Id), Accept(basic, basicToken, first.Id));
+        Assert.Single(duplicates, r => r.Headers.Location?.OriginalString.StartsWith(timeline) == true);
+        foreach (var result in duplicates) result.Dispose();
+        var original = await Active(fixture.Other);
+        Assert.Equal("Web foundations", original.Title);
+        Assert.Equal("Beginner", original.CurrentLevel);
+        Assert.Equal(4, original.WeeklyHours);
+        Assert.Equal("Build a web page.", original.Goal);
+        Assert.Contains("\"KnownSkillIds\":[12]", original.CataloguePreferencesJson);
+        Assert.Equal(new[] { 1, 2, 4 }, original.Steps.OrderBy(s => s.Order).Select(s => s.SkillId));
+        Assert.Equal(new[] { AccessTier.Free, AccessTier.Free, AccessTier.Plus },
+            original.Steps.OrderBy(s => s.Order).Select(s => s.RequiredTier));
+        Assert.Equal(1, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.Other));
+        using (var nav = await basic.GetAsync("/learning-journey.html"))
+            Assert.StartsWith(timeline, nav.Headers.Location?.OriginalString);
+        var initialTimeline = await basic.GetStringAsync(timeline);
+        Assert.Contains("Web foundations", initialTimeline);
+        Assert.Contains("Build a web page.", initialTimeline);
+        Assert.Contains("aria-valuenow=\"0\"", initialTimeline);
+        Assert.Equal(2, Regex.Matches(initialTimeline, "data-status=\"locked\"").Count);
+        Assert.Single(Regex.Matches(initialTimeline, "/career-path/start/"));
+        Assert.Equal(2, Regex.Matches(initialTimeline, "timeline-start-disabled\" disabled").Count);
+        Assert.Contains("This stage can be started once it is unlocked.", initialTimeline);
+        Assert.Contains("data-progress-state=\"available\"><span class=\"progress-stat-value\">1</span>", initialTimeline);
+        Assert.DoesNotContain("Simulate completing", initialTimeline);
+        var byOrder = original.Steps.OrderBy(s => s.Order).ToArray();
+        Assert.Equal(new[] { ProgressStatus.Available, ProgressStatus.Locked, ProgressStatus.Locked }, byOrder.Select(s => s.ProgressStatus));
+        Assert.All(byOrder, stage => Assert.Null(stage.CompletedAtUtc));
+        using (var initial = await basic.GetAsync($"/career-path/start/{byOrder[0].Id}"))
+            Assert.Contains("/skill-partners.html?skillSlug=html-css", initial.Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.NotFound, (await basic.GetAsync($"/career-path/start/{byOrder[1].Id}")).StatusCode);
+        Assert.True(initialTimeline.IndexOf($"id=\"stage-{byOrder[0].Id}\"", StringComparison.Ordinal) <
+            initialTimeline.IndexOf($"id=\"stage-{byOrder[1].Id}\"", StringComparison.Ordinal));
+        Assert.True(initialTimeline.IndexOf($"id=\"stage-{byOrder[1].Id}\"", StringComparison.Ordinal) <
+            initialTimeline.IndexOf($"id=\"stage-{byOrder[2].Id}\"", StringComparison.Ordinal));
+        await db.CareerPathSteps.Where(s => s.CareerPathId == original.Id && s.Order > 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProgressStatus, ProgressStatus.Available));
+        using (var start = await basic.GetAsync($"/career-path/start/{byOrder[1].Id}"))
+            Assert.Contains("/skill-partners.html?skillSlug=javascript", start.Headers.Location?.OriginalString);
+        Assert.Contains("Learn JavaScript", await basic.GetStringAsync("/skill-partners.html?skillSlug=javascript"));
+        using (var plusRequired = await basic.GetAsync($"/career-path/start/{byOrder[2].Id}"))
+            Assert.StartsWith("/skill-details.html?slug=react", plusRequired.Headers.Location?.OriginalString);
+        Assert.DoesNotContain("Learn React</h1>", await basic.GetStringAsync("/skill-partners.html?skillSlug=react"));
+        Assert.Equal(HttpStatusCode.NotFound, (await plus.GetAsync($"/career-path/start/{byOrder[1].Id}")).StatusCode);
+        Assert.Contains("Active path", await basic.GetStringAsync(saved));
+        Assert.Equal(HttpStatusCode.NotFound, (await plus.GetAsync($"{saved}?id={original.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(saved)).StatusCode);
+
+        var pending = await Generate(basic, basicToken);
+        Assert.Contains("Archive my current path", await basic.GetStringAsync(pending.Url));
+        using (var unconfirmed = await Accept(basic, basicToken, pending.Id, original.Id))
+            Assert.StartsWith("/career-path-preview.html", unconfirmed.Headers.Location?.OriginalString);
+        handler.Mode = "unavailable";
+        using (var offline = await basic.PostAsync("/career-path/generate", Form(new()
+        {
+            ["__RequestVerificationToken"] = basicToken, ["CategoryId"] = "1", ["SubCategoryId"] = "1",
+            ["Level"] = "Beginner", ["WeeklyHours"] = "4"
+        })))
+            Assert.Contains("The AI service is unavailable", await offline.Content.ReadAsStringAsync());
+        Assert.Equal(original.Id, (await Active(fixture.Other)).Id);
+
+        handler.Mode = "valid";
+        var otherPending = await Generate(basic, basicToken);
+        using (var regenerated = await basic.PostAsync("/career-path/regenerate", Form(new()
+        {
+            ["__RequestVerificationToken"] = basicToken, ["id"] = pending.Id.ToString(), ["lang"] = "en"
+        })))
+            Assert.StartsWith("/career-path-preview.html", regenerated.Headers.Location?.OriginalString);
+        Assert.Equal(original.Id, (await Active(fixture.Other)).Id);
+        var completeAt = clock.Now.UtcDateTime;
+        await db.CareerPathSteps.Where(s => s.CareerPathId == original.Id && s.Order == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProgressStatus, ProgressStatus.Completed)
+                .SetProperty(x => x.CompletedAtUtc, (DateTime?)completeAt));
+        var progress = await basic.GetStringAsync(timeline);
+        Assert.Contains("aria-valuenow=\"1\"", progress);
+        Assert.Contains("aria-current=\"step\"", progress);
+        if (browser) await CaptureExpertAsync(basic, timeline, timeline, "Timeline", "SKILLSWAP_10E_BROWSER_SCRIPT");
+        var replacements = await Task.WhenAll(Accept(basic, basicToken, pending.Id, original.Id, true),
+            Accept(basic, basicToken, otherPending.Id, original.Id, true));
+        Assert.Single(replacements, r => r.Headers.Location?.OriginalString.StartsWith(timeline) == true);
+        foreach (var result in replacements) result.Dispose();
+        var replacement = await Active(fixture.Other);
+        Assert.NotEqual(original.Id, replacement.Id);
+        Assert.Equal(new[] { ProgressStatus.Available, ProgressStatus.Locked, ProgressStatus.Locked },
+            replacement.Steps.OrderBy(s => s.Order).Select(s => s.ProgressStatus));
+        Assert.All(replacement.Steps, s => Assert.Null(s.CompletedAtUtc));
+        var archived = await db.CareerPaths.AsNoTracking().Include(p => p.Steps).SingleAsync(p => p.Id == original.Id);
+        Assert.Equal(CareerPathStatus.Archived, archived.Status);
+        Assert.Equal(completeAt, archived.ArchivedAtUtc);
+        Assert.Equal(completeAt, archived.Steps.Single(s => s.Order == 1).CompletedAtUtc);
+        Assert.Equal(ProgressStatus.Completed, archived.Steps.Single(s => s.Order == 1).ProgressStatus);
+        Assert.Contains("Archived path", await basic.GetStringAsync($"{saved}?id={original.Id}"));
+        Assert.Equal(HttpStatusCode.NotFound, (await basic.GetAsync($"/career-path/start/{byOrder[1].Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await plus.GetAsync($"{saved}?id={original.Id}")).StatusCode);
+
+        var plusPreview = await Generate(plus, plusToken);
+        using (var acceptedPlus = await Accept(plus, plusToken, plusPreview.Id))
+            Assert.StartsWith(timeline, acceptedPlus.Headers.Location?.OriginalString);
+        var firstPlusPath = await Active(fixture.OwnerId);
+        Assert.Equal(new[] { ProgressStatus.Available, ProgressStatus.Locked, ProgressStatus.Locked },
+            firstPlusPath.Steps.OrderBy(s => s.Order).Select(s => s.ProgressStatus));
+        using (var initial = await plus.GetAsync($"/career-path/start/{firstPlusPath.Steps.Single(s => s.Order == 1).Id}"))
+            Assert.Contains("/skill-partners.html?skillSlug=html-css", initial.Headers.Location?.OriginalString);
+        var plusStage = firstPlusPath.Steps.Single(s => s.Order == 3);
+        await db.CareerPathSteps.Where(s => s.Id == plusStage.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProgressStatus, ProgressStatus.Available));
+        using (var start = await plus.GetAsync($"/career-path/start/{plusStage.Id}"))
+            Assert.Contains("/skill-partners.html?skillSlug=react", start.Headers.Location?.OriginalString);
+        Assert.Contains("Learn React", await plus.GetStringAsync("/skill-partners.html?skillSlug=react"));
+        try
+        {
+            await db.Skills.Where(s => s.Id == plusStage.SkillId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, PublicationStatus.Draft));
+            Assert.Contains("This skill is currently unavailable.", await plus.GetStringAsync(timeline));
+            Assert.Equal(HttpStatusCode.NotFound, (await plus.GetAsync($"/career-path/start/{plusStage.Id}")).StatusCode);
+        }
+        finally
+        {
+            await db.Skills.Where(s => s.Id == plusStage.SkillId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, PublicationStatus.Published));
+        }
+        var changed = await Generate(plus, plusToken);
+        var plusActive = (await Active(fixture.OwnerId)).Id;
+        var originalTier = await db.Skills.Where(s => s.Id == 1).Select(s => s.AccessTier).SingleAsync();
+        try
+        {
+            await db.Skills.Where(s => s.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(x => x.AccessTier, AccessTier.Plus));
+            using var invalidated = await Accept(plus, plusToken, changed.Id, plusActive, true);
+            Assert.StartsWith("/career-path-preview.html", invalidated.Headers.Location?.OriginalString);
+            Assert.False(await db.CareerPaths.AnyAsync(p => p.SourcePreviewId == changed.Id));
+            Assert.Equal(plusActive, (await Active(fixture.OwnerId)).Id);
+        }
+        finally
+        {
+            await db.Skills.Where(s => s.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(x => x.AccessTier, originalTier));
+        }
+        var expiring = await Generate(plus, plusToken);
+        clock.Now = clock.Now.AddMinutes(31);
+        using (var expired = await Accept(plus, plusToken, expiring.Id, (await Active(fixture.OwnerId)).Id, true))
+            Assert.StartsWith("/career-path-preview.html", expired.Headers.Location?.OriginalString);
+        Assert.Equal(plusPreview.Id, (await Active(fixture.OwnerId)).SourcePreviewId);
+        var plusReplacement = await Generate(plus, plusToken);
+        using (var accepted = await Accept(plus, plusToken, plusReplacement.Id, firstPlusPath.Id, true))
+            Assert.StartsWith(timeline, accepted.Headers.Location?.OriginalString);
+        var replacementPlusPath = await Active(fixture.OwnerId);
+        Assert.Equal(new[] { ProgressStatus.Available, ProgressStatus.Locked, ProgressStatus.Locked },
+            replacementPlusPath.Steps.OrderBy(s => s.Order).Select(s => s.ProgressStatus));
+        Assert.All(replacementPlusPath.Steps, stage => Assert.Null(stage.CompletedAtUtc));
+        Assert.Equal(CareerPathStatus.Archived, await db.CareerPaths.Where(p => p.Id == firstPlusPath.Id).Select(p => p.Status).SingleAsync());
+    }
+
+    [AcademicPathSqlFact]
+    public async Task Academic_language_filter_keeps_language_skills_for_incidental_and_bilingual_goals()
+    {
+        var handler = new AcademicOllamaStub { Mode = "languages" };
+        await using var fixture = await Fixture.CreateAsync(ready: false, academic: true, academicHandler: handler);
+        using var client = fixture.Client();
+        var token = Field(await client.GetStringAsync("/career-path-setup.html"), "__RequestVerificationToken");
+        foreach (var (goal, includesArabic) in new[]
+        {
+            ("Use an English phrasebook while learning to talk with relatives in Amman.", true),
+            ("Build bilingual conversation skills in English and Arabic.", true),
+            ("Prepare for the IELTS exam.", false)
+        })
+        {
+            using var result = await client.PostAsync("/career-path/generate", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token, ["CategoryId"] = "4", ["SubCategoryId"] = "8",
+                ["Level"] = "Beginner", ["WeeklyHours"] = "4", ["Goal"] = goal
+            }));
+            Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
+            Assert.Contains(26, handler.LastLanguageCandidates);
+            Assert.Contains(47, handler.LastLanguageCandidates);
+            Assert.Equal(includesArabic, handler.LastLanguageCandidates.Contains(27));
+        }
+    }
+
+    [Fact]
+    public void Academic_prerequisite_registry_and_ordering_enforce_only_required_groups()
+    {
+        var catalogue = new Dictionary<string, int>
+        {
+            ["html-css"] = 100, ["javascript"] = 200, ["react"] = 300,
+            ["responsive-web-design"] = 400, ["data-analysis"] = 500, ["sql-databases"] = 600,
+            ["spreadsheet-fundamentals"] = 700, ["user-research"] = 800, ["ui-ux-design"] = 900,
+            ["aspnet-core"] = 1000, ["csharp"] = 1100
+        };
+        var rules = AcademicPrerequisites.Resolve(catalogue, catalogue.Values.Where(id => id != 1100).ToHashSet(), "en");
+        string? Check(int[] path, params int[] known) => AcademicPrerequisites.ValidateSequence(path, known, rules);
+        Assert.NotNull(Check([100, 300, 200]));
+        Assert.Null(Check([100, 200, 300]));
+        Assert.NotNull(Check([300], 200));
+        Assert.Null(Check([300], 100, 200));
+        Assert.Null(Check([500], 600));
+        Assert.Null(Check([500], 700));
+        Assert.NotNull(Check([500]));
+        Assert.Null(Check([800, 200]));
+        Assert.NotNull(Check([1000]));
+        Assert.Null(Check([1000], 1100));
+        Assert.Throws<InvalidOperationException>(() => AcademicPrerequisites.ValidateRegistry([new("a", [["missing"]])]));
+        Assert.Throws<InvalidOperationException>(() => AcademicPrerequisites.ValidateRegistry([new("a", [["b"]]), new("b", [["a"]])]));
+    }
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Academic_prerequisite_retry_and_acceptance_use_same_rules()
+    {
+        var handler = new AcademicOllamaStub { Mode = "prerequisite-retry", IncludePlus = true };
+        await using var fixture = await Fixture.CreateAsync(ready: false, academic: true, academicHandler: handler,
+            academicAcceptance: true, academicTimeout: 1);
+        using var client = fixture.Client();
+        var csrf = Field(await client.GetStringAsync("/career-path-setup.html"), "__RequestVerificationToken");
+        Task<HttpResponseMessage> Generate() => client.PostAsync("/career-path/generate",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = csrf, ["CategoryId"] = "1", ["SubCategoryId"] = "1",
+                ["Level"] = "Advanced", ["WeeklyHours"] = "4"
+            }));
+        using var generated = await Generate();
+        Assert.Equal(HttpStatusCode.Redirect, generated.StatusCode);
+        Assert.Contains("Skill 4 requires an earlier or known skill from [2]", handler.Feedback);
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var row = await db.Set<AcademicPathGeneration>().SingleAsync(g => g.UserId == fixture.OwnerId);
+        handler.Mode = "timeout";
+        using var timeout = await Generate();
+        Assert.Contains("Generation took too long", await timeout.Content.ReadAsStringAsync());
+        Assert.Equal(1, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.OwnerId));
+        var preview = System.Text.Json.JsonSerializer.Deserialize<AcademicPreviewData>(row.Payload!)!;
+        row.Payload = System.Text.Json.JsonSerializer.Serialize(preview with
+        {
+            Path = preview.Path with { Stages = [preview.Path.Stages[0], new(3, "Create a responsive layout."), preview.Path.Stages[2], preview.Path.Stages[1]] }
+        });
+        await db.SaveChangesAsync();
+        using var rejected = await client.PostAsync("/career-path/accept", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = csrf, ["id"] = row.Id.ToString()
+        }));
+        Assert.DoesNotContain("/career-path.html", rejected.Headers.Location?.OriginalString);
+        Assert.False(await db.CareerPaths.AnyAsync(p => p.UserId == fixture.OwnerId));
+    }
+
+    [AcademicPathSqlFact]
+    public async Task Academic_prerequisite_real_evaluation_reports_goal_sequences_and_readiness()
+    {
+        var browser = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_10G1_BROWSER_SCRIPT"));
+        await using var fixture = await Fixture.CreateAsync(ready: false, academic: true, kestrel: browser);
+        using var client = fixture.Client();
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var csrf = Field(await client.GetStringAsync("/career-path-setup.html"), "__RequestVerificationToken");
+        foreach (var (category, sub, goal, known) in new (int Category, int Sub, string Goal, string[] Known)[]
+        {
+            (1, 2, "Learn Python and SQL & Databases for basic data analysis. Focus on querying in SQL and analysing in Python.", []),
+            (1, 2, "Build a supervised machine learning project, starting with Python, statistics and data preparation.", []),
+            (1, 1, "Build a responsive React interface with existing JavaScript and HTML/CSS knowledge.", ["html-css", "javascript"]),
+            (6, 12, "Film and edit a short video on my phone. Practise framing, clear audio, cutting and exporting.", []),
+            (4, 8, "Prepare for the IELTS exam using English reading, writing and conversation.", [])
+        })
+        {
+            var values = new List<KeyValuePair<string, string>>
+            {
+                new("__RequestVerificationToken", csrf), new("CategoryId", category.ToString()), new("SubCategoryId", sub.ToString()),
+                new("Level", "Intermediate"), new("WeeklyHours", "6"), new("Goal", goal)
+            };
+            var knownIds = await db.Skills.Where(s => known.Contains(s.Slug)).Select(s => s.Id).ToListAsync();
+            values.AddRange(knownIds.Select(id => new KeyValuePair<string, string>("KnownSkillIds", id.ToString())));
+            using var response = await client.PostAsync("/career-path/generate", new FormUrlEncodedContent(values));
+            if (known.Length > 0)
+                Assert.Null(response.Headers.Location);
+            if (goal.Contains("machine learning", StringComparison.Ordinal))
+                Assert.True(response.Headers.Location is not null, await response.Content.ReadAsStringAsync());
+            string observed;
+            if (response.Headers.Location?.OriginalString is { } location)
+            {
+                var id = Guid.Parse(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(
+                    new Uri(new Uri("https://localhost"), location).Query)["id"]!);
+                var payload = await db.Set<AcademicPathGeneration>().Where(g => g.Id == id).Select(g => g.Payload).SingleAsync();
+                var preview = System.Text.Json.JsonSerializer.Deserialize<AcademicPreviewData>(payload!)!;
+                var names = await db.Skills.ToDictionaryAsync(s => s.Id, s => s.NameEn);
+                var selected = preview.Path.Stages.Select(stage => stage.SkillId).ToArray();
+                observed = string.Join(" -> ", selected.Select(skillId => names[skillId]));
+                Assert.InRange(selected.Length, 2, 6);
+                Assert.Empty(selected.Intersect(knownIds));
+                if (goal.Contains("machine learning", StringComparison.Ordinal))
+                {
+                    Assert.Contains(10, selected);
+                    Assert.Contains(9, selected.TakeWhile(skillId => skillId != 10));
+                    Assert.Contains(8, selected.TakeWhile(skillId => skillId != 9));
+                }
+                if (browser && goal.Contains("IELTS", StringComparison.Ordinal) && selected.Contains(28))
+                    await CaptureExpertAsync(client, "/career-path-setup.html", location, "Readiness", "SKILLSWAP_10G1_BROWSER_SCRIPT");
+            }
+            else
+            {
+                var html = await response.Content.ReadAsStringAsync();
+                observed = Regex.Match(html, "role=\"alert\">([^<]+)").Groups[1].Value.Trim();
+                Assert.NotEmpty(observed);
+            }
+            if (Environment.GetEnvironmentVariable("SKILLSWAP_10G_EVIDENCE") is { Length: > 0 } evidence)
+                await File.AppendAllTextAsync(evidence, $"{goal} | known: {string.Join(", ", known)} | {observed}{Environment.NewLine}");
+        }
+    }
+
+    [Fact]
+    public void Academic_prerequisite_plans_expand_transitive_and_or_within_scope()
+    {
+        var rules = new ResolvedAcademicRule[]
+        {
+            new(3, [[1, 2]], [], null), new(5, [[3], [4]], [], null)
+        };
+        var both = AcademicPrerequisites.Plan(new HashSet<int> { 1, 2, 3, 4, 5 }, new HashSet<int>(), rules)
+            .Single(plan => plan.SkillId == 5).OrderedAlternatives;
+        Assert.Equal(2, both.Count);
+        Assert.Equal(new[] { 1, 3, 4 }, both[0]);
+        Assert.Equal(new[] { 2, 3, 4 }, both[1]);
+        var known = AcademicPrerequisites.Plan(new HashSet<int> { 3, 4, 5 }, new HashSet<int> { 2 }, rules)
+            .Single(plan => plan.SkillId == 5).OrderedAlternatives;
+        Assert.Equal(new[] { 3, 4 }, Assert.Single(known));
+        Assert.Empty(AcademicPrerequisites.Plan(new HashSet<int> { 3, 4, 5 }, new HashSet<int>(), rules)
+            .Single(plan => plan.SkillId == 5).OrderedAlternatives);
+    }
+
+    [Theory]
+    [InlineData("""{"4":"Train a model and compare its test score.","2":"Run a SQL join and check the row count.","1":"Write a Python function and test two inputs.","3":"Calculate the median and explain one outlier."}""", true)]
+    [InlineData("""{"1":"Write a Python function and test two inputs.","2":"Run a SQL join and check the row count.","3":"Calculate the median and explain one outlier."}""", false)]
+    [InlineData("""{"1":"Write a Python function and test two inputs.","2":"Run a SQL join and check the row count.","3":"Calculate the median and explain one outlier.","5":"An unrequested outcome in place of the model."}""", false)]
+    [InlineData("""{"1":"Write a Python function and test two inputs.","1":"Overwrites the first outcome.","2":"Run a SQL join and check the row count.","3":"Calculate the median and explain one outlier.","4":"Train a model and compare its test score."}""", false)]
+    [InlineData("""{"1":"Write a Python function and test two inputs.","2":"Run a SQL join and check the row count.","3":"  ","4":"Train a model and compare its test score."}""", false)]
+    public async Task Academic_focused_outcomes_are_keyed_by_skill_even_when_reordered(string outcomes, bool valid)
+    {
+        using var http = new HttpClient(new AcademicOutcomeReply("{\"title\":\"A practical path\",\"outcomes\":" + outcomes + "}"))
+            { BaseAddress = new Uri("http://127.0.0.1:11434/") };
+        var client = new OllamaAcademicPathClient(http);
+        var skills = new AcademicCandidate[]
+        {
+            new(1, "Python", "Write small programs.", SkillLevel.Beginner, AccessTier.Free, 0, 0),
+            new(2, "SQL", "Join related tables.", SkillLevel.Intermediate, AccessTier.Free, 0, 0),
+            new(3, "Statistics", "Summarize variation.", SkillLevel.Intermediate, AccessTier.Free, 0, 0),
+            new(4, "Machine Learning", "Train and evaluate models.", SkillLevel.Advanced, AccessTier.Plus, 0, 0)
+        };
+        var input = new AcademicPathInput { Goal = "Build a Machine Learning project.", Level = SkillLevel.Intermediate, WeeklyHours = 6 };
+        var path = await client.GenerateAsync(input, "en", skills, default, [], [new(4, [[1, 2, 3]])], "Correct the prerequisites.");
+        if (!valid)
+        {
+            Assert.Null(path);
+            return;
+        }
+        Assert.NotNull(path);
+        Assert.Equal(new[] { 1, 2, 3, 4 }, path.Stages.Select(s => s.SkillId));
+        Assert.Equal(new[]
+        {
+            "Write a Python function and test two inputs.", "Run a SQL join and check the row count.",
+            "Calculate the median and explain one outlier.", "Train a model and compare its test score."
+        }, path.Stages.Select(s => s.Outcome));
+        Assert.True(AcademicPathGenerationService.ValidOutput(path, skills, "en"));
+        Assert.False(AcademicPathGenerationService.ValidOutput(path with
+        {
+            Stages = [path.Stages[0] with { Outcome = "**Write a Python function**" }, .. path.Stages.Skip(1)]
+        }, skills, "en"));
+    }
+
+    [AcademicPathSqlFact]
+    public async Task Academic_real_machine_learning_outcomes_match_the_persisted_skill_ids()
+    {
+        await using var fixture = await Fixture.CreateAsync(ready: false, academic: true);
+        using var client = fixture.Client();
+        const string goal = "Build a supervised machine learning project, starting with Python, statistics and data preparation.";
+        var csrf = Field(await client.GetStringAsync("/career-path-setup.html"), "__RequestVerificationToken");
+        using var response = await client.PostAsync("/career-path/generate", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = csrf, ["CategoryId"] = "1", ["SubCategoryId"] = "2",
+            ["Level"] = "Intermediate", ["WeeklyHours"] = "6", ["Goal"] = goal
+        }));
+        Assert.True(response.Headers.Location?.OriginalString.StartsWith("/career-path-preview.html") == true,
+            Regex.Match(await response.Content.ReadAsStringAsync(), "role=\"alert\">([^<]+)").Groups[1].Value);
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var row = await db.Set<AcademicPathGeneration>().SingleAsync(g => g.UserId == fixture.OwnerId);
+        var preview = System.Text.Json.JsonSerializer.Deserialize<AcademicPreviewData>(row.Payload!)!;
+        Assert.True(preview.SkillBoundOutcomes);
+        var names = await db.Skills.Select(s => new { s.Id, s.Slug, s.NameEn }).ToDictionaryAsync(s => s.Id);
+        Assert.Equal(new[] { "python", "practical-statistics", "sql-databases", "data-analysis", "machine-learning" },
+            preview.Path.Stages.Select(stage => names[stage.SkillId].Slug));
+        var html = await client.GetStringAsync(response.Headers.Location!.OriginalString);
+        foreach (var stage in preview.Path.Stages)
+            Assert.Contains(HtmlEncoder.Default.Encode(stage.Outcome), html);
+        if (Environment.GetEnvironmentVariable("SKILLSWAP_10G2_EVIDENCE") is { Length: > 0 } evidence)
+            await File.WriteAllLinesAsync(evidence, preview.Path.Stages.Select(stage =>
+                $"{stage.SkillId}|{names[stage.SkillId].NameEn}|{stage.Outcome}"));
+    }
+
+    private sealed class AcademicOutcomeReply(string content) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { done = true, message = new { content } })
+            });
+    }
+
+    private sealed class AcademicOllamaStub : HttpMessageHandler
+    {
+        public string Mode { get; set; } = "valid";
+        public bool IncludePlus { get; set; }
+        public string Feedback { get; private set; } = "";
+        public int[] LastLanguageCandidates { get; private set; } = [];
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (Mode == "unavailable") return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            if (Mode == "block") { Started.TrySetResult(); await Release.Task.WaitAsync(ct); }
+            var firstId = 1;
+            var id = Mode == "invalid" ? -1 : 2;
+            if (Mode == "timeout") await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            if (Mode == "prerequisite-retry")
+            {
+                using var body = System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+                Feedback = body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString()!;
+                if (!Feedback.Contains("Server validation feedback", StringComparison.Ordinal)) id = 3;
+            }
+            if (Mode == "languages")
+            {
+                using var body = System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+                using var preferences = System.Text.Json.JsonDocument.Parse(body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!);
+                LastLanguageCandidates = preferences.RootElement.GetProperty("catalogue").EnumerateArray()
+                    .Select(x => x.GetProperty("id").GetInt32()).ToArray();
+                firstId = 26;
+                id = LastLanguageCandidates.Contains(27) ? 27 : 47;
+            }
+            var content = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                title = "Web foundations", insufficientRelevantSkills = true,
+                nextStages = IncludePlus ? new[] { new { skillId = 4, outcome = "Build an interactive React component." } } : [],
+                freeStart = new[] { new { skillId = firstId, outcome = "Practise a basic exercise with a partner." },
+                    new { skillId = id, outcome = "Add an interaction with a partner." } }
+            });
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = System.Net.Http.Json.JsonContent.Create(new { done = true, message = new { content } }) };
+        }
+    }
     private sealed class ExpertSessionClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
@@ -1458,11 +2199,14 @@ public sealed class ExpertMemberWorkflowTests
         public WebApplicationFactory<Program> Host { get; private set; } = null!;
         private bool useKestrel;
         private string fixtureConnection = Connection;
+        private bool academicFixture;
+        private bool acceptanceFixture;
 
-        public static async Task<Fixture> CreateAsync(bool ready, bool kestrel = false, bool localMode = false, TimeProvider? clock = null, bool defenseDemo = false, bool chatPdf = false)
+        public static async Task<Fixture> CreateAsync(bool ready, bool kestrel = false, bool localMode = false, TimeProvider? clock = null, bool defenseDemo = false, bool chatPdf = false, bool academic = false, HttpMessageHandler? academicHandler = null, bool academicAcceptance = false, int academicTimeout = 90)
         {
             const string chatDatabase = "SkillsSwap_Phase09C_Integration";
-            var connectionString = defenseDemo ? DefenseDemoMode.DatabaseConnection : chatPdf
+            var academicDatabase = academicAcceptance ? "SkillsSwap_Phase10D_Integration" : "SkillsSwap_Phase10C_Integration";
+            var connectionString = defenseDemo ? DefenseDemoMode.DatabaseConnection : academic ? $"Server=localhost;Database={academicDatabase};Integrated Security=True;TrustServerCertificate=True" : chatPdf
                 ? $"Server=localhost;Database={chatDatabase};Integrated Security=True;TrustServerCertificate=True"
                 : Connection;
             await using var connection = new SqlConnection(connectionString);
@@ -1474,9 +2218,9 @@ public sealed class ExpertMemberWorkflowTests
                   OR (SELECT COUNT(*) FROM dbo.AspNetRoles WHERE NormalizedName IN ('MEMBER','ADMIN')) <> 2
                     THROW 51000, 'Isolated Phase 07C database or Identity fixture unavailable.', 1;
                 """;
-            guard.Parameters.AddWithValue("@database", defenseDemo ? DefenseDemoMode.DatabaseName : chatPdf ? chatDatabase : "SkillsSwap_Phase07B_Integration");
+            guard.Parameters.AddWithValue("@database", defenseDemo ? DefenseDemoMode.DatabaseName : academic ? academicDatabase : chatPdf ? chatDatabase : "SkillsSwap_Phase07B_Integration");
             await guard.ExecuteNonQueryAsync();
-            var fixture = new Fixture { fixtureConnection = connectionString };
+            var fixture = new Fixture { fixtureConnection = connectionString, academicFixture = academic, acceptanceFixture = academicAcceptance };
             try
             {
                 _ = ExpertDocumentTests.CreateStorage(fixture.Root);
@@ -1489,6 +2233,10 @@ public sealed class ExpertMemberWorkflowTests
                                                 ["ConnectionStrings:DefaultConnection"] = defenseDemo ? Connection : connectionString,
                         ["ChatPdf:AllowDevelopmentUpload"] = chatPdf.ToString(),
                         ["ChatPdf:AllowDefenseDemoUpload"] = "false",
+                        ["AcademicPath:Enabled"] = academic.ToString(),
+                        ["AcademicPath:AcceptanceEnabled"] = academicAcceptance.ToString(),
+                        ["AcademicPath:TimeoutSeconds"] = academicTimeout.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        ["Logging:LogLevel:Default"] = academic ? "Warning" : "Information",
                         ["DefenseDemo:Enabled"] = defenseDemo.ToString(),
                         ["DefenseDemo:AdminEmail"] = "", ["DefenseDemo:AdminPassword"] = "",
                         ["AdminSeed:Email"] = "", ["AdminSeed:Password"] = "",
@@ -1498,6 +2246,9 @@ public sealed class ExpertMemberWorkflowTests
                     builder.ConfigureTestServices(services =>
                     {
                         if (clock is not null) services.AddSingleton(clock);
+                        if (academicHandler is not null)
+                            services.AddSingleton(new OllamaAcademicPathClient(new HttpClient(academicHandler)
+                            { BaseAddress = new Uri("http://127.0.0.1:11434/") }));
                         if (defenseDemo) services.PostConfigure<ExpertDocumentOptions>(options => options.StorageRoot = fixture.Root);
                         services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(fixture.Failure));
                         services.AddAuthentication(options =>
@@ -1917,6 +2668,10 @@ public sealed class ExpertMemberWorkflowTests
         {
             if (Host is not null) await Host.DisposeAsync();
             await using var db = Db();
+            if (acceptanceFixture)
+                await db.CareerPaths.Where(p => p.UserId == owner || p.UserId == Other).ExecuteDeleteAsync();
+            if (academicFixture)
+                await db.Set<AcademicPathGeneration>().Where(g => g.UserId == owner || g.UserId == Other).ExecuteDeleteAsync();
             if (discoveryMembers.Count > 0)
             {
                 await db.UserSkills.Where(s => discoveryMembers.Contains(s.UserId)).ExecuteDeleteAsync();

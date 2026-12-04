@@ -1,3 +1,4 @@
+@model string
 @section Head {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,7 +32,14 @@
             <!-- Header -->
             <div class="welcome-header animate-fade-rise-delay-1">
                 <span class="welcome-tag">ONBOARDING COMPLETE</span>
-                <h1>Welcome to Skills Swap, <span class="highlight-name" id="userNameDisplay">Ahmad</span>!</h1>
+                @if (string.IsNullOrWhiteSpace(Model))
+                {
+                    <h1>Welcome to Skills Swap!</h1>
+                }
+                else
+                {
+                    <h1>Welcome to Skills Swap, <span class="highlight-name" data-user-content dir="auto">@Model</span>!</h1>
+                }
                 <p>Your profile is ready. Choose your starting point; teaching a skill is optional.</p>
             </div>
 
@@ -39,12 +47,12 @@
             <div class="welcome-actions-grid animate-fade-rise-delay-2">
                 <a href="categories.html" class="welcome-action-card">
                     <div class="action-icon">🔍</div>
-                    <h3>Explore Skills</h3>
+                    <h3>Direct Skill Swap</h3>
                     <p>Discover new skills to learn from others.</p>
                 </a>
-                <a href="career-path-setup.html" class="welcome-action-card">
+                <a href="/learning-journey.html" class="welcome-action-card">
                     <div class="action-icon">🎯</div>
-                    <h3>Set Career Path</h3>
+                    <h3>AI Learning Path</h3>
                     <p>Plan your learning journey step by step.</p>
                 </a>
             </div>
@@ -59,6 +67,6 @@
 
     <script src="js/welcome.js"></script>
 @await Html.PartialAsync("_Footer2")
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
+<script src="js/site-ar.js"></script><script src="/js/academic-copy.js" asp-append-version="true"></script><script src="js/site-preferences.js"></script>
 <script src="js/icon-tones.js"></script>
 <script src="js/interface-polish.js"></script>

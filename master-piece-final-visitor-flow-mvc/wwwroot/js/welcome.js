@@ -1,12 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
 
-    // 1. محاكاة جلب اسم المستخدم (لاحقاً من الباك إند)
-    let userName = document.getElementById('userNameDisplay')?.textContent.trim() || 'Learner';
-    let userNameDisplay = document.getElementById('userNameDisplay');
-    if (userNameDisplay) {
-        userNameDisplay.textContent = userName;
-    }
-
     // 2. تأثير الـ Confetti (الاحتفال)
     let confettiContainer = document.getElementById('confetti-container');
     let colors = ['#a78bfa', '#c4b5fd', '#ddd6fe'];

@@ -1,20 +1,117 @@
-@{
-    ViewData["BodyClass"] = "wf-page";
+@model AcademicPreviewPage
+@{ ViewData["BodyClass"] = "wf-page"; }
+@section Head {
+    <title>Preview your learning path - Skills Swap</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/site-preferences.css">
+    <link rel="stylesheet" href="/css/responsive-refinements.css">
+    <link rel="stylesheet" href="/css/brand.css">
+    <link rel="stylesheet" href="/css/interface-polish.css">
+    <link rel="stylesheet" href="/css/workflow-ui.css">
+    <link rel="stylesheet" href="/css/academic-generation.css" asp-append-version="true">
+    <script src="/js/site-preferences-init.js"></script>
 }
-
-@section Head {<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Review your recommended plan - Skills Swap</title><link rel="stylesheet" href="css/shared.css"><link rel="stylesheet" href="css/career-path-preview.css"><script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
-<script src="js/visitor-flow.js"></script>
-<script src="js/skill-access.js"></script>
-}
-
-@await Html.PartialAsync("_Navigation")
-<main class="wf-section"><div class="wf-container"><div class="wf-header"><span class="wf-kicker">Learning guide</span><h1>A suggested order. Your own journey.</h1><p>A simple direction for learning with people, not a course or a formal qualification.</p></div><section class="wf-card"><h2 id="wf-plan-title">Suggested skill order</h2><p id="wf-plan-context"></p><div id="wf-roadmap"></div><div class="wf-actions"><a class="btn btn-primary" id="confirmCareerPath" href="dashboard.html">Use this path and open my dashboard →</a><a class="btn btn-outline" href="career-path-setup.html" id="refineCareerPath">Refine my suggestion</a></div><p class="wf-note">The administrator maintains the skill catalogue and suggested sequences. You choose which suggestion to follow. No per-user approval or grading is required.</p></section></div></main>
-@await Html.PartialAsync("_Footer2")
-<script src="js/animations.js"></script><script src="js/workflow-ui.js"></script><script src="js/career-path-preview.js"></script><script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
-<script src="js/career-context.js"></script>
+<partial name="_Navigation" />
+<main class="wf-section academic-page academic-preview" aria-labelledby="academic-preview-title"><div class="wf-container">
+    <header class="academic-header">
+        <partial name="_AcademicEmblem" />
+        <p class="wf-kicker">AI-generated preview</p>
+        <h1 id="academic-preview-title" data-user-content dir="auto">@Model.Data.Path.Title</h1>
+        <p>Explore the suggested stages. This preview is available for 30 minutes.</p>
+        <dl class="academic-summary">
+            <div><dt>Stages</dt><dd>@Model.Stages.Count</dd></div>
+            <div><dt>Current level</dt><dd>@Model.Data.Input.Level</dd></div>
+            <div><dt>Hours per week</dt><dd>@Model.Data.Input.WeeklyHours</dd></div>
+            <div><dt>Free</dt><dd>@Model.Stages.Count(x => x.Tier == AccessTier.Free)</dd></div>
+            <div><dt>Plus</dt><dd>@Model.Stages.Count(x => x.Tier == AccessTier.Plus)</dd></div>
+        </dl>
+        @if (Model.CanAccept)
+        {
+            var message = TempData["AcademicAcceptanceError"] as string;
+            @if (message is "replacement")
+            {
+                <p class="wf-note" role="alert">Review the current active path and confirm replacement before saving.</p>
+            }
+            else if (message is "busy")
+            {
+                <p class="wf-note" role="alert">Another request is in progress. Review the path and try again.</p>
+            }
+            @if (Model.AcceptedPathId is long accepted)
+            {
+                <div class="wf-note"><p>This preview has already been saved.</p>
+                    <a class="btn btn-outline" asp-action="Saved" asp-route-id="@accepted" asp-route-lang="@Model.Data.Lang">Open saved path</a>
+                </div>
+            }
+            else
+            {
+                <form class="academic-accept" asp-action="Accept" method="post">
+                    <input type="hidden" name="id" value="@Model.Id">
+                    <input type="hidden" name="lang" value="@Model.Data.Lang">
+                    @if (Model.ActivePathId is long active)
+                    {
+                        <input type="hidden" name="expectedActiveId" value="@active">
+                        <label><input type="checkbox" name="confirmReplacement" value="true" required>
+                            Archive my current path and preserve its progress when starting this one.</label>
+                    }
+                    <button class="btn btn-primary academic-accept-button" type="submit">Accept &amp; Start Learning</button>
+                </form>
+            }
+        }
+        <div class="academic-preview-actions">
+            <a class="btn btn-outline" asp-action="CareerPathSetup" asp-route-edit="@Model.Id" asp-route-lang="@Model.Data.Lang">Edit preferences</a>
+            <form asp-action="Regenerate" method="post" data-academic-generate>
+                <input type="hidden" name="id" value="@Model.Id">
+                <input type="hidden" name="lang" value="@Model.Data.Lang">
+                <input type="hidden" name="theme" value="@Context.Request.Query["theme"]">
+                <input type="hidden" name="wave" value="@Context.Request.Query["wave"]">
+                <button type="submit" class="btn btn-outline"><span aria-hidden="true">✦</span> <span>Regenerate path</span></button>
+            </form>
+        </div>
+        @if (Model.Stages.Count < 4)
+        {
+            <div class="wf-note academic-coverage">
+                <p>Fewer than four published skills fit these preferences. The path uses the relevant skills available in this scope.</p>
+                @if (Model.Data.Input.SubCategoryId.HasValue)
+                {
+                    <a class="btn btn-outline" asp-action="CareerPathSetup" asp-route-edit="@Model.Id" asp-route-broaden="true" asp-route-lang="@Model.Data.Lang">Explore the entire category</a>
+                }
+            </div>
+        }
+    </header>
+    <ol class="academic-stages">
+        @for (var i = 0; i < Model.Stages.Count; i++)
+        {
+            var stage = Model.Stages[i];
+            <li class="academic-stage">
+                <span class="academic-number" aria-hidden="true">@(i + 1)</span>
+                <div>
+                    <div class="academic-stage-heading">
+                        <h2 data-user-content dir="auto">@stage.Name</h2>
+                        <span class="wf-badge academic-tier @(stage.Tier == AccessTier.Plus ? "academic-tier-plus" : "academic-tier-free")">@stage.Tier</span>
+                    </div>
+                    <p data-user-content dir="auto">@stage.Outcome</p>
+                    @if (stage.Readiness is { } readiness)
+                    {
+                        <div class="wf-note academic-readiness">
+                            <strong>Readiness guidance</strong>
+                            <p data-user-content dir="auto">@readiness</p>
+                        </div>
+                    }
+                    <p class="academic-supply">
+                        <span>Eligible teachers</span> @stage.Teachers <span aria-hidden="true">·</span>
+                        <span>Verified experts</span> @stage.Experts
+                    </p>
+                    <a class="btn btn-outline" asp-controller="Skills" asp-action="SkillDetails" asp-route-slug="@stage.Slug"
+                       asp-route-lang="@Model.Data.Lang">View skill and learning options</a>
+                </div>
+            </li>
+        }
+    </ol>
+    <partial name="_AcademicWait" />
+</div></main>
+<partial name="_Footer2" />
+<script src="/js/site-ar.js" asp-append-version="true"></script>
+<script src="/js/academic-copy.js" asp-append-version="true"></script>
+<script src="/js/site-preferences.js"></script>
+<script src="/js/academic-generation.js" asp-append-version="true" defer></script>

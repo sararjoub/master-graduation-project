@@ -334,7 +334,7 @@ public class AccountController(
         var user = await userManager.GetUserAsync(User);
         if (user is null) return Challenge();
         if (!user.IsProfileComplete) return RedirectToAction(nameof(ProfileSetup));
-        return View();
+        return View(nameof(Welcome), user.FullName);
     }
 
     [HttpGet("/profile.html")]

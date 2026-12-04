@@ -29,6 +29,16 @@ if (defenseDemo.Enabled)
 }
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddOptions<AcademicPathOptions>().BindConfiguration("AcademicPath")
+    .PostConfigure(o => { if (defenseDemo.Enabled) o.Enabled = false; })
+    .Validate(o => o.DailyLimit is >= 1 and <= 20 && o.TimeoutSeconds is >= 1 and <= 180,
+        "Invalid academic path generation limits.").ValidateOnStart();
+builder.Services.AddHttpClient<OllamaAcademicPathClient>(client =>
+{
+    client.BaseAddress = new Uri("http://127.0.0.1:11434/");
+    client.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+builder.Services.AddScoped<AcademicPathGenerationService>();
 builder.Services.AddScoped<ChatPdfStorage>();
 if (builder.Environment.IsDevelopment()) builder.Services.AddHostedService<ChatPdfCleanupWorker>();
 builder.Services.AddScoped<CatalogueService>();
@@ -111,6 +121,12 @@ builder.Services.AddOptions<SkillsSwap.Models.VideoMeetingOptions>().BindConfigu
 var rateLimits = builder.Configuration.GetSection(AccountRateLimitOptions.SectionName).Get<AccountRateLimitOptions>() ?? new();
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("academic-path-generation", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("academic-path-acceptance", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("expert-member-write", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ??
         context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",

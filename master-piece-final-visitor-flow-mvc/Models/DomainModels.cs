@@ -230,7 +230,11 @@ public sealed class CareerPath
     public long Id { get; set; }
     public Guid UserId { get; set; }
     public ApplicationUser User { get; set; } = null!;
-    [MaxLength(200)] public string Goal { get; set; } = string.Empty;
+    [MaxLength(240)] public string Goal { get; set; } = string.Empty;
+    [MaxLength(100)] public string? Title { get; set; }
+    [MaxLength(512)] public string? CataloguePreferencesJson { get; set; }
+    public Guid? SourcePreviewId { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
     [MaxLength(30)] public string CurrentLevel { get; set; } = string.Empty;
     public int WeeklyHours { get; set; }
     public bool GeneratedByAi { get; set; }

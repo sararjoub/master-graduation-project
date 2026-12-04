@@ -1,0 +1,77 @@
+@model AcademicPathHistory
+@{ ViewData["BodyClass"] = "wf-page"; }
+@section Head {
+    <title>My Learning Path - Skills Swap</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/site-preferences.css">
+    <link rel="stylesheet" href="/css/responsive-refinements.css">
+    <link rel="stylesheet" href="/css/brand.css">
+    <link rel="stylesheet" href="/css/interface-polish.css">
+    <link rel="stylesheet" href="/css/workflow-ui.css">
+    <link rel="stylesheet" href="/css/academic-generation.css" asp-append-version="true">
+    <script src="/js/site-preferences-init.js"></script>
+}
+<partial name="_Navigation" />
+<main class="wf-section academic-page" aria-labelledby="saved-path-heading"><div class="wf-container">
+    <header class="academic-header">
+        <h1 id="saved-path-heading">My Learning Path</h1>
+        @if (TempData["AcademicPathSaved"] is true) { <p class="wf-note" role="status">Your learning path was saved.</p> }
+        <div class="academic-preview-actions">
+            <a class="btn btn-primary" asp-action="CareerPathSetup">Generate a new preview</a>
+            <a class="btn btn-outline" href="/categories.html">Explore skills directly</a>
+            @if (Model.Path?.Status == CareerPathStatus.Archived)
+            {
+                <a class="btn btn-outline" asp-action="CareerPath">Back to my active path</a>
+            }
+        </div>
+    </header>
+    @if (Model.Path is { } path)
+    {
+        <section class="wf-card academic-saved" aria-labelledby="current-path-title">
+            <p class="wf-kicker">@(path.Status == CareerPathStatus.Archived ? "Archived path" : "Active path")</p>
+            <h2 id="current-path-title" data-user-content dir="auto">@path.Summary.Title</h2>
+            <dl class="academic-summary">
+                <div><dt>Stages</dt><dd>@path.Stages.Count</dd></div>
+                <div><dt>Current level</dt><dd>@path.Level</dd></div>
+                <div><dt>Hours per week</dt><dd>@path.WeeklyHours</dd></div>
+            </dl>
+            <ol class="academic-saved-stages">
+                @foreach (var stage in path.Stages)
+                {
+                    <li>
+                        <h3 data-user-content dir="auto">@stage.Title</h3>
+                        <span class="wf-badge">@stage.Tier</span>
+                        <p data-user-content dir="auto">@stage.Outcome</p>
+                        @if (stage.SkillSlug is { } slug)
+                        {
+                            <a asp-controller="Skills" asp-action="SkillDetails" asp-route-slug="@slug">View skill and learning options</a>
+                        }
+                        else { <p>This skill is currently unavailable.</p> }
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+    else { <p class="wf-note">You don’t have an active learning path yet.</p> }
+    <section class="wf-card academic-saved" aria-labelledby="archived-paths-title">
+        <h2 id="archived-paths-title">Archived paths</h2>
+        @if (Model.Archived.Count == 0) { <p>No archived paths to show.</p> }
+        <ul class="academic-history">
+            @foreach (var archived in Model.Archived)
+            {
+                var date = archived.ArchivedAtUtc ?? archived.CreatedAtUtc;
+                <li><a asp-action="Saved" asp-route-id="@archived.Id" data-user-content dir="auto">@archived.Title</a>
+                    <time datetime="@date.ToString("O")">@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</time></li>
+            }
+        </ul>
+        @if (Model.Next is long cursor)
+        {
+            <a class="btn btn-outline" asp-action="Saved" asp-route-id="@(Model.Path?.Summary.Id)" asp-route-before="@cursor">Older archived paths</a>
+        }
+    </section>
+</div></main>
+<partial name="_Footer2" />
+<script src="/js/site-ar.js" asp-append-version="true"></script>
+<script src="/js/academic-copy.js" asp-append-version="true"></script>
+<script src="/js/site-preferences.js"></script>

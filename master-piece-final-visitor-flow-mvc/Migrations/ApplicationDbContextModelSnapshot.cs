@@ -153,6 +153,30 @@ namespace SkillsSwap.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.AcademicPathGeneration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("GeneratedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GeneratedAtUtc");
+
+                    b.HasIndex("UserId", "GeneratedAtUtc");
+
+                    b.ToTable("AcademicPathGenerations", (string)null);
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -257,6 +281,13 @@ namespace SkillsSwap.Migrations
                         .HasMaxLength(1500)
                         .HasColumnType("nvarchar(1500)");
 
+                    b.Property<DateTime?>("ArchivedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CataloguePreferencesJson")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -270,8 +301,8 @@ namespace SkillsSwap.Migrations
 
                     b.Property<string>("Goal")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
 
                     b.Property<DateTime?>("ReviewedAtUtc")
                         .HasColumnType("datetime2");
@@ -279,8 +310,15 @@ namespace SkillsSwap.Migrations
                     b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("SourcePreviewId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
@@ -290,7 +328,15 @@ namespace SkillsSwap.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SourcePreviewId")
+                        .IsUnique()
+                        .HasFilter("[SourcePreviewId] IS NOT NULL");
+
                     b.HasIndex("UserId", "Status");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_CareerPaths_OneActivePerUser")
+                        .IsUnique()
+                        .HasFilter("[Status] = 4");
 
                     b.ToTable("CareerPaths");
                 });
@@ -2409,6 +2455,15 @@ namespace SkillsSwap.Migrations
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.AcademicPathGeneration", b =>
                 {
                     b.HasOne("SkillsSwap.Models.ApplicationUser", null)
                         .WithMany()

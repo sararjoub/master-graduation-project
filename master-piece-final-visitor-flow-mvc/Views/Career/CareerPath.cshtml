@@ -1,3 +1,4 @@
+@model AcademicTimeline
 @inject Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> DropdownUsers
 @{ var dropdownMember = User.Identity?.IsAuthenticated == true ? await DropdownUsers.GetUserAsync(User) : null; }
 @section Head {
@@ -6,14 +7,14 @@
     <title>Career Path - Skills Swap</title>
 
     <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/career-path.css">
+    <link rel="stylesheet" href="css/career-path.css" asp-append-version="true">
 <script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
 <link rel="stylesheet" href="css/responsive-refinements.css">
 <link rel="stylesheet" href="css/brand.css">
 <link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
 <link rel="stylesheet" href="css/interface-polish.css">
-<script src="js/visitor-flow.js"></script>
-<script src="js/skill-access.js"></script>
+
+
 }
 
 
@@ -23,18 +24,18 @@
             <a href="home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
             <div class="navbar-links">
                 <a href="dashboard.html" class="navbar-link">Dashboard</a>
-                <a href="technology-category.html" class="navbar-link">Categories</a>
-                <a href="career-path.html" class="navbar-link active">Career Path</a>
+                <a href="categories.html" class="navbar-link">Categories</a>
+                <a href="career-path.html" class="navbar-link active" aria-current="page">Career Path</a>
                 <a href="skill-partners.html" class="navbar-link">Find Partners</a>
             </div>
             <div class="navbar-actions">
                 
                 @await Html.PartialAsync("_LearningChatNavigation")
                 <div class="navbar-user" id="userMenu">
-                    <button class="navbar-avatar" id="avatarBtn"><span>AH</span></button>
+                    <button class="navbar-avatar" id="avatarBtn"><span>@NameFormatting.Initials(dropdownMember?.FullName)</span></button>
                     <div class="user-dropdown" id="userDropdown">
                         <div class="dropdown-header">
-                            <div class="avatar avatar-md"><span>AH</span></div>
+                            <div class="avatar avatar-md"><span>@NameFormatting.Initials(dropdownMember?.FullName)</span></div>
                             <div>
                                 <strong>@dropdownMember?.FullName</strong>
                                 <span>@dropdownMember?.Email</span> @await Html.PartialAsync("_ProfileMembership", "status")
@@ -47,387 +48,230 @@
                         <a href="swap-requests.html" class="dropdown-item"><span class="dropdown-icon">🔄</span> Swap Requests</a>
                         
                         <div class="dropdown-divider"></div>
-                        <button class="dropdown-item dropdown-logout" id="logoutBtn"><span class="dropdown-icon">🚪</span> Logout</button>
+                        <form asp-controller="Account" asp-action="Logout" method="post"><button class="dropdown-item dropdown-logout" type="submit"><span class="dropdown-icon">🚪</span> Logout</button></form>
                     </div>
                 </div>
             </div>
         </div>
     </nav>
 
-    <!-- Career Path Section -->
-    <section class="career-section">
-        <div class="container">
 
-            <!--  Header  -->
+    <main class="career-section academic-timeline" aria-labelledby="timeline-title">
+        <div class="container">
             <div class="career-header animate-fade-rise">
                 <div>
                     <span class="career-tag">PERSONALIZED CAREER PATH</span>
-                    <h1>Your Learning Journey</h1>
-                    <p>Follow your personalized path to become a <strong>Full Stack Web Developer</strong>.</p>
+                    <h1 id="timeline-title">Your Learning Journey</h1>
+                    @if (Model.Path is { } headingPath)
+                    {
+                        <p><strong data-user-content dir="auto">@headingPath.Summary.Title</strong></p>
+                    }
                 </div>
-                <button class="btn btn-outline" id="changeGoalBtn">
-                    🎯 Change Goal
-                </button>
+                <div class="timeline-actions">
+                    @if (Model.CanGenerate && Model.Path is not null)
+                    {
+                        <a class="btn btn-outline" asp-action="CareerPathSetup">Generate a New Path</a>
+                    }
+                    @if (Model.CanViewArchive)
+                    {
+                        <a class="btn btn-outline" asp-action="Saved" asp-fragment="archived-paths-title">Archived Paths</a>
+                    }
+                </div>
             </div>
 
-            <!-- Progress Overview  -->
-            <div class="progress-overview animate-fade-rise-delay-1">
-
-                <div class="progress-header">
+            @if (TempData["AcademicPathSaved"] is true)
+            {
+                <p class="career-block timeline-notice" role="status">Your learning path was saved.</p>
+            }
+            @if (Model.Path is not { } path)
+            {
+                <section class="career-block timeline-empty" aria-labelledby="timeline-empty-title">
+                    <div class="timeline-empty-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" focusable="false">
+                            <path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9" stroke="currentColor"
+                                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </div>
                     <div>
-                        <span class="progress-label">Overall Progress</span>
-                        <span class="progress-value">35% Complete</span>
+                        <h2 id="timeline-empty-title">You don’t have an active learning path yet.</h2>
+                        <p>@(Model.CanGenerate ? "Generate a preview and accept it to start building your path." : "AI path generation is currently unavailable.")</p>
+                        <div class="timeline-actions">
+                            @if (Model.CanGenerate)
+                            {
+                                <a class="btn btn-primary" asp-action="CareerPathSetup">Generate My Learning Path</a>
+                            }
+                            <a class="btn btn-outline" href="/categories.html">Explore skills directly</a>
+                        </div>
                     </div>
-                    <span class="progress-count">3 of 8 milestones</span>
+                </section>
+            }
+            else
+            {
+                var complete = path.Stages.Count(s => s.Status == ProgressStatus.Completed);
+                var inProgress = path.Stages.Count(s => s.Status == ProgressStatus.InProgress);
+                var available = path.Stages.Count(s => s.Status == ProgressStatus.Available);
+                var locked = path.Stages.Count(s => s.Status == ProgressStatus.Locked);
+                var total = path.Stages.Count;
+                var percentage = total == 0 ? 0 : (int)Math.Round(100d * complete / total);
+                var current = path.Stages.FirstOrDefault(s => s.Status == ProgressStatus.InProgress)
+                    ?? path.Stages.FirstOrDefault(s => s.Status == ProgressStatus.Available);
+
+                <section class="progress-overview animate-fade-rise-delay-1" aria-labelledby="timeline-progress-title">
+                    <div class="progress-header">
+                        <div>
+                            <span class="progress-label" id="timeline-progress-title">Overall Progress</span>
+                            <span class="progress-value">@percentage%</span>
+                        </div>
+                        <span class="progress-count">@complete / @total <span>milestones</span></span>
+                    </div>
+                    @if (total > 0)
+                    {
+                        <div class="progress-bar-large" role="progressbar" aria-labelledby="timeline-progress-title"
+                             aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@complete">
+                            <div class="progress-fill-large" style="width: @(percentage)%"></div>
+                        </div>
+                    }
+                    <div class="progress-stats">
+                        <div class="progress-stat"><span class="progress-stat-value">@complete</span><span class="progress-stat-label">Completed</span></div>
+                        <div class="progress-stat"><span class="progress-stat-value">@inProgress</span><span class="progress-stat-label">In Progress</span></div>
+                        <div class="progress-stat" data-progress-state="available"><span class="progress-stat-value">@available</span><span class="progress-stat-label">Ready to Start</span></div>
+                        <div class="progress-stat"><span class="progress-stat-value">@locked</span><span class="progress-stat-label">Locked</span></div>
+                    </div>
+                </section>
+
+                <div class="career-grid">
+                    <ol class="career-main" aria-label="Learning path milestones">
+                        @foreach (var stage in path.Stages)
+                        {
+                            var (state, label, badge, marker) = stage.Status switch
+                            {
+                                ProgressStatus.Completed => ("completed", "Completed", "badge-success", "✓"),
+                                ProgressStatus.InProgress => ("in-progress", "In Progress", "badge-primary", stage.Order.ToString()),
+                                ProgressStatus.Available => ("not-started", "Ready to Start", "badge-primary", stage.Order.ToString()),
+                                _ => ("locked", "Locked", "badge-gray", "🔒")
+                            };
+                            var isCurrent = current?.Id == stage.Id;
+                            <li id="stage-@stage.Id" class="milestone @state @(isCurrent ? "timeline-current" : null)"
+                                aria-current="@(isCurrent ? "step" : null)" data-status="@state">
+                                <div class="milestone-marker" aria-hidden="true"><span>@marker</span></div>
+                                <div class="milestone-content">
+                                    <div class="milestone-header">
+                                        <h3 data-user-content dir="auto">@stage.Title</h3>
+                                        <span class="badge @badge">@label</span>
+                                    </div>
+                                    <p class="milestone-description" data-user-content dir="auto">@stage.Outcome</p>
+                                    <div class="milestone-meta">
+                                        <span class="milestone-meta-item"><span>Path requirement</span> <strong>@stage.Tier</strong></span>
+                                        @if (stage.SkillSlug is not null && stage.Tier != stage.CurrentTier)
+                                        {
+                                            <span class="milestone-meta-item"><span>Current access</span> <strong>@stage.CurrentTier</strong></span>
+                                        }
+                                        @if (stage.Status == ProgressStatus.Completed && stage.CompletedAtUtc is { } completedAt)
+                                        {
+                                            <span class="milestone-meta-item"><span>Completed on</span> <time datetime="@completedAt.ToString("O")">@completedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</time></span>
+                                        }
+                                    </div>
+                                    <div class="milestone-actions">
+                                        @if (stage.Status == ProgressStatus.Locked)
+                                        {
+                                            <button type="button" class="btn btn-outline btn-sm timeline-start-disabled" disabled
+                                                    aria-describedby="stage-lock-@stage.Id"><span aria-hidden="true">🔒</span> <span>Start Learning</span></button>
+                                            <p id="stage-lock-@stage.Id" class="timeline-lock-note">This stage can be started once it is unlocked.</p>
+                                            @if (stage.SkillSlug is null)
+                                            {
+                                                <p class="timeline-lock-note">This skill is currently unavailable.</p>
+                                            }
+                                        }
+                                        else if (stage.SkillSlug is not { } slug)
+                                        {
+                                            <p class="milestone-locked-message">This skill is currently unavailable.</p>
+                                        }
+                                        else if (stage.CurrentTier != AccessTier.Free && !Model.HasPlus)
+                                        {
+                                            <a class="btn btn-outline btn-sm" asp-controller="Skills" asp-action="SkillDetails" asp-route-slug="@slug">View Plus requirement</a>
+                                        }
+                                        else if (stage.CanStart)
+                                        {
+                                            <a class="btn btn-outline btn-sm" asp-action="StartLearning" asp-route-id="@stage.Id" asp-route-lang="@Context.Request.Query["lang"]" asp-route-theme="@Context.Request.Query["theme"]" asp-route-wave="@Context.Request.Query["wave"]">Start Learning</a>
+                                        }
+                                        else
+                                        {
+                                            <a class="btn btn-outline btn-sm" asp-controller="Skills" asp-action="SkillDetails" asp-route-slug="@slug">View skill details</a>
+                                        }
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ol>
+
+                    <aside class="career-side animate-slide-in-right" aria-label="Path summary">
+                        <div class="career-block">
+                            <h2>Current Goal</h2>
+                            <div class="goal-card">
+                                <span class="goal-icon" aria-hidden="true">🎯</span>
+                                <div>
+                                    @if (string.IsNullOrWhiteSpace(path.Goal))
+                                    {
+                                        <strong>No specific goal provided.</strong>
+                                    }
+                                    else
+                                    {
+                                        <strong data-user-content dir="auto">@path.Goal</strong>
+                                    }
+                                    @if (Model.Category is { } category)
+                                    {
+                                        <span data-user-content>@category@if (Model.SubCategory is { } sub) { <text> / @sub</text> }</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="career-block">
+                            <h2>Recommended Next Step</h2>
+                            <div class="next-step-card">
+                                <span class="next-step-icon" aria-hidden="true">📚</span>
+                                <div>
+                                    @if (current is not null)
+                                    {
+                                        <strong data-user-content dir="auto">@current.Title</strong>
+                                        <a href="#stage-@current.Id" class="btn btn-primary btn-sm">View current stage</a>
+                                    }
+                                    else
+                                    {
+                                        <p>@(total > 0 && complete == total ? "All milestones are complete." : "No stage can be started from this path right now.")</p>
+                                        <a href="/categories.html" class="btn btn-primary btn-sm">Explore skills directly</a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="career-block">
+                            <h2>Skills You'll Master</h2>
+                            <div class="skills-preview">
+                                @foreach (var stage in path.Stages)
+                                {
+                                    <span class="skill-preview-chip @(stage.Status == ProgressStatus.Locked ? "locked-chip" : null)" data-user-content>@stage.Title</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="career-block">
+                            <h2>Learning Preferences</h2>
+                            <dl class="timeline-preferences">
+                                <div><dt>Current level</dt><dd>@path.Level</dd></div>
+                                <div><dt>Hours per week</dt><dd>@path.WeeklyHours</dd></div>
+                                @if (Model.KnownSkills is { Count: > 0 } known)
+                                {
+                                    <div><dt>Known skills</dt><dd data-user-content>@string.Join(", ", known)</dd></div>
+                                }
+                            </dl>
+                        </div>
+                    </aside>
                 </div>
-
-                <div class="progress-bar-large">
-                    <div class="progress-fill-large" id="progressFill" style="width: 0%;"></div>
-                </div>
-
-                <div class="progress-stats">
-                    <div class="progress-stat">
-                        <span class="progress-stat-value">3</span>
-                        <span class="progress-stat-label">Completed</span>
-                    </div>
-                    <div class="progress-stat">
-                        <span class="progress-stat-value">1</span>
-                        <span class="progress-stat-label">In Progress</span>
-                    </div>
-                    <div class="progress-stat">
-                        <span class="progress-stat-value">4</span>
-                        <span class="progress-stat-label">Locked</span>
-                    </div>
-                </div>
-
-            </div>
-
-            <!--  Main Grid  -->
-            <div class="career-grid">
-
-                <!-- الجانب الأيسر: Timeline-->
-                <div class="career-main animate-fade-rise-delay-2">
-
-                    <!-- Milestone 1: Completed -->
-                    <div class="milestone completed" data-status="completed">
-                        <div class="milestone-marker">
-                            <span class="milestone-check">✓</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>HTML Fundamentals</h3>
-                                <span class="badge badge-success">Completed</span>
-                            </div>
-                            <p class="milestone-description">
-                                Learn the building blocks of web pages: tags, elements, and structure.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 2 weeks</span>
-                                <span class="milestone-meta-item">🎓 Beginner</span>
-                                <span class="milestone-meta-item">✅ Completed on Sep 15</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Milestone 2: Completed -->
-                    <div class="milestone completed" data-status="completed">
-                        <div class="milestone-marker">
-                            <span class="milestone-check">✓</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>CSS &amp; Responsive Design</h3>
-                                <span class="badge badge-success">Completed</span>
-                            </div>
-                            <p class="milestone-description">
-                                Style web pages with CSS and make them responsive on all devices.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 3 weeks</span>
-                                <span class="milestone-meta-item">🎓 Beginner</span>
-                                <span class="milestone-meta-item">✅ Completed on Oct 1</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Milestone 3: Completed -->
-                    <div class="milestone completed" data-status="completed">
-                        <div class="milestone-marker">
-                            <span class="milestone-check">✓</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>JavaScript Basics</h3>
-                                <span class="badge badge-success">Completed</span>
-                            </div>
-                            <p class="milestone-description">
-                                Add interactivity to web pages with JavaScript fundamentals.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 4 weeks</span>
-                                <span class="milestone-meta-item">🎓 Beginner</span>
-                                <span class="milestone-meta-item">✅ Completed on Oct 20</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Milestone 4: not started-->
-                    <div class="milestone not-started" data-status="not-started">
-    <div class="milestone-marker">
-        <!-- أيقونة بداية بدلاً من النبض -->
-        <span class="milestone-start-icon">▶</span>
-    </div>
-    <div class="milestone-content">
-        <div class="milestone-header">
-            <h3>Git & GitHub</h3>
-            <span class="badge badge-primary">Ready to Start</span> <!-- البادج الجديد -->
+            }
         </div>
-        <p class="milestone-description">
-            Learn the building blocks of web pages: tags, elements, and structure.
-        </p>
-        
-        <!-- الأزرار -->
-        <div class="milestone-actions">
-            <!-- زر بدء التعلم 
-            <button class="btn btn-primary btn-sm start-learning-btn">
-                Start Learning →
-                   
-            </button>-->
-            <!-- زر البحث عن شريك (الذي أضفناه) -->
-            <button class="btn btn-outline btn-sm find-partner-btn" data-skill="HTML Fundamentals" style="margin-left: 10px;">
-                <!--👥 Find a Partner -->
-                Start Learning →
-
-            </button>
-        </div>
-    </div>
-</div>
-
-                    <!-- Milestone 5: Locked -->
-                    <div class="milestone locked" data-status="locked">
-                        <div class="milestone-marker">
-                            <span class="milestone-lock">🔒</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>Frontend Framework (React)</h3>
-                                <span class="badge badge-gray">Locked</span>
-                            </div>
-                            <p class="milestone-description">
-                                Build modern, component-based user interfaces with React.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 6 weeks</span>
-                                <span class="milestone-meta-item">🎓 Intermediate</span>
-                            </div>
-                            <div class="milestone-locked-message">
-                                🔒 Complete <strong>Git &amp; GitHub</strong> to unlock
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Milestone 6: Locked -->
-                    <div class="milestone locked" data-status="locked">
-                        <div class="milestone-marker">
-                            <span class="milestone-lock">🔒</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>Backend Development</h3>
-                                <span class="badge badge-gray">Locked</span>
-                            </div>
-                            <p class="milestone-description">
-                                Build server-side applications with Node.js and Express.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 8 weeks</span>
-                                <span class="milestone-meta-item">🎓 Intermediate</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Milestone 7: Locked -->
-                    <div class="milestone locked" data-status="locked">
-                        <div class="milestone-marker">
-                            <span class="milestone-lock">🔒</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>Database &amp; APIs</h3>
-                                <span class="badge badge-gray">Locked</span>
-                            </div>
-                            <p class="milestone-description">
-                                Work with databases (SQL/MongoDB) and build REST APIs.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 6 weeks</span>
-                                <span class="milestone-meta-item">🎓 Intermediate</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Milestone 8: Locked -->
-                    <div class="milestone locked" data-status="locked">
-                        <div class="milestone-marker">
-                            <span class="milestone-lock">🔒</span>
-                        </div>
-                        <div class="milestone-content">
-                            <div class="milestone-header">
-                                <h3>Full Stack Project</h3>
-                                <span class="badge badge-gray">Locked</span>
-                            </div>
-                            <p class="milestone-description">
-                                Build a complete full-stack application from scratch.
-                            </p>
-                            <div class="milestone-meta">
-                                <span class="milestone-meta-item">⏱️ 4 weeks</span>
-                                <span class="milestone-meta-item">🎓 Advanced</span>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- الجانب الأيمن: Sidebar  -->
-                <aside class="career-side animate-slide-in-right">
-
-                    <!-- Current Goal -->
-                    <div class="career-block">
-                        <h3>Current Goal</h3>
-                        <div class="goal-card">
-                            <span class="goal-icon">🎯</span>
-                            <div>
-                                <strong>Full Stack Web Developer</strong>
-                                <span>Started 2 months ago</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Next Step -->
-                    <div class="career-block">
-                        <h3>Recommended Next Step</h3>
-                        <div class="next-step-card">
-                            <span class="next-step-icon">📚</span>
-                            <div>
-                                <strong>Complete Git &amp; GitHub</strong>
-                                <p>You're 60% done. Finish it to unlock React!</p>
-                                <button class="btn btn-primary btn-sm continue-btn" data-skill="git-github">
-                                    Continue →
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Skills You'll Master -->
-                    <div class="career-block">
-                        <h3>Skills You'll Master</h3>
-                        <div class="skills-preview">
-                            <span class="skill-preview-chip">HTML</span>
-                            <span class="skill-preview-chip">CSS</span>
-                            <span class="skill-preview-chip">JavaScript</span>
-                            <span class="skill-preview-chip">Git</span>
-                            <span class="skill-preview-chip locked-chip">React 🔒</span>
-                            <span class="skill-preview-chip locked-chip">Node.js 🔒</span>
-                            <span class="skill-preview-chip locked-chip">MongoDB 🔒</span>
-                        </div>
-                    </div>
-
-                    <!-- Estimated Time -->
-                    <div class="career-block">
-                        <h3>Estimated Time</h3>
-                        <div class="estimated-time">
-                            <span class="time-value">~4 months</span>
-                            <span class="time-label">remaining</span>
-                        </div>
-                    </div>
-
-                </aside>
-
-            </div>
-
-        </div>
-    </section>
-    <!--FOOTER -->
-@await Html.PartialAsync("_Footer2")
-<!--   FIND PARTNER MODAL -->
-<div class="partner-modal-overlay hidden" id="partnerModal">
-    <div class="partner-modal-content">
-        
-        <!-- Header -->
-        <div class="partner-modal-header">
-            <div class="partner-modal-title">
-                <span class="partner-modal-icon">👥</span>
-                <div>
-                    <h2 id="modalSkillTitle">Git & GitHub</h2>
-                    <p>Choose a partner to learn with</p>
-                </div>
-            </div>
-            <button class="partner-modal-close" id="closePartnerModal">✕</button>
-        </div>
-
-        <!-- Tabs -->
-        <div class="partner-modal-tabs">
-            <button class="partner-tab active" data-tab="regular">Regular Partners</button>
-            <button class="partner-tab" data-tab="experts">
-                Experts <span class="pro-badge">PLUS</span>
-            </button>
-        </div>
-
-        <!-- Body -->
-        <div class="partner-modal-body">
-            
-            <!-- Tab 1: Regular Partners -->
-            <div class="partner-list active" id="regular-partners-list">
-                <div class="partner-item">
-                    <div class="partner-avatar">LK</div>
-                    <div class="partner-info">
-                        <h4>Lana Khalid</h4>
-                        <p>Teaches: Git & GitHub | Wants: UI/UX</p>
-                    </div>
-                    <a href="partner-profile.html" class="btn btn-primary btn-sm">View Profile</a>
-                </div>
-                <div class="partner-item">
-                    <div class="partner-avatar">OS</div>
-                    <div class="partner-info">
-                        <h4>Omar Sami</h4>
-                        <p>Teaches: Git & GitHub | Wants: Graphic Design</p>
-                    </div>
-                   <a href="partner-profile.html" class="btn btn-primary btn-sm">View Profile</a>
-                </div>
-            </div>
-
-            <!-- Tab 2: Experts (Pro) -->
-            <div class="partner-list hidden" id="expert-partners-list">
-                <div class="partner-item expert-item">
-                    <div class="partner-avatar expert-avatar">AH</div>
-                    <div class="partner-info">
-                        <h4>Ahmad Hassan <span class="verified-badge">✓ Expert</span></h4>
-                        <p>10+ Years Experience | ⭐ 4.9 (120 reviews)</p>
-                    </div>
-                    <!-- هذا الزر يفتح نافذة الترقية بدلاً من الشات -->
-                    <button class="btn btn-primary btn-sm" onclick="showProUpgrade()">
-                        Book Session
-                    </button>
-                </div>
-                <div class="partner-item expert-item">
-                    <div class="partner-avatar expert-avatar">NK</div>
-                    <div class="partner-info">
-                        <h4>Noor Khaled <span class="verified-badge">✓ Expert</span></h4>
-                        <p>8+ Years Experience | ⭐ 4.8 (85 reviews)</p>
-                    </div>
-                    <button class="btn btn-primary btn-sm" onclick="showProUpgrade()">
-                        Book Session
-                    </button>
-                </div>
-            </div>
-
-        </div>
-    </div>
-</div>
-    <script src="js/animations.js"></script>
-    
-
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
-<script src="js/original-career-path.js"></script><script src="js/career-context.js"></script>
+    </main>
+<partial name="_Footer2" />
+<script src="/js/animations.js"></script>
+<script src="/js/site-ar.js"></script>
+<script src="/js/academic-copy.js" asp-append-version="true"></script>
+<script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

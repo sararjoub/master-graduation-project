@@ -1,0 +1,113 @@
+Object.assign(window.SiteArabic || {}, {
+    "Build your learning path": "صمّم مسار تعلّمك",
+    "Get an AI-guided skill sequence and learn with Skill Swap partners and experts.": "احصل على مسار مهارات بمساعدة الذكاء الاصطناعي وتعلّم مع شركاء وخبراء Skill Swap.",
+    "Choose a category": "اختر تصنيفًا",
+    "Subcategory (optional)": "التصنيف الفرعي (اختياري)",
+    "Entire selected category": "التصنيف المحدد بالكامل",
+    "Current level": "المستوى الحالي",
+    "Choose your level": "اختر مستواك",
+    "Hours per week": "الساعات أسبوعيًا",
+    "Learning goal (optional)": "هدف التعلّم (اختياري)",
+    "What would you like to be able to do?": "ماذا ترغب في أن تتمكن من إنجازه؟",
+    "Skills you already know (optional)": "المهارات التي تعرفها (اختياري)",
+    "Select up to 12 skills.": "اختر حتى 12 مهارة.",
+    "Generate learning path": "ولّد مسار التعلّم",
+    "Building your learning path": "جارٍ إنشاء مسار تعلّمك",
+    "Ollama is generating a sequence from the published catalogue. This may take a moment.": "يولّد Ollama تسلسلًا من المهارات المنشورة. قد يستغرق ذلك بعض الوقت.",
+    "AI-generated preview": "معاينة مولّدة بالذكاء الاصطناعي",
+    "Explore the suggested stages. This preview is available for 30 minutes.": "استكشف المراحل المقترحة. تبقى المعاينة متاحة لمدة 30 دقيقة.",
+    "Edit preferences and regenerate": "عدّل التفضيلات وأعد التوليد",
+    "Eligible teachers": "المعلّمون المؤهلون",
+    "Verified experts": "الخبراء المعتمدون",
+    "No eligible teachers currently listed.": "لا يوجد معلّمون مؤهلون مدرجون حاليًا.",
+    "View skill and learning options": "عرض المهارة وخيارات التعلّم",
+    "This preview has expired or is unavailable. Generate a new one.": "انتهت صلاحية المعاينة أو أنها غير متاحة. أنشئ معاينة جديدة.",
+    "Choose an active category and a subcategory within it.": "اختر تصنيفًا نشطًا وفرعًا تابعًا له.",
+    "This selection has fewer than two free skills. Choose a different field or select the entire category.": "هذا الاختيار يحتوي على أقل من مهارتين مجانيتين. غيّر المجال أو اختر التصنيف بالكامل.",
+    "You reached today's generation limit. Try again after midnight UTC.": "وصلت إلى حد التوليد اليومي. أعد المحاولة بعد منتصف الليل بالتوقيت العالمي.",
+    "A path is being generated. Please wait and try again.": "يوجد مسار قيد التوليد. انتظر قليلًا ثم أعد المحاولة.",
+    "Generation took too long. Your preferences are still here.": "استغرق التوليد وقتًا أطول من المهلة. بقيت تفضيلاتك محفوظة في النموذج.",
+    "The AI service is unavailable. Try again shortly.": "خدمة الذكاء الاصطناعي غير متاحة. أعد المحاولة بعد قليل.",
+    "A valid path could not be generated. Try refining your preferences.": "تعذّر توليد مسار صالح. جرّب تعديل تفضيلاتك.",
+    "Check the required fields and select up to 12 known skills.": "تحقق من الحقول المطلوبة واختر حتى 12 مهارة معروفة.",
+    "AI path generation is currently unavailable.": "توليد المسارات غير متاح حاليًا."
+});
+Object.assign(window.SiteArabic || {}, {
+    "AI Learning Journey": "رحلة التعلّم بالذكاء الاصطناعي",
+    "AI Learning Path": "مسار تعلّم بالذكاء الاصطناعي",
+    "Direct Skill Swap": "تبادل المهارات مباشرة",
+    "My Learning Path": "مسار تعلّمي",
+    "Generate My Learning Path": "ولّد مسار تعلّمي",
+    "Build a learning path from published skills, then learn with partners and experts.": "ابنِ مسارًا من المهارات المنشورة، ثم تعلّم مع الشركاء والخبراء.",
+    "Explore skills directly": "استكشف المهارات مباشرة",
+    "Start with foundations": "ابدأ بالأساسيات",
+    "Build on the basics": "طوّر ما تعرفه من الأساسيات",
+    "Apply and deepen your skills": "طبّق مهاراتك وعمّقها",
+    "We’re putting the skills that fit your goal into a learning sequence. This may take a moment.": "نرتّب المهارات المناسبة لهدفك في مسار تعلّم. قد يستغرق ذلك لحظات.",
+    "Stages": "المراحل",
+    "Edit preferences": "تعديل التفضيلات",
+    "Regenerate path": "إعادة توليد المسار",
+    "Fewer than four published skills fit these preferences. The path uses the relevant skills available in this scope.": "توجد أقل من أربع مهارات منشورة تناسب هذه التفضيلات. يعرض المسار المهارات المناسبة المتاحة ضمن نطاقك.",
+    "Explore the entire category": "استكشف التصنيف بالكامل",
+    "2 h": "ساعتان",
+    "4 h": "4 ساعات",
+    "6 h": "6 ساعات",
+    "10 h": "10 ساعات"
+});
+Object.assign(window.SiteArabic || {}, {
+    "Accept & Start Learning": "اعتمد وابدأ التعلّم",
+    "Archive my current path and preserve its progress when starting this one.": "أرشف مساري الحالي مع حفظ تقدّمه عند بدء هذا المسار.",
+    "Review the current active path and confirm replacement before saving.": "راجع مسارك النشط وأكّد استبداله قبل الحفظ.",
+    "Another request is in progress. Review the path and try again.": "هناك طلب قيد المعالجة. راجع المسار وحاول مجددًا.",
+    "Your learning path was saved.": "حُفظ مسار تعلّمك.",
+    "Generate a new preview": "أنشئ معاينة جديدة",
+    "Archived path": "مسار مؤرشف",
+    "Active path": "المسار النشط",
+    "Archived paths": "المسارات المؤرشفة",
+    "No archived paths to show.": "لا توجد مسارات مؤرشفة.",
+    "This skill is currently unavailable.": "هذه المهارة غير متاحة حاليًا.",
+    "Back to my active path": "العودة إلى مساري النشط",
+    "Older archived paths": "المسارات المؤرشفة الأقدم",
+    "You don’t have an active learning path yet.": "ليس لديك مسار تعلّم نشط بعد.",
+    "View saved path": "عرض المسار المحفوظ",
+    "This preview was already saved.": "حُفظت هذه المعاينة سابقًا."
+});
+Object.assign(window.SiteArabic || {}, {
+    "Generate a New Path": "ولّد مسارًا جديدًا",
+    "Archived Paths": "المسارات المؤرشفة",
+    "Generate a preview and accept it to start building your path.": "ولّد معاينة واعتمدها ليظهر مسار تعلّمك هنا.",
+    "Learning path milestones": "مراحل مسار التعلّم",
+    "Path requirement": "متطلبات المسار",
+    "Current access": "الوصول الحالي",
+    "View Plus requirement": "عرض متطلبات Plus",
+    "View skill details": "عرض تفاصيل المهارة",
+    "Path summary": "ملخص المسار",
+    "No goal was provided.": "لم يُحدَّد هدف تعلّم.",
+    "View current stage": "عرض المرحلة الحالية",
+    "All milestones are complete.": "اكتملت جميع المراحل.",
+    "No stage can be started from this path right now.": "لا توجد مرحلة متاحة للبدء من هذا المسار حاليًا.",
+    "Learning Preferences": "تفضيلات التعلّم",
+    "Known skills": "المهارات المعروفة",
+    "milestones": "مراحل",
+    "Completed on": "اكتملت في",
+    "Start Learning": "ابدأ التعلّم",
+    "Current Goal": "الهدف الحالي",
+    "Recommended Next Step": "الخطوة التالية المقترحة",
+    "Skills You'll Master": "المهارات في هذا المسار",
+    "Overall Progress": "التقدّم الإجمالي",
+    "Ready to Start": "جاهزة للبدء",
+    "PERSONALIZED CAREER PATH": "مسار تعلّم مخصّص"
+});
+Object.assign(window.SiteArabic || {}, {
+    "This stage can be started once it is unlocked.": "يمكنك بدء هذه المرحلة بعد فتحها.",
+    "Welcome to Skills Swap!": "أهلًا بك في Skills Swap!",
+    "Welcome to Skills Swap,": "أهلًا بك في Skills Swap،"
+});
+Object.assign(window.SiteArabic || {}, {
+    "Readiness guidance": "إرشادات الاستعداد",
+    "The suggested stages did not satisfy their prerequisites. Adjust your goal, declare skills you already know, or explicitly choose a wider scope.": "تعذّر استيفاء المهارات المطلوبة ضمن هذا النطاق. حدّد المهارات التي تعرفها، أو غيّر الهدف، أو وسّع النطاق صراحةً.",
+    "The selected catalogue scope cannot support this goal with a relevant sequence. Try a different goal or explicitly choose a wider scope.": "لا يوفر الكاتالوغ تسلسلًا مناسبًا لهذا الهدف. جرّب هدفًا آخر أو اختر نطاقًا أوسع صراحةً."
+});
+Object.assign(window.SiteArabic || {}, {
+    "This scope does not have two available Free skills you have not already declared as known. Adjust your preferences or explicitly choose a wider scope.": "لا توجد في هذا النطاق مهارتان مجانيتان متاحتان خارج قائمة مهاراتك المعروفة. عدّل تفضيلاتك أو اختر نطاقًا أوسع صراحةً."
+});

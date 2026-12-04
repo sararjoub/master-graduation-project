@@ -99,8 +99,17 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         b.Entity<Review>().ToTable(t => t.HasCheckConstraint("CK_Review_Rating", "[Rating] BETWEEN 1 AND 5"));
 
         b.Entity<CareerPath>().HasIndex(x => new { x.UserId, x.Status });
+        b.Entity<CareerPath>().HasIndex(x => x.UserId, "IX_CareerPaths_OneActivePerUser")
+            .IsUnique().HasFilter($"[Status] = {(int)CareerPathStatus.Active}");
+        b.Entity<CareerPath>().HasIndex(x => x.SourcePreviewId).IsUnique().HasFilter("[SourcePreviewId] IS NOT NULL");
         b.Entity<CareerPathStep>().HasIndex(x => new { x.CareerPathId, x.Order }).IsUnique();
         b.Entity<CareerPathStep>().ToTable(t => t.HasCheckConstraint("CK_CareerPathStep_Order", "[Order] > 0"));
+
+        var generation = b.Entity<AcademicPathGeneration>();
+        generation.ToTable("AcademicPathGenerations");
+        generation.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        generation.HasIndex(x => new { x.UserId, x.GeneratedAtUtc });
+        generation.HasIndex(x => x.GeneratedAtUtc);
 
         // Prevent cascade cycles and accidental loss of audit-worthy decisions.
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
