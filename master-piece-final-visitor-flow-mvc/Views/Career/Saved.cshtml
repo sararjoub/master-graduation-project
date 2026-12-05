@@ -1,5 +1,9 @@
 @model AcademicPathHistory
-@{ ViewData["BodyClass"] = "wf-page"; }
+@{
+    ViewData["BodyClass"] = "wf-page";
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+}
 @section Head {
     <title>My Learning Path - Skills Swap</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,7 +33,8 @@
     @if (Model.Path is { } path)
     {
         <section class="wf-card academic-saved" aria-labelledby="current-path-title">
-            <p class="wf-kicker">@(path.Status == CareerPathStatus.Archived ? "Archived path" : "Active path")</p>
+            <p class="wf-kicker">@(path.Status == CareerPathStatus.Completed ? T("Completed path", "مسار مكتمل") :
+                path.Status == CareerPathStatus.Archived ? T("Archived path", "مسار مؤرشف") : T("Active path", "مسار نشط"))</p>
             <h2 id="current-path-title" data-user-content dir="auto">@path.Summary.Title</h2>
             <dl class="academic-summary">
                 <div><dt>Stages</dt><dd>@path.Stages.Count</dd></div>
@@ -55,19 +60,29 @@
     }
     else { <p class="wf-note">You don’t have an active learning path yet.</p> }
     <section class="wf-card academic-saved" aria-labelledby="archived-paths-title">
-        <h2 id="archived-paths-title">Archived paths</h2>
-        @if (Model.Archived.Count == 0) { <p>No archived paths to show.</p> }
+        <h2 id="archived-paths-title">@T("Completed and archived paths", "المسارات المكتملة والمؤرشفة")</h2>
+        @if (Model.Archived.Count == 0) { <p>@T("No completed or archived paths to show.", "لا توجد مسارات مكتملة أو مؤرشفة.")</p> }
         <ul class="academic-history">
             @foreach (var archived in Model.Archived)
             {
-                var date = archived.ArchivedAtUtc ?? archived.CreatedAtUtc;
-                <li><a asp-action="Saved" asp-route-id="@archived.Id" data-user-content dir="auto">@archived.Title</a>
+                var date = archived.CompletedAtUtc ?? archived.ArchivedAtUtc ?? archived.CreatedAtUtc;
+                <li>
+                    @if (archived.Status == CareerPathStatus.Completed)
+                    {
+                        <a asp-action="CareerPath" asp-route-completed="@archived.Id" asp-route-lang="@Context.Request.Query["lang"]"
+                           asp-route-theme="@Context.Request.Query["theme"]" asp-route-wave="@Context.Request.Query["wave"]" data-user-content dir="auto">@archived.Title</a>
+                    }
+                    else
+                    {
+                        <a asp-action="Saved" asp-route-id="@archived.Id" data-user-content dir="auto">@archived.Title</a>
+                    }
+                    <span class="wf-badge">@(archived.Status == CareerPathStatus.Completed ? T("Completed", "مكتمل") : T("Archived", "مؤرشف"))</span>
                     <time datetime="@date.ToString("O")">@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</time></li>
             }
         </ul>
         @if (Model.Next is long cursor)
         {
-            <a class="btn btn-outline" asp-action="Saved" asp-route-id="@(Model.Path?.Summary.Id)" asp-route-before="@cursor">Older archived paths</a>
+            <a class="btn btn-outline" asp-action="Saved" asp-route-id="@(Model.Path?.Summary.Id)" asp-route-before="@cursor">@T("Older paths", "مسارات أقدم")</a>
         }
     </section>
 </div></main>

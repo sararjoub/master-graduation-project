@@ -1,6 +1,12 @@
 @model AcademicTimeline
 @inject Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> DropdownUsers
 @{ var dropdownMember = User.Identity?.IsAuthenticated == true ? await DropdownUsers.GetUserAsync(User) : null; }
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var progressError = TempData["AcademicProgressError"] as string;
+    var completedStage = TempData["AcademicCompletedStage"] as string;
+}
 @section Head {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -74,7 +80,7 @@
                     }
                     @if (Model.CanViewArchive)
                     {
-                        <a class="btn btn-outline" asp-action="Saved" asp-fragment="archived-paths-title">Archived Paths</a>
+                        <a class="btn btn-outline" asp-action="Saved" asp-fragment="archived-paths-title">@T("Path History", "سجل المسارات")</a>
                     }
                 </div>
             </div>
@@ -82,6 +88,17 @@
             @if (TempData["AcademicPathSaved"] is true)
             {
                 <p class="career-block timeline-notice" role="status">Your learning path was saved.</p>
+            }
+            @if (progressError is not null)
+            {
+                <p class="career-block timeline-notice" role="alert">@(progressError switch
+                {
+                    "confirm" => T("Confirm that you achieved the learning outcome.", "أكّدي تحقيق ناتج التعلّم قبل الإكمال."),
+                    "order" => T("Complete the previous stages first.", "أكملي المراحل السابقة أولًا."),
+                    "plus" => T("This stage requires active Plus membership.", "تتطلب هذه المرحلة اشتراك Plus نشطًا."),
+                    "unavailable" => T("This skill is currently unavailable.", "هذه المهارة غير متاحة حاليًا."),
+                    _ => T("The path is busy. Please try again.", "المسار قيد التحديث. حاولي مرة أخرى.")
+                })</p>
             }
             @if (Model.Path is not { } path)
             {
@@ -107,14 +124,30 @@
             }
             else
             {
-                var complete = path.Stages.Count(s => s.Status == ProgressStatus.Completed);
+                var complete = path.CompletedCount;
                 var inProgress = path.Stages.Count(s => s.Status == ProgressStatus.InProgress);
                 var available = path.Stages.Count(s => s.Status == ProgressStatus.Available);
                 var locked = path.Stages.Count(s => s.Status == ProgressStatus.Locked);
                 var total = path.Stages.Count;
-                var percentage = total == 0 ? 0 : (int)Math.Round(100d * complete / total);
-                var current = path.Stages.FirstOrDefault(s => s.Status == ProgressStatus.InProgress)
-                    ?? path.Stages.FirstOrDefault(s => s.Status == ProgressStatus.Available);
+                var percentage = path.Percentage;
+                var isCompleted = path.Status == CareerPathStatus.Completed;
+                var firstRemaining = path.Stages.FirstOrDefault(s => s.Status != ProgressStatus.Completed);
+                var current = !isCompleted && firstRemaining?.CanStart == true ? firstRemaining : null;
+                var justCompleted = path.Stages.FirstOrDefault(s => s.Status == ProgressStatus.Completed &&
+                    s.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) == completedStage);
+
+                @if (isCompleted)
+                {
+                    <section class="career-block timeline-finished @(justCompleted is not null ? "timeline-just-completed" : null)" role="status">
+                        <span class="timeline-finished-mark" aria-hidden="true">✓</span>
+                        <div><h2>@T("Learning Path Completed", "اكتمل مسار التعلّم")</h2>
+                        <p>@T("You reached all your learning outcomes through self-assessment.", "أكملتِ جميع نواتج التعلّم من خلال التقييم الذاتي.")</p></div>
+                    </section>
+                }
+                else if (justCompleted is not null)
+                {
+                    <p class="career-block timeline-notice" role="status">@T("Stage completed. Your progress was saved.", "اكتملت المرحلة وتم حفظ تقدّمك.")</p>
+                }
 
                 <section class="progress-overview animate-fade-rise-delay-1" aria-labelledby="timeline-progress-title">
                     <div class="progress-header">
@@ -128,7 +161,7 @@
                     {
                         <div class="progress-bar-large" role="progressbar" aria-labelledby="timeline-progress-title"
                              aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@complete">
-                            <div class="progress-fill-large" style="width: @(percentage)%"></div>
+                            <div class="progress-fill-large @(justCompleted is not null ? "timeline-progress-updated" : null)" style="width: @(percentage)%; --previous-progress: @(path.PercentageFor(Math.Max(0, complete - 1)))%"></div>
                         </div>
                     }
                     <div class="progress-stats">
@@ -151,7 +184,7 @@
                                 _ => ("locked", "Locked", "badge-gray", "🔒")
                             };
                             var isCurrent = current?.Id == stage.Id;
-                            <li id="stage-@stage.Id" class="milestone @state @(isCurrent ? "timeline-current" : null)"
+                            <li id="stage-@stage.Id" class="milestone @state @(isCurrent ? "timeline-current" : null) @(justCompleted?.Id == stage.Id ? "timeline-just-completed" : null) @(justCompleted is not null && isCurrent ? "timeline-just-unlocked" : null)"
                                 aria-current="@(isCurrent ? "step" : null)" data-status="@state">
                                 <div class="milestone-marker" aria-hidden="true"><span>@marker</span></div>
                                 <div class="milestone-content">
@@ -186,13 +219,23 @@
                                         {
                                             <p class="milestone-locked-message">This skill is currently unavailable.</p>
                                         }
-                                        else if (stage.CurrentTier != AccessTier.Free && !Model.HasPlus)
+                                        else if (isCurrent && stage.CurrentTier != AccessTier.Free && !Model.HasPlus)
                                         {
-                                            <a class="btn btn-outline btn-sm" asp-controller="Skills" asp-action="SkillDetails" asp-route-slug="@slug">View Plus requirement</a>
+                                            <p class="timeline-lock-note">@T("This stage requires active Plus membership.", "تتطلب هذه المرحلة اشتراك Plus نشطًا.")</p>
+                                            <a class="btn btn-outline btn-sm" href="/pricing.html">@T("Upgrade to Plus", "الترقية إلى Plus")</a>
                                         }
-                                        else if (stage.CanStart)
+                                        else if (isCurrent)
                                         {
-                                            <a class="btn btn-outline btn-sm" asp-action="StartLearning" asp-route-id="@stage.Id" asp-route-lang="@Context.Request.Query["lang"]" asp-route-theme="@Context.Request.Query["theme"]" asp-route-wave="@Context.Request.Query["wave"]">Start Learning</a>
+                                            <a class="btn btn-primary btn-sm" asp-action="StartLearning" asp-route-id="@stage.Id" asp-route-lang="@Context.Request.Query["lang"]" asp-route-theme="@Context.Request.Query["theme"]" asp-route-wave="@Context.Request.Query["wave"]">Start Learning</a>
+                                            <form class="timeline-assessment" asp-action="Complete" method="post"
+                                                  asp-route-lang="@Context.Request.Query["lang"]" asp-route-theme="@Context.Request.Query["theme"]"
+                                                  asp-route-wave="@Context.Request.Query["wave"]">
+                                                <input type="hidden" name="id" value="@stage.Id">
+                                                <label><input type="checkbox" name="confirmed" value="true" required>
+                                                    <span>@T("I have achieved this learning outcome.", "حققتُ ناتج التعلّم لهذه المرحلة.")</span>
+                                                </label>
+                                                <button class="btn btn-outline btn-sm" type="submit">@T("Mark as Completed", "تحديد المرحلة كمكتملة")</button>
+                                            </form>
                                         }
                                         else
                                         {
@@ -275,3 +318,4 @@
 <script src="/js/site-preferences.js"></script>
 <script src="/js/icon-tones.js"></script>
 <script src="/js/interface-polish.js"></script>
+<script src="/js/academic-progress.js" asp-append-version="true"></script>

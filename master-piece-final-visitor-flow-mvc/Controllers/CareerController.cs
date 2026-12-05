@@ -20,8 +20,31 @@ public class CareerController(AcademicPathGenerationService generation) : Contro
 
     [HttpGet("/career-path.html")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> CareerPath(string? lang, CancellationToken ct) =>
-        View(await generation.TimelineAsync(UserId, Language(lang), ct));
+    public async Task<IActionResult> CareerPath(string? lang, long? completed, CancellationToken ct)
+    {
+        var timeline = await generation.TimelineAsync(UserId, Language(lang), ct, completed);
+        return completed.HasValue && timeline.Path is null ? NotFound() : View(timeline);
+    }
+
+    [HttpPost("/career-path/complete"), ValidateAntiForgeryToken]
+    [RequestFormLimits(ValueCountLimit = 8, ValueLengthLimit = 1024)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Complete(long id, bool confirmed, string? lang, string? theme, string? wave,
+        CancellationToken ct)
+    {
+        if (!ModelState.IsValid || id <= 0) return BadRequest();
+        if (!confirmed)
+        {
+            TempData["AcademicProgressError"] = "confirm";
+            return RedirectToAction(nameof(CareerPath), new { lang, theme, wave });
+        }
+
+        var result = await generation.CompleteStageAsync(UserId, id, ct);
+        if (result.Error == "missing") return NotFound();
+        if (result.Error is not null) TempData["AcademicProgressError"] = result.Error;
+        if (result.Changed) TempData["AcademicCompletedStage"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return RedirectToAction(nameof(CareerPath), new { completed = result.CompletedPathId, lang, theme, wave });
+    }
 
     [HttpGet("/learning-journey.html")]
     public IActionResult LearningJourney(string? lang, string? theme, string? wave) =>

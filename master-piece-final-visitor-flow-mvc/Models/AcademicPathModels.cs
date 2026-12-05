@@ -41,14 +41,20 @@ public sealed record AcademicPreviewStage(int SkillId, string Name, string Slug,
     string? Readiness = null);
 public sealed record AcademicPreviewPage(Guid Id, AcademicPreviewData Data, IReadOnlyList<AcademicPreviewStage> Stages,
     bool CanAccept = false, long? ActivePathId = null, long? AcceptedPathId = null);
-public sealed record AcademicSavedPathSummary(long Id, string Title, DateTime CreatedAtUtc, DateTime? ArchivedAtUtc);
+public sealed record AcademicSavedPathSummary(long Id, string Title, DateTime CreatedAtUtc, DateTime? ArchivedAtUtc,
+    CareerPathStatus Status = CareerPathStatus.Active, DateTime? CompletedAtUtc = null);
 public sealed record AcademicSavedStage(long Id, int Order, string Title, string Outcome, AccessTier Tier, string? SkillSlug,
     AccessTier CurrentTier, ProgressStatus Status, DateTime? CompletedAtUtc)
 {
     public bool CanStart => Status is ProgressStatus.Available or ProgressStatus.InProgress;
 }
 public sealed record AcademicSavedPath(AcademicSavedPathSummary Summary, CareerPathStatus Status,
-    string Level, int WeeklyHours, IReadOnlyList<AcademicSavedStage> Stages, string Goal, string? CataloguePreferencesJson);
+    string Level, int WeeklyHours, IReadOnlyList<AcademicSavedStage> Stages, string Goal, string? CataloguePreferencesJson)
+{
+    public int CompletedCount => Stages.Count(s => s.Status == ProgressStatus.Completed);
+    public int Percentage => PercentageFor(CompletedCount);
+    public int PercentageFor(int count) => Stages.Count == 0 ? 0 : (int)Math.Round(100d * count / Stages.Count);
+}
 public sealed record AcademicPathHistory(AcademicSavedPath? Path, IReadOnlyList<AcademicSavedPathSummary> Archived, long? Next);
 public sealed record AcademicTimeline(AcademicSavedPath? Path, bool CanGenerate, bool CanViewArchive, bool HasPlus = false,
     string? Category = null, string? SubCategory = null, IReadOnlyList<string>? KnownSkills = null);

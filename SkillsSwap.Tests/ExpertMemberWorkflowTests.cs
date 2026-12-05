@@ -1282,6 +1282,261 @@ public sealed class ExpertMemberWorkflowTests
     }
 
     [AcademicAcceptanceSqlFact]
+    public async Task Academic_progress_and_replacement_share_the_sql_user_lock_in_both_orders()
+    {
+        var clock = new ExpertSessionClock { Now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };
+        await using var fixture = await Fixture.CreateAsync(ready: false, clock: clock, academic: true,
+            academicHandler: new AcademicOllamaStub { IncludePlus = true }, academicAcceptance: true);
+        using var client = fixture.Client();
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<AcademicPathGenerationService>();
+        var token = Field(await client.GetStringAsync("/career-path-setup.html"), "__RequestVerificationToken");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+
+        async Task<Guid> Generate()
+        {
+            using var response = await client.PostAsync("/career-path/generate", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token, ["CategoryId"] = "1", ["SubCategoryId"] = "1",
+                    ["Level"] = "Beginner", ["WeeklyHours"] = "4", ["KnownSkillIds"] = "12",
+                    ["Goal"] = "Build a web page."
+                }), ct);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            var url = new Uri(client.BaseAddress!, response.Headers.Location!);
+            return Guid.Parse(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(url.Query)["id"]!);
+        }
+
+        Task<CareerPath> Load(long id) => db.CareerPaths.AsNoTracking().Include(p => p.Steps).SingleAsync(p => p.Id == id, ct);
+        var first = await service.AcceptAsync(fixture.OwnerId, await Generate(), null, false, ct);
+        Assert.NotNull(first.PathId);
+        var activeId = first.PathId.Value;
+
+        await using var blocker = new SqlConnection(db.Database.GetConnectionString());
+        await using var observer = new SqlConnection(db.Database.GetConnectionString());
+        await blocker.OpenAsync(ct);
+        await observer.OpenAsync(ct);
+        var resource = $"SkillSwap:AcademicGeneration:{fixture.OwnerId:D}";
+
+        async Task WaitForQueuedOperations(int expected)
+        {
+            await using var command = observer.CreateCommand();
+            command.CommandText = """
+                SELECT COUNT(*) FROM sys.dm_tran_locks
+                WHERE resource_database_id = DB_ID() AND resource_type = 'APPLICATION'
+                  AND resource_description LIKE @resourcePrefix
+                  AND request_status = 'WAIT' AND request_mode = 'X';
+                """;
+            command.Parameters.AddWithValue("@resourcePrefix", $"%{resource[..32]}%");
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            wait.CancelAfter(TimeSpan.FromMilliseconds(1500));
+            try
+            {
+                while ((int)(await command.ExecuteScalarAsync(wait.Token))! != expected)
+                    await Task.Delay(15, wait.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                Assert.Fail($"SQL Server did not observe {expected} waiter(s) on the shared member lock.");
+            }
+        }
+
+        foreach (var completionFirst in new[] { true, false })
+        {
+            clock.Now = clock.Now.AddMinutes(1);
+            var expectedTime = clock.Now.UtcDateTime;
+            var old = await Load(activeId);
+            var stageId = old.Steps.Single(s => s.Order == 1).Id;
+            var preview = await Generate();
+            using var completionScope = fixture.Host.Services.CreateScope();
+            using var replacementScope = fixture.Host.Services.CreateScope();
+            var completionService = completionScope.ServiceProvider.GetRequiredService<AcademicPathGenerationService>();
+            var replacementService = replacementScope.ServiceProvider.GetRequiredService<AcademicPathGenerationService>();
+            Task<(long? CompletedPathId, bool Changed, string? Error)> Complete() =>
+                completionService.CompleteStageAsync(fixture.OwnerId, stageId, ct);
+            Task<(long? PathId, string? Error)> Replace() =>
+                replacementService.AcceptAsync(fixture.OwnerId, preview, activeId, true, ct);
+
+            await using var transaction = (SqlTransaction)await blocker.BeginTransactionAsync(ct);
+            await using var command = blocker.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                DECLARE @result int;
+                EXEC @result = sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive',
+                    @LockOwner='Transaction', @LockTimeout=1000;
+                SELECT @result;
+                """;
+            command.Parameters.AddWithValue("@resource", resource);
+            Assert.Equal(0, (int)(await command.ExecuteScalarAsync(ct))!);
+
+            Task<(long? CompletedPathId, bool Changed, string? Error)>? completion = null;
+            Task<(long? PathId, string? Error)>? replacement = null;
+            try
+            {
+                if (completionFirst) completion = Complete();
+                else replacement = Replace();
+                await WaitForQueuedOperations(1);
+                if (completionFirst) replacement = Replace();
+                else completion = Complete();
+                await WaitForQueuedOperations(2);
+            }
+            finally
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                if (completion is not null) await completion;
+                if (replacement is not null) await replacement;
+            }
+
+            var completed = await completion!;
+            var replaced = await replacement!;
+            Assert.Equal(completionFirst, completed.Changed);
+            Assert.Equal(completionFirst ? null : "missing", completed.Error);
+            Assert.Null(completed.CompletedPathId);
+            Assert.Null(replaced.Error);
+            Assert.NotNull(replaced.PathId);
+            var archived = await Load(activeId);
+            Assert.Equal(CareerPathStatus.Archived, archived.Status);
+            Assert.Equal(expectedTime, archived.ArchivedAtUtc);
+            var steps = archived.Steps.OrderBy(s => s.Order).ToArray();
+            Assert.Equal(completionFirst
+                ? new[] { ProgressStatus.Completed, ProgressStatus.Available, ProgressStatus.Locked }
+                : new[] { ProgressStatus.Available, ProgressStatus.Locked, ProgressStatus.Locked },
+                steps.Select(s => s.ProgressStatus));
+            Assert.Equal(completionFirst ? expectedTime : (DateTime?)null, steps[0].CompletedAtUtc);
+            Assert.All(steps.Skip(1), step => Assert.Null(step.CompletedAtUtc));
+            Assert.Contains("Archived path", await client.GetStringAsync($"/learning-paths.html?id={activeId}", ct));
+
+            activeId = replaced.PathId.Value;
+            var activePaths = await db.CareerPaths.AsNoTracking().Where(p => p.UserId == fixture.OwnerId &&
+                p.Status == CareerPathStatus.Active).Select(p => p.Id).ToListAsync(ct);
+            Assert.Equal(new[] { activeId }, activePaths);
+            var current = await Load(activeId);
+            Assert.Equal(new[] { ProgressStatus.Available, ProgressStatus.Locked, ProgressStatus.Locked },
+                current.Steps.OrderBy(s => s.Order).Select(s => s.ProgressStatus));
+            Assert.All(current.Steps, step => Assert.Null(step.CompletedAtUtc));
+        }
+    }
+
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Academic_progress_is_sequential_idempotent_and_preserves_history()
+    {
+        var clock = new ExpertSessionClock { Now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };
+        var browser = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_11C_BROWSER_SCRIPT"));
+        await using var fixture = await Fixture.CreateAsync(ready: false, kestrel: browser, clock: clock,
+            academic: true, academicHandler: new AcademicOllamaStub(), academicAcceptance: true);
+        using var member = fixture.Client();
+        using var other = fixture.Client(fixture.Other);
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        const string timeline = "/career-path.html";
+        const string history = "/learning-paths.html";
+        var original = new CareerPath
+        {
+            UserId = fixture.OwnerId, Title = "Progress verification", Status = CareerPathStatus.Active,
+            Steps = [
+                new() { Order = 1, SkillId = 1, Title = "HTML & CSS", LearningOutcome = "Build an accessible page.", ProgressStatus = ProgressStatus.Available },
+                new() { Order = 2, SkillId = 2, Title = "JavaScript", LearningOutcome = "Handle a button action." },
+                new() { Order = 3, SkillId = 4, Title = "React", LearningOutcome = "Build a reusable component.", RequiredTier = AccessTier.Free }
+            ]
+        };
+        var archived = new CareerPath
+        {
+            UserId = fixture.OwnerId, Title = "Archived example", Status = CareerPathStatus.Archived,
+            Steps = [new() { Order = 1, SkillId = 1, ProgressStatus = ProgressStatus.Available }]
+        };
+        db.CareerPaths.AddRange(original, archived);
+        await db.SaveChangesAsync();
+        var stages = original.Steps.OrderBy(s => s.Order).ToArray();
+        var initial = await member.GetStringAsync(timeline);
+        var token = Field(initial, "__RequestVerificationToken");
+        var otherToken = Field(await other.GetStringAsync(timeline), "__RequestVerificationToken");
+        Task<HttpResponseMessage> Complete(HttpClient client, long id, string csrf, bool confirmed = true) =>
+            client.PostAsync("/career-path/complete", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = csrf,
+                ["id"] = id.ToString(),
+                ["confirmed"] = confirmed.ToString()
+            }));
+        Task<CareerPathStep[]> ReadSteps() => db.CareerPathSteps.AsNoTracking()
+            .Where(s => s.CareerPathId == original.Id).OrderBy(s => s.Order).ToArrayAsync();
+
+        Assert.Contains("I have achieved this learning outcome.", initial);
+        if (browser) await CaptureExpertAsync(member, timeline, timeline, "Start", "SKILLSWAP_11C_BROWSER_SCRIPT");
+        using (var noAntiforgery = await Complete(member, stages[0].Id, ""))
+            Assert.Equal(HttpStatusCode.BadRequest, noAntiforgery.StatusCode);
+        using (var noConfirmation = await Complete(member, stages[0].Id, token, false))
+            Assert.Contains("Confirm that you achieved", await member.GetStringAsync(noConfirmation.Headers.Location!));
+        using (var foreign = await Complete(other, stages[0].Id, otherToken))
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using (var skipped = await Complete(member, stages[1].Id, token))
+            Assert.Contains("Complete the previous stages first", await member.GetStringAsync(skipped.Headers.Location!));
+        Assert.Null((await ReadSteps())[0].CompletedAtUtc);
+
+        var firstAt = clock.Now.UtcDateTime;
+        var concurrent = await Task.WhenAll(Complete(member, stages[0].Id, token), Complete(member, stages[0].Id, token));
+        foreach (var response in concurrent)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            response.Dispose();
+        }
+        var afterFirst = await ReadSteps();
+        Assert.Equal(new[] { ProgressStatus.Completed, ProgressStatus.Available, ProgressStatus.Locked },
+            afterFirst.Select(s => s.ProgressStatus));
+        Assert.Equal(firstAt, afterFirst[0].CompletedAtUtc);
+        Assert.Contains("33%", await member.GetStringAsync(timeline));
+        clock.Now = clock.Now.AddMinutes(5);
+        using (var duplicate = await Complete(member, stages[0].Id, token))
+            Assert.Equal(HttpStatusCode.Redirect, duplicate.StatusCode);
+        Assert.Equal(firstAt, (await ReadSteps())[0].CompletedAtUtc);
+
+        await db.Skills.Where(s => s.Id == stages[1].SkillId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, PublicationStatus.Draft));
+        try
+        {
+            using var unavailable = await Complete(member, stages[1].Id, token);
+            Assert.Contains("This skill is currently unavailable.", await member.GetStringAsync(unavailable.Headers.Location!));
+            Assert.Null((await ReadSteps())[1].CompletedAtUtc);
+        }
+        finally
+        {
+            await db.Skills.Where(s => s.Id == stages[1].SkillId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, PublicationStatus.Published));
+        }
+        using (var second = await Complete(member, stages[1].Id, token))
+            Assert.Contains("67%", await member.GetStringAsync(second.Headers.Location!));
+        var subscription = await db.Subscriptions.AsNoTracking().SingleAsync(s => s.UserId == fixture.OwnerId);
+        clock.Now = new DateTimeOffset(DateTime.SpecifyKind(subscription.EndsAtUtc, DateTimeKind.Utc));
+        using (var expired = await Complete(member, stages[2].Id, token))
+            Assert.Contains("Upgrade to Plus", await member.GetStringAsync(expired.Headers.Location!));
+        Assert.Null((await ReadSteps())[2].CompletedAtUtc);
+
+        await db.Subscriptions.Where(s => s.Id == subscription.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndsAtUtc, clock.Now.UtcDateTime.AddDays(1)));
+        using var final = await Complete(member, stages[2].Id, token);
+        var completedUrl = final.Headers.Location!.OriginalString;
+        Assert.Contains($"completed={original.Id}", completedUrl);
+        var finished = await member.GetStringAsync(completedUrl);
+        Assert.Contains("100%", finished);
+        Assert.Contains("Learning Path Completed", finished);
+        Assert.DoesNotContain("timeline-assessment", finished);
+        if (browser) await CaptureExpertAsync(member, completedUrl, completedUrl, "Completed", "SKILLSWAP_11C_BROWSER_SCRIPT");
+        Assert.Contains("Progress verification", await member.GetStringAsync(timeline));
+        using (var repeatedFinal = await Complete(member, stages[2].Id, token))
+            Assert.Equal(completedUrl, repeatedFinal.Headers.Location?.OriginalString);
+        Assert.Equal(CareerPathStatus.Completed, await db.CareerPaths.Where(p => p.Id == original.Id).Select(p => p.Status).SingleAsync());
+        var saved = await member.GetStringAsync(history);
+        Assert.Contains("Progress verification", saved);
+        Assert.Contains("Archived example", saved);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(completedUrl)).StatusCode);
+        using (var old = await Complete(member, archived.Steps.Single().Id, token))
+            Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+    }
+
+
+    [AcademicAcceptanceSqlFact]
     public async Task Academic_acceptance_is_owned_atomic_and_preserves_archived_progress()
     {
         var clock = new ExpertSessionClock { Now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };

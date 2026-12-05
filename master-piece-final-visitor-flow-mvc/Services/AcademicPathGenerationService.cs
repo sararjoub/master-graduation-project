@@ -247,11 +247,12 @@ public sealed class AcademicPathGenerationService(ApplicationDbContext db, PeerS
         var paths = OwnedPaths(user);
         var path = await ReadSavedPathAsync(paths.Where(p => id == null
                 ? p.Status == CareerPathStatus.Active
-                : p.Id == id && (p.Status == CareerPathStatus.Active || p.Status == CareerPathStatus.Archived)), ct);
+                : p.Id == id && (p.Status == CareerPathStatus.Active || p.Status == CareerPathStatus.Archived || p.Status == CareerPathStatus.Completed)), ct);
         if (id.HasValue && path is null) return null;
-        var archived = await paths.Where(p => p.Status == CareerPathStatus.Archived && (before == null || p.Id < before))
+        var archived = await paths.Where(p => (p.Status == CareerPathStatus.Archived || p.Status == CareerPathStatus.Completed) && (before == null || p.Id < before))
             .OrderByDescending(p => p.Id).Take(21)
-            .Select(p => new AcademicSavedPathSummary(p.Id, p.Title ?? p.Goal, p.CreatedAtUtc, p.ArchivedAtUtc)).ToListAsync(ct);
+            .Select(p => new AcademicSavedPathSummary(p.Id, p.Title ?? p.Goal, p.CreatedAtUtc, p.ArchivedAtUtc,
+                p.Status, p.Status == CareerPathStatus.Completed ? p.Steps.Max(s => s.CompletedAtUtc) : null)).ToListAsync(ct);
         return new(path, archived.Take(20).ToList(), archived.Count > 20 ? archived[19].Id : null);
     }
 
@@ -263,10 +264,16 @@ public sealed class AcademicPathGenerationService(ApplicationDbContext db, PeerS
                     s.Skill.SubCategory.Category.IsActive ? s.Skill.Slug : null, s.Skill.AccessTier, s.ProgressStatus,
                 s.CompletedAtUtc)).ToList(), p.Goal, p.CataloguePreferencesJson)).SingleOrDefaultAsync(ct);
 
-    public async Task<AcademicTimeline> TimelineAsync(Guid user, string lang, CancellationToken ct)
+    public async Task<AcademicTimeline> TimelineAsync(Guid user, string lang, CancellationToken ct, long? completedId = null)
     {
         if (!AcceptanceEnabled) return new(null, Enabled, false);
-        var path = await ReadSavedPathAsync(OwnedPaths(user).Where(p => p.Status == CareerPathStatus.Active), ct);
+        var paths = OwnedPaths(user);
+        var path = await ReadSavedPathAsync(paths.Where(p => completedId.HasValue
+            ? p.Id == completedId && p.Status == CareerPathStatus.Completed
+            : p.Status == CareerPathStatus.Active), ct);
+        if (path is null && !completedId.HasValue)
+            path = await ReadSavedPathAsync(paths.Where(p => p.Status == CareerPathStatus.Completed)
+                .OrderByDescending(p => p.Steps.Max(s => s.CompletedAtUtc)).ThenByDescending(p => p.Id).Take(1), ct);
         if (path is null) return new(null, Enabled, true);
 
         var hasPlus = await PlusEntitlement.Active(db, clock.GetUtcNow().UtcDateTime).AnyAsync(s => s.UserId == user, ct);
@@ -301,6 +308,62 @@ public sealed class AcademicPathGenerationService(ApplicationDbContext db, PeerS
         if (stage is null) return (null, false);
         return (stage.Slug, stage.AccessTier != AccessTier.Free &&
             !await PlusEntitlement.Active(db, clock.GetUtcNow().UtcDateTime).AnyAsync(s => s.UserId == user, ct));
+    }
+
+    public async Task<(long? CompletedPathId, bool Changed, string? Error)> CompleteStageAsync(
+        Guid user, long stageId, CancellationToken ct)
+    {
+        if (!AcceptanceEnabled) return (null, false, "missing");
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            if (!await locks.LockAsync($"SkillSwap:AcademicGeneration:{user:D}", ct)) return (null, false, "busy");
+
+            var path = await db.CareerPaths.Include(p => p.Steps.OrderBy(s => s.Order))
+                .SingleOrDefaultAsync(p => p.UserId == user && p.Steps.Any(s => s.Id == stageId), ct);
+            if (path is null || path.Status is not (CareerPathStatus.Active or CareerPathStatus.Completed))
+                return (null, false, "missing");
+
+            var stage = path.Steps.Single(s => s.Id == stageId);
+            if (stage.ProgressStatus == ProgressStatus.Completed)
+                return (path.Status == CareerPathStatus.Completed ? path.Id : null, false, null);
+
+            var remaining = path.Steps.Where(s => s.ProgressStatus != ProgressStatus.Completed).OrderBy(s => s.Order).ToList();
+            if (path.Status != CareerPathStatus.Active ||
+                stage.ProgressStatus is not (ProgressStatus.Available or ProgressStatus.InProgress) ||
+                remaining[0].Id != stageId)
+                return (null, false, "order");
+
+            var skill = await db.Skills.AsNoTracking().Where(s => s.Id == stage.SkillId &&
+                s.Status == PublicationStatus.Published && s.SubCategory.IsActive && s.SubCategory.Category.IsActive)
+                .Select(s => new { s.AccessTier }).SingleOrDefaultAsync(ct);
+            if (skill is null) return (null, false, "unavailable");
+
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (skill.AccessTier != AccessTier.Free &&
+                !await PlusEntitlement.Active(db, now).AnyAsync(s => s.UserId == user, ct))
+                return (null, false, "plus");
+
+            stage.ProgressStatus = ProgressStatus.Completed;
+            stage.CompletedAtUtc = now;
+            var next = remaining.Skip(1).FirstOrDefault();
+            if (next is null)
+                path.Status = CareerPathStatus.Completed;
+            else if (next.ProgressStatus == ProgressStatus.Locked)
+                next.ProgressStatus = ProgressStatus.Available;
+
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return (next is null ? path.Id : null, true, null);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 1205 })
+        {
+            return (null, false, "busy");
+        }
+        catch (SqlException ex) when (ex.Number == 1205)
+        {
+            return (null, false, "busy");
+        }
     }
 
     private sealed record SavedCataloguePreferences(int CategoryId, int? SubCategoryId, int[]? KnownSkillIds);
