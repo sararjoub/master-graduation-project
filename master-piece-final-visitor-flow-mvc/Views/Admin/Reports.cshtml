@@ -1,3 +1,54 @@
 @model AdminAnalyticsViewModel
-@section Head {<meta name="viewport" content="width=device-width,initial-scale=1"><title>Analytics - Skills Swap Admin</title><link rel="stylesheet" href="../../css/shared.css"><link rel="stylesheet" href="../admin-css/admin-shared.css"><link rel="stylesheet" href="../admin-css/admin-reports.css"><link rel="stylesheet" href="../../css/responsive-refinements.css"><link rel="stylesheet" href="../../css/brand.css">}
-<div class="admin-layout"><aside class="admin-sidebar"><a href="dashboard.html" class="admin-sidebar-logo"><span class="brand-symbol">⇄</span><span class="brand-text"><span class="brand-wordmark">Skills <span>Swap</span></span><span class="brand-subtitle">Admin workspace</span></span></a>@await Html.PartialAsync("_Navigation3")</aside><main class="admin-main"><div class="admin-content"><div class="admin-page-header"><div><h1>Reports & Analytics</h1><p>Real platform performance without invented trends or demo values.</p></div></div><div class="admin-stats-grid"><div class="admin-stat-card"><strong>@Model.Members</strong><span>Accounts</span></div><div class="admin-stat-card"><strong>@Model.Sessions</strong><span>Learning Sessions</span></div><div class="admin-stat-card"><strong>@Model.CompletedSessions</strong><span>Completed Sessions</span></div><div class="admin-stat-card"><strong>@Model.Reviews</strong><span>Reviews</span></div><div class="admin-stat-card"><strong>@(Model.AverageRating?.ToString("0.0")??"—")</strong><span>Average Rating</span></div><div class="admin-stat-card"><strong>@Model.CareerPaths</strong><span>Career Paths</span></div><div class="admin-stat-card"><strong>@Model.ActivePlus</strong><span>Active Plus</span></div><div class="admin-stat-card"><strong>$@Model.Revenue.ToString("0.00")</strong><span>Simulated Revenue</span></div></div><div class="admin-card"><div class="admin-card-header"><div><h3 class="admin-card-title">Skill Demand</h3><p class="admin-card-subtitle">Compare learners, volunteer teachers and learning requests.</p></div></div><div class="admin-table-wrapper"><table class="admin-table"><thead><tr><th>Skill</th><th>Learners</th><th>Teachers</th><th>Requests</th><th>Supply indicator</th></tr></thead><tbody>@foreach(var item in Model.PopularSkills){<tr><td>@item.Skill</td><td>@item.Learners</td><td>@item.Teachers</td><td>@item.Requests</td><td>@(item.Teachers==0&&item.Learners>0?"Needs teachers":item.Teachers<item.Learners?"Demand exceeds supply":"Covered")</td></tr>}</tbody></table></div></div></div></main></div><script src="../admin-js/admin-shared.js"></script>
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+}
+@section Head {
+    <title>Reports | Skills Swap</title>
+    <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
+}
+<div class="admin-layout">
+    <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+    <main class="admin-main">
+        <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+        <div class="wf-admin-content admin-workspace">
+            <header class="admin-page-intro">
+                <h1>@T("Platform reports", "تقارير المنصة")</h1>
+                <p>@T("Current membership, catalogue activity, and learning outcomes.", "العضويات الحالية ونشاط الكتالوج ونتائج التعلّم.")</p>
+            </header>
+            <partial name="~/Views/Admin/_AdminMetricCards.cshtml" model="Model.Metrics" />
+            <div class="admin-content-grid">
+                <partial name="~/Views/Admin/_AdminPathChart.cshtml" model="Model.Metrics" />
+                <section class="admin-surface">
+                    <h2>@T("Reviews by learning type", "التقييمات حسب نوع التعلّم")</h2>
+                    <ul class="admin-activity-list">
+                        <li><a href="/Admin/admin-html/manage-reviews.html?expert=false">@T("Peer reviews", "تقييمات الشركاء")</a><strong>@Model.PeerReviews</strong></li>
+                        <li><a href="/Admin/admin-html/manage-reviews.html?expert=true">@T("Expert reviews", "تقييمات الخبراء")</a><strong>@Model.ExpertReviews</strong></li>
+                    </ul>
+                </section>
+            </div>
+            <section class="admin-surface">
+                <h2>@T("Skill demand", "الطلب على المهارات")</h2>
+                @if (Model.PopularSkills.Count == 0)
+                {
+                    <p class="admin-empty-copy">@T("No published skills with recorded demand or teaching interest.", "لا توجد مهارات منشورة عليها طلب أو اهتمام بالتدريس.")</p>
+                }
+                else
+                {
+                    <div class="admin-table-wrapper" tabindex="0" role="region" aria-label="@T("Skill demand", "الطلب على المهارات")">
+                        <table class="admin-table">
+                            <thead><tr><th scope="col">@T("Skill", "المهارة")</th><th scope="col">@T("Learn skills", "اهتمامات التعلّم")</th><th scope="col">@T("Teach skills", "اهتمامات التدريس")</th><th scope="col">@T("Peer requests", "طلبات الشركاء")</th></tr></thead>
+                            <tbody>
+                                @foreach (var row in Model.PopularSkills)
+                                {
+                                    <tr><th scope="row" dir="auto">@row.Skill</th><td>@row.Learners</td><td>@row.Teachers</td><td>@row.Requests</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+    </main>
+</div>
+<script src="/Admin/admin-js/admin-shared.js" asp-append-version="true"></script>

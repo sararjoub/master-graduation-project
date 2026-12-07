@@ -1,6 +1,186 @@
 @model AdminDashboardViewModel
-@section Head {<meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Dashboard - Skills Swap</title><link rel="stylesheet" href="../../css/shared.css"><link rel="stylesheet" href="../admin-css/admin-shared.css"><link rel="stylesheet" href="../admin-css/admin-dashbord.css"><link rel="stylesheet" href="../../css/responsive-refinements.css"><link rel="stylesheet" href="../../css/brand.css">}
-<div class="admin-layout"><aside class="admin-sidebar" id="adminSidebar"><a href="dashboard.html" class="admin-sidebar-logo"><span class="brand-symbol">⇄</span><span class="brand-text"><span class="brand-wordmark">Skills <span>Swap</span></span><span class="brand-subtitle">Admin workspace</span></span></a>@await Html.PartialAsync("_Navigation3")</aside><main class="admin-main"><div class="admin-content"><div class="admin-page-header"><div class="admin-page-header-left"><h1>Platform Dashboard</h1><p>Live operational overview for Skills Swap.</p></div></div>
-<div class="admin-stats-grid"><div class="admin-stat-card"><div class="admin-stat-info"><div class="admin-stat-value">@Model.Members</div><div class="admin-stat-label">Members</div></div></div><div class="admin-stat-card"><div class="admin-stat-info"><div class="admin-stat-value">@Model.ActiveSkills</div><div class="admin-stat-label">Active Skills</div></div></div><div class="admin-stat-card"><div class="admin-stat-info"><div class="admin-stat-value">@Model.ApprovedExperts</div><div class="admin-stat-label">Approved Experts</div></div></div><div class="admin-stat-card"><div class="admin-stat-info"><div class="admin-stat-value">@Model.ActiveSubscriptions</div><div class="admin-stat-label">Active Plus</div></div></div><div class="admin-stat-card"><div class="admin-stat-info"><div class="admin-stat-value">@Model.ScheduledSessions</div><div class="admin-stat-label">Scheduled Sessions</div></div></div><div class="admin-stat-card"><div class="admin-stat-info"><div class="admin-stat-value">$@Model.PaidRevenue.ToString("0.00")</div><div class="admin-stat-label">Simulated Revenue</div></div></div></div>
-<div class="admin-card"><div class="admin-card-header"><div><h3 class="admin-card-title">Needs Attention</h3><p class="admin-card-subtitle">Items that may require an administrator decision.</p></div></div><div class="admin-card-body"><div class="admin-stats-grid"><a class="admin-stat-card" href="expert-applications.html?status=UnderReview"><strong>@Model.PendingExpertApplications</strong><span>Expert applications to review</span></a><a class="admin-stat-card" href="manage-users.html?filter=unverified"><strong>@Model.UnverifiedMembers</strong><span>Unverified member emails</span></a><a class="admin-stat-card" href="manage-users.html"><strong>@Model.IncompleteProfiles</strong><span>Incomplete profiles</span></a><div class="admin-stat-card"><strong>@Model.CareerPathsAwaitingReview</strong><span>AI career paths awaiting review</span></div><a class="admin-stat-card" href="manage-subscriptions.html"><strong>@Model.SubscriptionsExpiringSoon</strong><span>Plus plans expiring in 7 days</span></a></div></div></div>
-<div class="admin-dashboard-grid"><div class="admin-card"><div class="admin-card-header"><h3 class="admin-card-title">Newest Members</h3><a href="manage-users.html">View all</a></div><div class="admin-table-wrapper"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Verified</th><th>Joined</th><th></th></tr></thead><tbody>@foreach(var user in Model.RecentMembers){<tr><td>@(string.IsNullOrWhiteSpace(user.Name)?"Incomplete profile":user.Name)</td><td>@user.Email</td><td>@(user.Verified?"Yes":"No")</td><td>@user.Joined.ToLocalTime().ToString("dd MMM yyyy")</td><td><a href="user-details.html?id=@user.Id">View</a></td></tr>}</tbody></table></div></div><div class="admin-card"><div class="admin-card-header"><h3 class="admin-card-title">Recent Expert Applications</h3><a href="expert-applications.html">Review all</a></div><div class="admin-table-wrapper"><table class="admin-table"><thead><tr><th>Member</th><th>Skill</th><th>Status</th><th>Submitted</th></tr></thead><tbody>@foreach(var item in Model.RecentExpertApplications){<tr><td>@item.Member</td><td>@item.Skill</td><td><span class="admin-badge">@item.Status</span></td><td>@item.Submitted.ToLocalTime().ToString("dd MMM")</td></tr>}</tbody></table></div></div></div></div></main></div><script src="../admin-js/admin-shared.js"></script>
+@using System.Globalization
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var m = Model.Metrics;
+    var charts = Model.Charts;
+    var cards = new[] {
+        (T("Members", "الأعضاء"), m.Members.ToString("N0"), (decimal)m.Members, "users", "violet", "manage-users.html"),
+        (T("Published skills", "المهارات المنشورة"), m.PublishedSkills.ToString("N0"), (decimal)m.PublishedSkills, "book", "blue", "manage-skills.html"),
+        (T("Eligible experts", "الخبراء المؤهلون"), m.EligibleExperts.ToString("N0"), (decimal)m.EligibleExperts, "badge", "teal", "expert-applications.html?status=Approved"),
+        (T("Active paid Plus", "Plus المدفوع النشط"), m.PaidPlus.ToString("N0"), (decimal)m.PaidPlus, "card", "violet", "manage-subscriptions.html?status=Active"),
+        (T("Simulated revenue · USD", "الإيراد المحاكى · دولار"), m.SimulatedRevenue.ToString("N2"), m.SimulatedRevenue, "wallet", "amber", "transactions.html?status=Paid")
+    };
+    var paths = new AdminDonut(T("Academic paths", "المسارات الأكاديمية"), T("Current status across saved paths", "حالات المسارات المحفوظة"),
+        [new(T("Active", "نشطة"), m.ActivePaths, "violet"), new(T("Completed", "مكتملة"), m.CompletedPaths, "teal"),
+        new(T("Archived", "مؤرشفة"), m.ArchivedPaths, "blue")]);
+    var membership = new AdminDonut(T("Membership mix", "توزيع العضويات"), T("Active member accounts only", "الحسابات النشطة فقط"),
+        [new("Basic", charts.BasicMembers, "blue"), new("Plus", charts.PlusMembers, "violet")]);
+    var sessionScale = Math.Max(1, charts.Sessions.Max(s => Math.Max(s.Scheduled, Math.Max(s.Completed, s.Other))));
+    var dateLabel = charts.Activity[0].Day.ToString("dd/MM") + " – " + charts.Activity[^1].Day.ToString("dd/MM");
+    var activity = new AdminTrend(T("Platform activity", "نشاط المنصة"),
+        T("New members, peer requests, and expert bookings per day · 30 days, UTC", "الأعضاء الجدد وطلبات الشركاء وحجوزات الخبراء يوميًا · 30 يومًا، UTC"),
+        T("events", "أحداث"), charts.Activity);
+    var revenue = new AdminTrend(T("Simulated revenue trend", "اتجاه الإيراد المحاكى"),
+        T("Paid simulation transactions by creation date · 30 days, UTC", "المعاملات المحاكية المدفوعة حسب تاريخ الإنشاء · 30 يومًا، UTC"), "USD", charts.Revenue);
+    var quick = new[] {
+        (T("Review expert applications", "مراجعة طلبات الخبراء"), "badge", "expert-applications.html?status=UnderReview", (int?)Model.PendingExpertApplications),
+        (T("Check incomplete profiles", "متابعة الملفات غير المكتملة"), "users", "manage-users.html?filter=incomplete", (int?)Model.IncompleteProfiles),
+        (T("Open expert settlements", "عرض تسويات الخبراء"), "wallet", "expert-settlement.html", (int?)null),
+        (T("Add a skill", "إضافة مهارة"), "plus", "add-edit-skill.html", (int?)null)
+    };
+}
+@section Head {
+    <title>Dashboard | Skills Swap</title>
+    <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
+    <link rel="stylesheet" href="/Admin/admin-css/admin-dashboard-analytics.css" asp-append-version="true">
+}
+<div class="admin-layout">
+    <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+    <main class="admin-main">
+        <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+        <div class="wf-admin-content admin-analytics">
+            <header class="analytics-welcome">
+                <div><h1>@T("Welcome to Skill Swap Admin", "أهلًا بك في إدارة Skill Swap")</h1>
+                    <p>@T("Track learning activity and manage the platform from one place.", "تابع نشاط التعلّم وأدر عمليات المنصة من مكان واحد.")</p></div>
+                <div class="analytics-period"><partial name="_AdminIcon" model="@("calendar")" />
+                    <span>@T("Chart window", "فترة المخططات") <strong dir="ltr">@dateLabel UTC</strong></span></div>
+            </header>
+
+            <section class="analytics-kpis" aria-label="@T("Key indicators", "المؤشرات الأساسية")">
+                @foreach (var (label, formatted, value, icon, tone, url) in cards)
+                {
+                    <a class="analytics-kpi @tone" href="/Admin/admin-html/@url">
+                        <span class="analytics-kpi-top"><span class="analytics-kpi-icon"><partial name="_AdminIcon" model="icon" /></span>
+                            <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span></span>
+                        <span class="analytics-value" dir="ltr" aria-hidden="true" data-analytics-number="@value.ToString(CultureInfo.InvariantCulture)" data-decimals="@(tone == "amber" ? 2 : 0)">@formatted</span>
+                        <span class="analytics-sr-only">@formatted</span>
+                        <span class="analytics-kpi-name">@label</span>
+                    </a>
+                }
+            </section>
+
+            <div class="analytics-grid analytics-primary">
+                <partial name="~/Views/Admin/_AdminTrend.cshtml" model="activity" />
+                <partial name="~/Views/Admin/_AdminDonut.cshtml" model="paths" />
+            </div>
+            <div class="analytics-grid analytics-secondary">
+                <section class="analytics-card">
+                    <header><h2>@T("Session activity", "نشاط الجلسات")</h2>
+                        <p>@T("By scheduled date · 30 days, UTC", "حسب الموعد المجدول · 30 يومًا، UTC")</p></header>
+                    @if (charts.Sessions.All(s => s.Scheduled + s.Completed + s.Other == 0))
+                    {
+                        <div class="analytics-empty"><partial name="_AdminIcon" model="@("calendar")" />
+                            <p>@T("No sessions in this period.", "لا توجد جلسات خلال هذه الفترة.")</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="analytics-session-plot">
+                            <ul class="analytics-session-legend" aria-label="@T("Session status legend", "مفتاح حالات الجلسات")">
+                                <li><span class="analytics-swatch violet" aria-hidden="true"></span>@T("Scheduled", "مجدولة")</li>
+                                <li><span class="analytics-swatch teal" aria-hidden="true"></span>@T("Completed", "مكتملة")</li>
+                                <li><span class="analytics-swatch blue" aria-hidden="true"></span>@T("Other", "أخرى")</li>
+                            </ul>
+                            <div class="analytics-session-groups">
+                                @foreach (var session in charts.Sessions)
+                                {
+                                    var type = session.Expert ? T("Expert", "الخبراء") : T("Peer", "الشركاء");
+                                    <div class="analytics-session-group">
+                                        <div class="analytics-session-columns">
+                                            @foreach (var (label, value, tone) in new[] {
+                                                (T("Scheduled", "مجدولة"), session.Scheduled, "violet"),
+                                                (T("Completed", "مكتملة"), session.Completed, "teal"),
+                                                (T("Other statuses", "حالات أخرى"), session.Other, "blue") })
+                                            {
+                                                <div class="analytics-session-column" title="@type · @label — @value">
+                                                    <strong><span class="analytics-sr-only">@label </span>@value</strong>
+                                                    <span class="analytics-column-bar @tone" style="--bar-size:@((100m * value / sessionScale).ToString("0.##", CultureInfo.InvariantCulture))%" aria-hidden="true"></span>
+                                                </div>
+                                            }
+                                        </div>
+                                        <h3>@type</h3>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </section>
+                <partial name="~/Views/Admin/_AdminDonut.cshtml" model="membership" />
+                <section class="analytics-card">
+                    <header><h2>@T("Most requested skills", "المهارات الأكثر طلبًا")</h2>
+                        <p>@T("Peer learning requests · 30 days, UTC", "طلبات التعلّم بين الشركاء · 30 يومًا، UTC")</p></header>
+                    @if (charts.Skills.Count == 0)
+                    {
+                        <div class="analytics-empty"><partial name="_AdminIcon" model="@("book")" /><p>@T("No peer requests in this period.", "لا توجد طلبات شركاء خلال هذه الفترة.")</p></div>
+                    }
+                    else
+                    {
+                        <ol class="analytics-ranked">
+                            @foreach (var skill in charts.Skills)
+                            {
+                                <li>
+                                    <span dir="auto" data-user-content>@(ar ? skill.Arabic : skill.English)</span>
+                                    <span class="analytics-bar-track" aria-hidden="true"><span class="analytics-bar violet"
+                                        style="--bar-size:@((100m * skill.Count / charts.Skills[0].Count).ToString("0.##", CultureInfo.InvariantCulture))%"></span></span>
+                                    <strong>@skill.Count</strong>
+                                </li>
+                            }
+                        </ol>
+                    }
+                </section>
+            </div>
+
+            <div class="analytics-grid analytics-primary">
+                <partial name="~/Views/Admin/_AdminTrend.cshtml" model="revenue" />
+                <section class="analytics-card">
+                    <header><h2>@T("Quick actions", "إجراءات سريعة")</h2></header>
+                    <ul class="analytics-actions">
+                        @foreach (var (label, icon, url, count) in quick)
+                        {
+                            <li><a href="/Admin/admin-html/@url"><span class="analytics-action-icon"><partial name="_AdminIcon" model="icon" /></span>
+                                <span>@label</span>
+                                @if (count.HasValue) { <strong>@count</strong> }
+                                <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span>
+                            </a></li>
+                        }
+                    </ul>
+                </section>
+            </div>
+            <section class="analytics-card">
+                <header><h2>@T("Recent activity", "النشاط الأخير")</h2></header>
+                <div class="analytics-grid analytics-recent">
+                    <div>
+                        <h3>@T("Newest members", "أحدث الأعضاء")</h3>
+                        @if (Model.RecentMembers.Count == 0) { <p class="analytics-muted">@T("No member records yet.", "لا توجد سجلات أعضاء بعد.")</p> }
+                        <ul class="analytics-actions">
+                            @foreach (var row in Model.RecentMembers)
+                            {
+                                <li><a href="/Admin/admin-html/user-details.html?id=@row.Id">
+                                    <span class="analytics-action-icon"><partial name="_AdminIcon" model="@("users")" /></span>
+                                    <span dir="auto" data-user-content>@(string.IsNullOrWhiteSpace(row.Name) ? T("Incomplete profile", "ملف غير مكتمل") : row.Name)</span>
+                                    <time dir="ltr">@row.Joined.ToString("yyyy-MM-dd")</time></a></li>
+                            }
+                        </ul>
+                    </div>
+                    <div>
+                        <h3>@T("Expert applications", "طلبات الخبراء")</h3>
+                        @if (Model.RecentExpertApplications.Count == 0) { <p class="analytics-muted">@T("No expert applications yet.", "لا توجد طلبات خبراء بعد.")</p> }
+                        <ul class="analytics-actions">
+                            @foreach (var row in Model.RecentExpertApplications)
+                            {
+                                <li><a href="/Admin/admin-html/expert-application.html?id=@row.Id">
+                                    <span class="analytics-action-icon"><partial name="_AdminIcon" model="@("badge")" /></span>
+                                    <span dir="auto" data-user-content>@row.Member · @row.Skill</span>
+                                    <span class="analytics-tag">@ExpertStatusText.Label(row.Status)</span></a></li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+<script src="/Admin/admin-js/admin-shared.js" asp-append-version="true"></script>
+<script src="/Admin/admin-js/admin-dashboard-analytics.js" asp-append-version="true" defer></script>

@@ -1282,6 +1282,498 @@ public sealed class ExpertMemberWorkflowTests
     }
 
     [AcademicAcceptanceSqlFact]
+    public async Task Phase12D1_dashboard_analytics_use_persisted_dates_and_serve_responsive_charts()
+    {
+        var clock = new ExpertSessionClock();
+        var capture = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_12D1_BROWSER_SCRIPT"));
+        await using var fixture = await Fixture.CreateAsync(ready: true, kestrel: capture, clock: clock,
+            academic: true, academicAcceptance: true);
+        using var admin = fixture.AdminClient();
+        using var expert = fixture.Client();
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var operations = scope.ServiceProvider.GetRequiredService<AdminOperationsService>();
+        var today = clock.Now.UtcDateTime.Date;
+        var day = today.AddDays(1);
+        var baseline = await operations.GetDashboardAsync();
+        using var submission = await Submit(expert, fixture.Skill, await expert.GetStringAsync("/apply-expert.html"));
+        var approval = int.Parse(submission.Headers.Location!.OriginalString.Split('/')[^1]);
+        await Decide(admin, approval, await admin.GetStringAsync($"/Admin/admin-html/expert-application.html?id={approval}"),
+            "Approved", null);
+        await fixture.PrepareBookingTestAsync(day);
+        var confirmed = await scope.ServiceProvider.GetRequiredService<ExpertBookingService>().ConfirmAsync(fixture.Other,
+            new ExpertBookingInput { ExpertId = fixture.OwnerId, SkillId = fixture.Skill, Start = day.AddHours(9),
+                ConfirmationKey = Guid.NewGuid(), AcceptPolicy = true }, default);
+        Assert.True(confirmed.Id.HasValue, confirmed.Error);
+
+        var requestDays = new[] { 28, 21, 20, 14, 11, 10, 5, 2, 2, 0, 35 };
+        db.LearningRequests.AddRange(requestDays.Select(offset => new LearningRequest
+        {
+            LearnerId = fixture.Other, TeacherId = fixture.OwnerId, SkillId = fixture.Skill,
+            Status = RequestStatus.Declined, CreatedAtUtc = today.AddDays(-offset)
+        }));
+        db.LearningSessions.Add(new LearningSession
+        {
+            LearningRequest = new LearningRequest { LearnerId = fixture.Other, TeacherId = fixture.OwnerId,
+                SkillId = fixture.Skill, Status = RequestStatus.Accepted, CreatedAtUtc = today.AddDays(-6) },
+            StartsAt = today.AddDays(-5), DurationMinutes = 40, Status = SessionStatus.Completed,
+            CompletedAtUtc = today.AddDays(-5).AddMinutes(40)
+        });
+        var subscriptionId = await db.Subscriptions.Where(s => s.UserId == fixture.OwnerId).Select(s => s.Id).SingleAsync();
+        foreach (var (daysAgo, amount, status) in new[] { (24, 14.99m, PaymentStatus.Paid), (13, 29.98m, PaymentStatus.Paid),
+            (7, 14.99m, PaymentStatus.Paid), (2, 99m, PaymentStatus.Pending) })
+        {
+            db.Payments.Add(new Payment { SubscriptionId = subscriptionId, Amount = amount, Status = status,
+                Currency = SubscriptionTerms.Currency, Provider = SimulatedPaymentGateway.ProviderName,
+                ProviderReference = Guid.NewGuid().ToString("N"), CreatedAtUtc = today.AddDays(-daysAgo) });
+        }
+        db.CareerPaths.AddRange(
+            new CareerPath { UserId = fixture.OwnerId, Title = "Synthetic active path", Status = CareerPathStatus.Active },
+            new CareerPath { UserId = fixture.Other, Title = "Synthetic completed path", Status = CareerPathStatus.Completed },
+            new CareerPath { UserId = fixture.Other, Title = "Synthetic archived path", Status = CareerPathStatus.Archived });
+        await db.SaveChangesAsync();
+        var dashboard = await operations.GetDashboardAsync();
+        Assert.Equal(30, dashboard.Charts.Activity.Count);
+        Assert.Equal(today.AddDays(-29), dashboard.Charts.Activity[0].Day);
+        Assert.Equal(today, dashboard.Charts.Activity[^1].Day);
+        Assert.True(dashboard.Charts.Activity[^1].Value >= baseline.Charts.Activity[^1].Value + 2);
+        Assert.Equal(59.96m, dashboard.Charts.Revenue.Sum(p => p.Value) - baseline.Charts.Revenue.Sum(p => p.Value));
+        Assert.Contains(dashboard.Charts.Sessions, s => !s.Expert && s.Completed >= 1);
+        Assert.Contains(dashboard.Charts.Skills, skill => skill.Count >= 11);
+        Assert.Equal(baseline.Metrics.ActivePaths + 1, dashboard.Metrics.ActivePaths);
+        Assert.Equal(baseline.Metrics.CompletedPaths + 1, dashboard.Metrics.CompletedPaths);
+        Assert.Equal(baseline.Metrics.ArchivedPaths + 1, dashboard.Metrics.ArchivedPaths);
+        const string route = "/Admin/admin-html/dashboard.html";
+        var page = await admin.GetStringAsync(route);
+        Assert.Contains("Simulated revenue trend", page);
+        Assert.Contains("analytics-curve", page);
+        Assert.Contains("analytics-slice", page);
+        Assert.Contains("Daily values", page);
+        Assert.Equal(HttpStatusCode.Forbidden, (await expert.GetAsync(route)).StatusCode);
+        if (capture)
+        {
+            await fixture.AddDiscoveryMembersAsync();
+            clock.Now = new DateTimeOffset(day.AddHours(14));
+            await CaptureExpertAsync(admin, route, "", "Dashboard", "SKILLSWAP_12D1_BROWSER_SCRIPT");
+        }
+    }
+
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Phase12D_admin_authentication_roundtrip_uses_actual_identity_cookie()
+    {
+        await using var fixture = await Fixture.CreateAsync(ready: false, academic: true, academicAcceptance: true);
+        using var synthetic = fixture.AdminClient();
+        using var browser = fixture.Visitor();
+        using var scope = fixture.Host.Services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+        var id = synthetic.DefaultRequestHeaders.GetValues("X-Synthetic-Admin").Single();
+        var user = (await manager.FindByIdAsync(id))!;
+        var email = Guid.NewGuid().ToString("N") + "@example.test";
+        var password = "Test!a7_" + Guid.NewGuid().ToString("N");
+        user.UserName = email;
+        user.Email = email;
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        Assert.True((await manager.UpdateAsync(user)).Succeeded);
+        Assert.True((await manager.AddPasswordAsync(user, password)).Succeeded);
+        const string dashboard = "/Admin/admin-html/dashboard.html";
+        using (var guest = await browser.GetAsync(dashboard))
+            Assert.Equal(HttpStatusCode.Unauthorized, guest.StatusCode);
+        var loginHtml = await browser.GetStringAsync("/login.html");
+        using var login = await browser.PostAsync("/login.html", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = email, ["Password"] = password, ["__RequestVerificationToken"] = Field(loginHtml, "__RequestVerificationToken")
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        Assert.Equal(dashboard, login.Headers.Location?.OriginalString);
+        var actual = await browser.GetStringAsync(dashboard);
+        Assert.Contains("Welcome to Skill Swap Admin", actual);
+        using var logout = await browser.PostAsync("/account/logout", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = Field(actual, "__RequestVerificationToken")
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+        using var denied = await browser.GetAsync(dashboard);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+    }
+
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Phase12C_admin_metrics_filters_pagination_and_privacy_use_isolated_SQL_Server()
+    {
+        var clock = new ExpertSessionClock();
+        var browser = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_12C_BROWSER_SCRIPT")) || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_12D_BROWSER_SCRIPT"));
+        await using var fixture = await Fixture.CreateAsync(ready: true, kestrel: browser, clock: clock,
+            academic: true, academicAcceptance: true);
+        using var admin = fixture.AdminClient();
+        using var member = fixture.Client();
+        using var visitor = fixture.Visitor();
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var operations = scope.ServiceProvider.GetRequiredService<AdminOperationsService>();
+        const string root = "/Admin/admin-html/";
+        const string requestSecret = "DO_NOT_RENDER_REQUEST_NOTE_12C";
+        const string roomSecret = "DO_NOT_RENDER_ROOM_12C";
+        var before = (await operations.GetDashboardAsync()).Metrics;
+        var reviewerId = Guid.Parse(admin.DefaultRequestHeaders.GetValues("X-Synthetic-Admin").Single());
+        foreach (var skill in new[] { fixture.Skill, fixture.SecondSkill })
+        {
+            using var submission = await Submit(member, skill, await member.GetStringAsync("/apply-expert.html"));
+            Assert.Equal(HttpStatusCode.Redirect, submission.StatusCode);
+            var id = int.Parse(submission.Headers.Location!.OriginalString.Split('/')[^1]);
+            await Decide(admin, id, await admin.GetStringAsync(root + "expert-application.html?id=" + id), "Approved", null);
+        }
+        var after = (await operations.GetDashboardAsync()).Metrics;
+        Assert.Equal(before.EligibleExperts + 1, after.EligibleExperts);
+        Assert.Equal(after, (await operations.GetAnalyticsAsync()).Metrics);
+
+        var categoryName = "Snapshot-only catalogue";
+        var primarySkill = await db.Skills.AsNoTracking().SingleAsync(s => s.Id == fixture.Skill);
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            db.Skills.Add(new Skill { NameEn = categoryName, NameAr = categoryName, Slug = "snapshot-" + Guid.NewGuid().ToString("N"),
+                Status = PublicationStatus.Published, SubCategory = new SubCategory
+                {
+                    NameEn = categoryName, NameAr = categoryName, Slug = "snapshot", IsActive = true,
+                    Category = new Category { NameEn = categoryName, NameAr = categoryName, Slug = "snapshot-" + Guid.NewGuid().ToString("N"), IsActive = false }
+                } });
+            await db.SaveChangesAsync();
+            Assert.Equal(after.PublishedSkills, (await operations.GetDashboardAsync()).Metrics.PublishedSkills);
+            await tx.RollbackAsync();
+        }
+        db.ChangeTracker.Clear();
+
+        var day = clock.Now.UtcDateTime.Date.AddDays(1);
+        await fixture.PrepareBookingTestAsync(day);
+        var booking = await scope.ServiceProvider.GetRequiredService<ExpertBookingService>().ConfirmAsync(fixture.Other,
+            new ExpertBookingInput { ExpertId = fixture.OwnerId, SkillId = primarySkill.Id, Start = day.AddHours(9),
+                ConfirmationKey = Guid.NewGuid(), AcceptPolicy = true }, default);
+        Assert.True(booking.Id.HasValue, booking.Error);
+
+        var rows = Enumerable.Range(0, 23).Select(i => new LearningRequest { LearnerId = fixture.Other,
+            TeacherId = fixture.OwnerId, SkillId = primarySkill.Id, Status = RequestStatus.Declined, Message = requestSecret,
+            CreatedAtUtc = clock.Now.UtcDateTime.AddMinutes(-i) }).ToArray();
+        db.LearningRequests.AddRange(rows);
+        var peer = new LearningSession { LearningRequest = new LearningRequest {
+            LearnerId = fixture.Other, TeacherId = fixture.OwnerId, SkillId = primarySkill.Id, Status = RequestStatus.Accepted,
+            Message = requestSecret }, StartsAt = day.AddHours(14), DurationMinutes = 40, Status = SessionStatus.Scheduled,
+            MeetingJoinUrl = "https://meet.jit.si/" + roomSecret, MeetingProviderId = roomSecret };
+        db.LearningSessions.Add(peer);
+        var planId = await db.Plans.Where(p => p.Code == SubscriptionTerms.Plus).Select(p => p.Id).SingleAsync();
+        db.Payments.AddRange(Enumerable.Range(0, 23).Select(i => new Payment {
+            Subscription = new Subscription { UserId = fixture.Other, PlanId = planId, Status = SubscriptionStatus.Pending,
+                StartsAtUtc = day, EndsAtUtc = day.AddMonths(1) }, Provider = SimulatedPaymentGateway.ProviderName,
+            ProviderReference = "ops-test-" + reviewerId.ToString("N") + "-" + i, Amount = 1m, Status = PaymentStatus.Pending }));
+        var path = new CareerPath { UserId = fixture.Other, Title = "Synthetic operations path", Status = CareerPathStatus.Completed };
+        db.CareerPaths.Add(path);
+        await db.SaveChangesAsync();
+
+        db.Messages.Add(new Message { LearningRequestId = rows[0].Id, SenderId = fixture.Other, Body = "DO_NOT_RENDER_CHAT_12C" });
+        var bookedSessionId = await db.Set<ExpertBooking>().Where(b => b.Id == booking.Id).Select(b => b.LearningSessionId).SingleAsync();
+        db.Reviews.AddRange(
+            new Review { LearningSessionId = peer.Id, ReviewerId = fixture.Other, ReviewedUserId = fixture.OwnerId, Rating = 4, Comment = "Peer review probe" },
+            new Review { LearningSessionId = bookedSessionId, ReviewerId = fixture.Other, ReviewedUserId = fixture.OwnerId, Rating = 5, Comment = "Expert review probe" });
+        await db.SaveChangesAsync();
+
+        for (var i = 0; i < 20; i++)
+            db.Reviews.Add(new Review
+            {
+                LearningSession = new LearningSession { LearningRequestId = peer.LearningRequestId, Status = SessionStatus.Completed,
+                    StartsAt = day.AddDays(-i - 1), CompletedAtUtc = day.AddDays(-i - 1).AddMinutes(40), DurationMinutes = 40 },
+                ReviewerId = fixture.Other, ReviewedUserId = fixture.OwnerId, Rating = 4,
+                CreatedAtUtc = clock.Now.UtcDateTime.AddMinutes(-i - 1)
+            });
+        await db.SaveChangesAsync();
+        var requestsUrl = root + "operations.html?kind=Requests&status=2&search=Synthetic";
+        var first = await admin.GetStringAsync(requestsUrl);
+        var second = await admin.GetStringAsync(requestsUrl + "&page=2");
+        Assert.Equal(20, Regex.Matches(first, "data-operation-id=").Count);
+        Assert.Equal(3, Regex.Matches(second, "data-operation-id=").Count);
+        Assert.Contains("page=2", first);
+        Assert.Contains("page=1", second);
+        Assert.DoesNotContain(requestSecret, first);
+        Assert.DoesNotContain("DO_NOT_RENDER_CHAT_12C", first);
+        var peerHtml = await admin.GetStringAsync(root + "operations.html?kind=PeerSessions");
+        Assert.Contains($"data-operation-id=\"{peer.Id}\"", peerHtml);
+        Assert.DoesNotContain(roomSecret, peerHtml);
+        Assert.DoesNotContain("meet.jit.si", peerHtml);
+        var expertHtml = await admin.GetStringAsync(root + "operations.html?kind=ExpertBookings");
+        Assert.Contains($"data-operation-id=\"{booking.Id}\"", expertHtml);
+        Assert.DoesNotContain("meet.jit.si", expertHtml);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(root + "operations.html")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(root + "operations.html")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(root + "operations.html?kind=99")).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await admin.PostAsync(root + "operations.html", new FormUrlEncodedContent([]))).StatusCode);
+        var payments = await operations.GetPaymentsAsync("ops-test-" + reviewerId.ToString("N"), PaymentStatus.Pending, null, 2);
+        Assert.Equal(23, payments.Page.Total);
+        Assert.Equal(3, payments.Payments.Count);
+        var subs = await operations.GetSubscriptionsAsync("Synthetic other", SubscriptionStatus.Pending, null, 2);
+        Assert.Equal(23, subs.Page.Total);
+        Assert.Equal(3, subs.Subscriptions.Count);
+        Assert.Contains("Page 2 / 2", await admin.GetStringAsync(root + "transactions.html?search=ops-test-&status=Pending&page=2"));
+        Assert.Contains("Page 2 / 2", await admin.GetStringAsync(root + "manage-subscriptions.html?search=Synthetic%20other&status=Pending&page=2"));
+        var expertReviews = await operations.GetReviewsAsync(expert: true);
+        var peerReviews = await operations.GetReviewsAsync(expert: false);
+        Assert.Contains(expertReviews.Reviews, r => r.Expert && r.Comment == "Expert review probe");
+        Assert.Contains(peerReviews.Reviews, r => !r.Expert && r.Comment == "Peer review probe");
+        Assert.DoesNotContain(expertReviews.Reviews, r => !r.Expert);
+        Assert.DoesNotContain(peerReviews.Reviews, r => r.Expert);
+        var expertReviewPage = await admin.GetStringAsync(root + "manage-reviews.html?expert=true");
+        Assert.Contains("Expert review probe", expertReviewPage);
+        Assert.DoesNotContain("Peer review probe", expertReviewPage);
+        var peerPageTwo = await operations.GetReviewsAsync(expert: false, page: 2);
+        Assert.Equal(21, peerPageTwo.Page.Total);
+        Assert.Single(peerPageTwo.Reviews);
+        Assert.Contains("Page 2 / 2", await admin.GetStringAsync(root + "manage-reviews.html?expert=false&page=2"));
+        var metrics = (await operations.GetDashboardAsync()).Metrics;
+        Assert.Equal(after.CompletedPaths + 1, metrics.CompletedPaths);
+        Assert.Equal(metrics, (await operations.GetAnalyticsAsync()).Metrics);
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_12D_BROWSER_SCRIPT")))
+        {
+            var adminApplication = await db.ExpertApplications.Where(a => a.UserId == fixture.OwnerId)
+                .Select(a => a.Id).FirstAsync();
+            var memberQuery = "?id=" + fixture.Other;
+            var pages = new Dictionary<string, string>
+            {
+                ["Dashboard"] = "dashboard.html", ["Users"] = "manage-users.html",
+                ["MemberDetails"] = "user-details.html" + memberQuery, ["EditMember"] = "edit-user.html" + memberQuery,
+                ["Categories"] = "manage-categories.html", ["Skills"] = "manage-skills.html",
+                ["EditSkill"] = "add-edit-skill.html?id=" + primarySkill.Id, ["AddSkill"] = "add-edit-skill.html",
+                ["ExpertApplications"] = "expert-applications.html", ["ExpertApplication"] = "expert-application.html?id=" + adminApplication,
+                ["Plans"] = "plans.html", ["Subscriptions"] = "manage-subscriptions.html",
+                ["Transactions"] = "transactions.html", ["Reviews"] = "manage-reviews.html",
+                ["Operations"] = "operations.html?kind=PeerSessions", ["Settlements"] = "expert-settlement.html",
+                ["SettlementDetails"] = "expert-settlement.html?bookingId=" + booking.Id,
+                ["Reports"] = "reports.html", ["AdminProfile"] = "admin-profile.html"
+            };
+            using var oldSuccess = await admin.GetAsync(root + "skill-saved.html");
+            Assert.Equal(root + "manage-skills.html", oldSuccess.Headers.Location?.OriginalString);
+            using var oldLogin = await admin.GetAsync(root + "admin-login.html");
+            Assert.Equal("/login.html", oldLogin.Headers.Location?.OriginalString);
+            await CaptureExpertAsync(admin, root, System.Text.Json.JsonSerializer.Serialize(pages), "Admin", "SKILLSWAP_12D_BROWSER_SCRIPT");
+        }
+        else if (browser)
+        {
+            await CaptureExpertAsync(admin, root + "dashboard.html", "", "Dashboard", "SKILLSWAP_12C_BROWSER_SCRIPT");
+            await CaptureExpertAsync(admin, requestsUrl, "", "Operations", "SKILLSWAP_12C_BROWSER_SCRIPT");
+            await CaptureExpertAsync(admin, root + "reports.html", "", "Reports", "SKILLSWAP_12C_BROWSER_SCRIPT");
+            await CaptureExpertAsync(admin, root + "manage-categories.html", "", "Categories", "SKILLSWAP_12C_BROWSER_SCRIPT");
+        }
+    }
+
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Phase12B1_status_audit_is_authorized_atomic_and_safe_under_concurrency()
+    {
+        var clock = new ExpertSessionClock { Now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };
+        await using var fixture = await Fixture.CreateAsync(ready: false, clock: clock, academic: true, academicAcceptance: true);
+        using var admin = fixture.AdminClient();
+        using var member = fixture.Client(fixture.Other);
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = fixture.Other;
+        var administrator = Guid.Parse(admin.DefaultRequestHeaders.GetValues("X-Synthetic-Admin").Single());
+        var editUrl = $"/Admin/admin-html/edit-user.html?id={id}";
+        var detailsUrl = $"/Admin/admin-html/user-details.html?id={id}";
+        var html = await admin.GetStringAsync(editUrl);
+        var token = Field(html, "__RequestVerificationToken");
+        var version = Field(html, "Version");
+        var reason = "Documented status transition <test>";
+        Task<ApplicationUser> State() => db.Users.AsNoTracking().SingleAsync(user => user.Id == id);
+        Task<List<MemberAccountStatusHistory>> History() => db.MemberAccountStatusHistory.AsNoTracking()
+            .Where(item => item.MemberId == id).OrderBy(item => item.Id).ToListAsync();
+        Task<HttpResponseMessage> Change(AccountStatus status, string note, string stamp, string csrf, HttpClient client) =>
+            client.PostAsync("/Admin/users/status", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Id"] = id.ToString(), ["Status"] = ((int)status).ToString(), ["Version"] = stamp,
+                ["Reason"] = note, ["__RequestVerificationToken"] = csrf,
+                ["AdministratorId"] = id.ToString(), ["PreviousStatus"] = "2", ["ChangedAtUtc"] = "2000-01-01"
+            }));
+
+        var initial = await State();
+        Assert.Empty(await History());
+        using (var forbidden = await member.GetAsync(detailsUrl))
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using (var forbiddenPost = await Change(AccountStatus.Suspended, reason, version, token, member))
+            Assert.Equal(HttpStatusCode.Forbidden, forbiddenPost.StatusCode);
+        using (var noToken = await Change(AccountStatus.Suspended, reason, version, "", admin))
+            Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+        foreach (var invalid in new[] { "    short     ", new string('x', 1001) })
+        {
+            using var bad = await Change(AccountStatus.Suspended, invalid, version, token, admin);
+            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        }
+        using (var badStatus = await Change((AccountStatus)99, reason, version, token, admin))
+            Assert.Equal(HttpStatusCode.BadRequest, badStatus.StatusCode);
+        Assert.Equal(initial.SecurityStamp, (await State()).SecurityStamp);
+
+        var duplicate = await Task.WhenAll(Change(AccountStatus.Suspended, reason, version, token, admin),
+            Change(AccountStatus.Suspended, reason, version, token, admin));
+        foreach (var response in duplicate)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            response.Dispose();
+        }
+        var suspended = await State();
+        Assert.Equal(AccountStatus.Suspended, suspended.Status);
+        Assert.NotEqual(initial.SecurityStamp, suspended.SecurityStamp);
+        var recorded = Assert.Single(await History());
+        Assert.Equal(AccountStatus.Active, recorded.PreviousStatus);
+        Assert.Equal(AccountStatus.Suspended, recorded.NewStatus);
+        Assert.Equal(reason, recorded.Reason);
+        Assert.Equal(administrator, recorded.AdministratorId);
+        Assert.Equal(clock.Now.UtcDateTime, recorded.ChangedAtUtc);
+        using (var blocked = await member.GetAsync("/career-path.html"))
+            Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        var details = await admin.GetStringAsync(detailsUrl);
+        Assert.Contains("Account status history", details);
+        Assert.Contains("Documented status transition &lt;test&gt;", details);
+        Assert.Contains("Synthetic reviewer", details);
+
+        version = Field(await admin.GetStringAsync(editUrl), "Version");
+        clock.Now = clock.Now.AddMinutes(5);
+        fixture.Failure.FailStatusHistoryAfterSave = true;
+        using (var rolledBack = await Change(AccountStatus.Active, "Attempt that must roll back", version, token, admin))
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, rolledBack.StatusCode);
+        var afterFailure = await State();
+        Assert.Equal(suspended.Status, afterFailure.Status);
+        Assert.Equal(suspended.SecurityStamp, afterFailure.SecurityStamp);
+        Assert.Equal(suspended.ConcurrencyStamp, afterFailure.ConcurrencyStamp);
+        Assert.Single(await History());
+
+        var racing = await Task.WhenAll(Change(AccountStatus.Active, "Restore the member account", version, token, admin),
+            Change(AccountStatus.Closed, "Close the member account", version, token, admin));
+        Assert.Single(racing, response => response.StatusCode == HttpStatusCode.Redirect);
+        Assert.Single(racing, response => response.StatusCode == HttpStatusCode.Conflict);
+        foreach (var response in racing) response.Dispose();
+        var finalState = await State();
+        var history = await History();
+        Assert.Equal(2, history.Count);
+        Assert.Equal(AccountStatus.Suspended, history[1].PreviousStatus);
+        Assert.Equal(finalState.Status, history[1].NewStatus);
+        Assert.Equal(clock.Now.UtcDateTime, history[1].ChangedAtUtc);
+        Assert.NotEqual(suspended.SecurityStamp, finalState.SecurityStamp);
+    }
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Phase12B_admin_security_plan_fields_and_catalogue_are_enforced_in_SQL_Server()
+    {
+        await using var fixture = await Fixture.CreateAsync(ready: false, academic: true, academicAcceptance: true);
+        using var admin = fixture.AdminClient();
+        using var member = fixture.Client();
+        using var visitor = fixture.Visitor();
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reviewer = Guid.Parse(admin.DefaultRequestHeaders.GetValues("X-Synthetic-Admin").Single());
+        var adminRole = await db.Roles.Where(r => r.NormalizedName == "ADMIN").Select(r => r.Id).SingleAsync();
+        const string root = "/Admin/admin-html/";
+        var routes = new[] { "dashboard.html", "manage-users.html", "manage-skills.html", "manage-categories.html",
+            "plans.html", "reports.html", "expert-applications.html", "expert-settlement.html", "admin-profile.html" };
+
+        foreach (var route in routes)
+        {
+            using var anon = await visitor.GetAsync(root + route);
+            using var forbidden = await member.GetAsync(root + route);
+            using var allowed = await admin.GetAsync(root + route);
+            Assert.Equal(HttpStatusCode.Unauthorized, anon.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        }
+
+        var profile = await admin.GetStringAsync(root + "admin-profile.html");
+        Assert.Contains("Synthetic reviewer", profile);
+        Assert.DoesNotContain("admin@example.test", profile);
+        Assert.Contains("action=\"/account/logout\"", profile);
+        using (var rejected = await admin.PostAsync("/account/logout", new FormUrlEncodedContent([])))
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        var csrf = Field(profile, "__RequestVerificationToken");
+        using (var logout = await admin.PostAsync("/account/logout", new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["__RequestVerificationToken"] = csrf })))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            Assert.Equal("/home.html", logout.Headers.Location?.OriginalString);
+        }
+
+        await db.Users.Where(u => u.Id == reviewer).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, false));
+        using (var unconfirmed = await admin.GetAsync(root + "dashboard.html"))
+            Assert.Equal(HttpStatusCode.Forbidden, unconfirmed.StatusCode);
+        await db.Users.Where(u => u.Id == reviewer).ExecuteUpdateAsync(s =>
+            s.SetProperty(u => u.EmailConfirmed, true).SetProperty(u => u.Status, AccountStatus.Suspended));
+        using (var suspended = await admin.GetAsync(root + "dashboard.html"))
+            Assert.Equal(HttpStatusCode.Forbidden, suspended.StatusCode);
+        await db.Users.Where(u => u.Id == reviewer).ExecuteUpdateAsync(s => s.SetProperty(u => u.Status, AccountStatus.Active));
+        await db.UserRoles.Where(r => r.UserId == reviewer && r.RoleId == adminRole).ExecuteDeleteAsync();
+        using (var staleRole = await admin.GetAsync(root + "expert-applications.html"))
+            Assert.Equal(HttpStatusCode.Forbidden, staleRole.StatusCode);
+        using (var staleRoleDashboard = await admin.GetAsync(root + "dashboard.html"))
+            Assert.Equal(HttpStatusCode.Forbidden, staleRoleDashboard.StatusCode);
+        db.UserRoles.Add(new() { UserId = reviewer, RoleId = adminRole });
+        await db.SaveChangesAsync();
+
+        await db.Users.Where(u => u.Id == fixture.Other).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsProfileComplete, false));
+        var filtered = await admin.GetStringAsync(root + "manage-users.html?filter=incomplete&search=Synthetic");
+        Assert.Contains("Synthetic other member", filtered);
+        Assert.DoesNotContain("Synthetic expert candidate", filtered);
+
+        var oldPlan = await db.Plans.AsNoTracking().SingleAsync(p => p.Code == SubscriptionTerms.Plus);
+        try
+        {
+            using var updated = await admin.PostAsync("/Admin/plans/save", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = csrf, ["Id"] = oldPlan.Id.ToString(),
+                    ["MonthlyPrice"] = "15.99", ["YearlyPrice"] = "159.99", ["MonthlyExpertCredits"] = "999",
+                    ["ExpertSessionMinutes"] = "1", ["AdditionalExpertPrice"] = "0.01", ["IsActive"] = "false",
+                    ["ExpertSharePercent"] = "0", ["PlatformSharePercent"] = "100"
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, updated.StatusCode);
+            var actual = await db.Plans.AsNoTracking().SingleAsync(p => p.Id == oldPlan.Id);
+            Assert.Equal(15.99m, actual.MonthlyPrice);
+            Assert.Equal(159.99m, actual.YearlyPrice);
+            Assert.Equal(oldPlan.MonthlyExpertCredits, actual.MonthlyExpertCredits);
+            Assert.Equal(oldPlan.ExpertSessionMinutes, actual.ExpertSessionMinutes);
+            Assert.Equal(oldPlan.AdditionalExpertPrice, actual.AdditionalExpertPrice);
+            Assert.Equal(oldPlan.ExpertSharePercent, actual.ExpertSharePercent);
+            Assert.Equal(oldPlan.IsActive, actual.IsActive);
+        }
+        finally
+        {
+            await db.Plans.Where(p => p.Id == oldPlan.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.MonthlyPrice, oldPlan.MonthlyPrice).SetProperty(p => p.YearlyPrice, oldPlan.YearlyPrice));
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var catalogue = scope.ServiceProvider.GetRequiredService<CatalogueService>();
+        var suffix = Guid.NewGuid().ToString("N");
+        var category = new CategoryFormViewModel { NameEn = "Sample " + suffix, NameAr = "تصنيف تجريبي", Slug = "ignored" };
+        Assert.True(await catalogue.SaveCategoryAsync(category));
+        var savedCategory = await db.Categories.SingleAsync(c => c.NameEn == category.NameEn);
+        Assert.Equal(category.NameAr, savedCategory.NameAr);
+        Assert.Equal("sample-" + suffix, savedCategory.Slug);
+        var sub = new SubCategoryFormViewModel { CategoryId = savedCategory.Id, NameEn = "Sample subgroup", NameAr = "تصنيف فرعي" };
+        Assert.True(await catalogue.SaveSubCategoryAsync(sub));
+        var savedSub = await db.SubCategories.SingleAsync(s => s.CategoryId == savedCategory.Id);
+        Assert.Equal(sub.NameAr, savedSub.NameAr);
+        var form = new SkillFormViewModel { NameEn = "Sample " + suffix, NameAr = "مهارة تجريبية",
+            SubCategoryId = savedSub.Id, Description = "Practice a sample learning outcome." };
+        Assert.Equal("Success", await catalogue.SaveSkillAsync(form));
+        var skill = await db.Skills.SingleAsync(s => s.SubCategoryId == savedSub.Id);
+        Assert.Equal(form.NameAr, skill.NameAr);
+        Assert.Equal(PublicationStatus.Draft, skill.Status);
+        Assert.True(await catalogue.ToggleSkillArchiveAsync(skill.Id));
+        form.Id = skill.Id;
+        form.Status = PublicationStatus.Published;
+        Assert.Equal("RestoreAsDraft", await catalogue.SaveSkillAsync(form));
+        Assert.True(await catalogue.ToggleSkillArchiveAsync(skill.Id));
+        Assert.Equal(PublicationStatus.Draft, skill.Status);
+        form.NameEn = "Renamed";
+        Assert.Equal("Success", await catalogue.SaveSkillAsync(form));
+        Assert.Equal("sample-" + suffix, skill.Slug);
+        Assert.Equal(PublicationStatus.Published, skill.Status);
+        await transaction.RollbackAsync();
+    }
+
+    [AcademicAcceptanceSqlFact]
     public async Task Academic_progress_and_replacement_share_the_sql_user_lock_in_both_orders()
     {
         var clock = new ExpertSessionClock { Now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero) };
@@ -2323,7 +2815,7 @@ public sealed class ExpertMemberWorkflowTests
     {
         var options = new ProcessStartInfo("node") { UseShellExecute = false, CreateNoWindow = true };
         foreach (var arg in new[] { Environment.GetEnvironmentVariable(scriptVariable)!,
-            client.BaseAddress!.ToString(), client.DefaultRequestHeaders.GetValues("X-Synthetic-Member").Single(),
+            client.BaseAddress!.ToString(), (client.DefaultRequestHeaders.TryGetValues("X-Synthetic-Admin", out var adminIds) ? adminIds : client.DefaultRequestHeaders.GetValues("X-Synthetic-Member")).Single(),
             route, profile, state }) options.ArgumentList.Add(arg);
         using var process = Process.Start(options)!;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -2409,6 +2901,18 @@ public sealed class ExpertMemberWorkflowTests
         public bool FailDecision { get; set; }
         public bool FailEarning { get; set; }
         public bool FailChatAttachment { get; set; }
+        public bool FailStatusHistoryAfterSave { get; set; }
+
+        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,
+            CancellationToken cancellationToken = default)
+        {
+            if (FailStatusHistoryAfterSave && eventData.Context!.ChangeTracker.Entries<MemberAccountStatusHistory>().Any())
+            {
+                FailStatusHistoryAfterSave = false;
+                throw new DbUpdateException("Synthetic failure after status and audit have been sent to SQL Server.");
+            }
+            return base.SavedChangesAsync(eventData, result, cancellationToken);
+        }
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -2583,6 +3087,9 @@ public sealed class ExpertMemberWorkflowTests
             var role = await db.Roles.Where(r => r.NormalizedName == "MEMBER").Select(r => r.Id).SingleAsync();
             db.UserRoles.AddRange(new[] { owner, Other }.Select(id => new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>
                 { UserId = id, RoleId = role }));
+            var adminRole = await db.Roles.Where(r => r.NormalizedName == "ADMIN").Select(r => r.Id).SingleAsync();
+            db.UserRoles.AddRange(new[] { reviewer, secondReviewerId }.Select(id =>
+                new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = id, RoleId = adminRole }));
             Skill = skills[0];
             SecondSkill = skills[1];
             db.UserSkills.AddRange(skills.Select(id => new UserSkill { UserId = owner, SkillId = id, Intent = SkillIntent.Teach }));
@@ -2941,6 +3448,8 @@ public sealed class ExpertMemberWorkflowTests
                 DELETE m FROM dbo.ExpertCreditMovements m JOIN dbo.ExpertBookings b ON b.Id=m.ExpertBookingId WHERE b.LearnerId={Other};
                 DELETE FROM dbo.ExpertBookings WHERE LearnerId={Other};
                 DELETE FROM dbo.ExpertAvailabilities WHERE ExpertId={owner};
+                DELETE r FROM dbo.Reviews r JOIN dbo.LearningSessions s ON s.Id=r.LearningSessionId
+                    JOIN dbo.LearningRequests l ON l.Id=s.LearningRequestId WHERE l.LearnerId={owner} OR l.TeacherId={owner};
                 DELETE s FROM dbo.LearningSessions s JOIN dbo.LearningRequests l ON l.Id=s.LearningRequestId
                     WHERE l.LearnerId={owner} OR l.TeacherId={owner};
                 DELETE m FROM dbo.Messages m JOIN dbo.LearningRequests l ON l.Id=m.LearningRequestId
@@ -2956,7 +3465,10 @@ public sealed class ExpertMemberWorkflowTests
                 DELETE FROM dbo.UserSkills WHERE UserId={owner};
                 DELETE p FROM dbo.Payments p JOIN dbo.Subscriptions s ON s.Id=p.SubscriptionId WHERE s.UserId IN ({owner}, {Other});
                 DELETE FROM dbo.Subscriptions WHERE UserId IN ({owner}, {Other});
-                DELETE FROM dbo.AspNetUserRoles WHERE UserId IN ({owner}, {Other});
+                IF OBJECT_ID('dbo.MemberAccountStatusHistory', 'U') IS NOT NULL
+                    EXEC sp_executesql N'DELETE FROM dbo.MemberAccountStatusHistory WHERE MemberId IN (@owner, @other)',
+                        N'@owner uniqueidentifier, @other uniqueidentifier', @owner={owner}, @other={Other};
+                DELETE FROM dbo.AspNetUserRoles WHERE UserId IN ({owner}, {Other}, {reviewer}, {secondReviewerId});
                 DELETE FROM dbo.AspNetUsers WHERE Id IN ({owner}, {Other}, {reviewer}, {secondReviewerId});
                 """);
             Directory.Delete(Root, true);
@@ -2973,9 +3485,9 @@ public sealed class ExpertMemberWorkflowTests
         {
             if (Guid.TryParse(Request.Headers["X-Synthetic-Admin"], out var reviewer))
                 return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(Principal(reviewer, "Admin"), Scheme.Name)));
-            return Task.FromResult(Guid.TryParse(Request.Headers["X-Synthetic-Member"], out var user)
-                ? AuthenticateResult.Success(new AuthenticationTicket(Principal(user), Scheme.Name))
-                : AuthenticateResult.NoResult());
+            return Guid.TryParse(Request.Headers["X-Synthetic-Member"], out var user)
+                ? Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(Principal(user), Scheme.Name)))
+                : Context.AuthenticateAsync(Microsoft.AspNetCore.Identity.IdentityConstants.ApplicationScheme);
         }
     }
 }

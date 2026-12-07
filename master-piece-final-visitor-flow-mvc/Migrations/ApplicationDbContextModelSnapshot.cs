@@ -1245,6 +1245,49 @@ namespace SkillsSwap.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.MemberAccountStatusHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AdministratorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PreviousStatus")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministratorId");
+
+                    b.HasIndex("MemberId", "ChangedAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("MemberAccountStatusHistory", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MemberAccountStatusHistory_Reason", "LEN(LTRIM(RTRIM([Reason]))) BETWEEN 10 AND 1000");
+
+                            t.HasCheckConstraint("CK_MemberAccountStatusHistory_StatusTransition", "[PreviousStatus] IN (0, 1, 2) AND [NewStatus] IN (0, 1, 2) AND [PreviousStatus] <> [NewStatus]");
+                        });
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.Message", b =>
                 {
                     b.Property<long>("Id")
@@ -2787,6 +2830,25 @@ namespace SkillsSwap.Migrations
                         .WithMany()
                         .HasForeignKey("ResolvedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.MemberAccountStatusHistory", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", "Administrator")
+                        .WithMany()
+                        .HasForeignKey("AdministratorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Administrator");
+
+                    b.Navigation("Member");
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.Message", b =>

@@ -46,7 +46,7 @@ public sealed class Phase06SubscriptionTests
     {
         var attribute = Assert.Single(typeof(SkillsSwap.Areas.Admin.Controllers.MembershipController)
             .GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
-        Assert.Equal("Admin", attribute.Roles);
+        Assert.Equal(SkillsSwap.Security.AdminAccountRequirement.Policy, attribute.Policy);
     }
 
     private sealed class TestEnvironment : IWebHostEnvironment
@@ -148,14 +148,10 @@ public sealed partial class SqlServerPhase04Tests
             var operations = new AdminOperationsService(db, clock, new PeerSessionService(db, clock));
             var settings = new AdminPlanFormViewModel
             {
-                Id = plus.Id, Name = plus.Name, IsActive = plus.IsActive,
-                MonthlyPrice = plus.MonthlyPrice + 1, YearlyPrice = plus.YearlyPrice,
-                MonthlyExpertCredits = plus.MonthlyExpertCredits + 1,
-                AdditionalExpertPrice = plus.AdditionalExpertPrice, ExpertSessionMinutes = plus.ExpertSessionMinutes,
-                ExpertSharePercent = plus.ExpertSharePercent, PlatformSharePercent = 100
+                Id = plus.Id, MonthlyPrice = 14.991m, YearlyPrice = plus.YearlyPrice + 10
             };
             Assert.False(await operations.SavePlanAsync(settings));
-            settings.PlatformSharePercent = 100 - settings.ExpertSharePercent;
+            settings.MonthlyPrice = plus.MonthlyPrice + 1;
             try
             {
                 Assert.True(await operations.SavePlanAsync(settings));
@@ -166,7 +162,10 @@ public sealed partial class SqlServerPhase04Tests
                 Assert.Equal(plus.MonthlyExpertCredits, purchased.Subscription.PurchasedMonthlyCredits);
                 var latestQuote = Assert.IsType<Payment>(await service.QuoteAsync(user, BillingPeriod.Monthly, default));
                 Assert.Equal(settings.MonthlyPrice, latestQuote.Amount);
-                Assert.Equal(settings.MonthlyExpertCredits, latestQuote.Subscription.PurchasedMonthlyCredits);
+                Assert.Equal(plus.MonthlyExpertCredits, latestQuote.Subscription.PurchasedMonthlyCredits);
+                Assert.Equal(plus.ExpertSessionMinutes, latestQuote.Subscription.PurchasedExpertSessionMinutes);
+                var newestAnnual = Assert.IsType<Payment>(await service.QuoteAsync(user, BillingPeriod.Yearly, default));
+                Assert.Equal(settings.YearlyPrice, newestAnnual.Amount);
 
                 var adminPayments = await operations.GetPaymentsAsync(restart.ProviderReference, PaymentStatus.Paid, null);
                 Assert.Equal(purchased.Amount, Assert.Single(adminPayments.Payments).Amount);
@@ -176,7 +175,7 @@ public sealed partial class SqlServerPhase04Tests
             finally
             {
                 settings.MonthlyPrice = plus.MonthlyPrice;
-                settings.MonthlyExpertCredits = plus.MonthlyExpertCredits;
+                settings.YearlyPrice = plus.YearlyPrice;
                 Assert.True(await operations.SavePlanAsync(settings));
             }
         }

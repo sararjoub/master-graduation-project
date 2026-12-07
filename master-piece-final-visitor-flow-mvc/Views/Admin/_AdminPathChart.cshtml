@@ -1,0 +1,26 @@
+@model AdminMetrics
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var bars = new[] {
+        (ar ? "نشطة" : "Active", Model.ActivePaths),
+        (ar ? "مكتملة" : "Completed", Model.CompletedPaths),
+        (ar ? "مؤرشفة" : "Archived", Model.ArchivedPaths)
+    };
+    var maximum = Math.Max(1, bars.Max(x => x.Item2));
+}
+<section class="admin-surface" aria-labelledby="paths-chart-title">
+    <h2 id="paths-chart-title">@(ar ? "المسارات الأكاديمية حسب الحالة" : "Academic paths by status")</h2>
+    @if (bars.All(x => x.Item2 == 0))
+    {
+        <p class="admin-empty-copy">@(ar ? "لا توجد مسارات أكاديمية في هذه الحالات." : "No academic paths in these states yet.")</p>
+    }
+    else
+    {
+        @foreach (var (label, count) in bars)
+        {
+            <div class="admin-chart-row">
+                <span>@label</span><meter min="0" max="@maximum" value="@count" aria-label="@label">@count</meter><strong>@count</strong>
+            </div>
+        }
+    }
+</section>

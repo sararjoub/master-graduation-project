@@ -1,0 +1,17 @@
+@model AdminMetrics
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var cards = new[] {
+        (ar ? "الأعضاء" : "Members", Model.Members.ToString(), "manage-users.html", "◎"),
+        (ar ? "المهارات المنشورة والمتاحة" : "Published skills in active categories", Model.PublishedSkills.ToString(), "manage-skills.html", "◇"),
+        (ar ? "الخبراء المؤهلون حاليًا" : "Currently eligible experts", Model.EligibleExperts.ToString(), "expert-applications.html?status=Approved", "✓"),
+        (ar ? "أعضاء Plus المدفوع النشط" : "Members with active paid Plus", Model.PaidPlus.ToString(), "manage-subscriptions.html?status=Active", "＋"),
+        (ar ? "إيراد محاكى بالدولار" : "Simulated revenue · USD", Model.SimulatedRevenue.ToString("N2"), "transactions.html?status=Paid", "$")
+    };
+}
+<div class="admin-kpi-grid">
+    @foreach (var (label, value, link, icon) in cards)
+    {
+        <a class="admin-kpi" href="/Admin/admin-html/@link"><span class="admin-kpi-icon" aria-hidden="true">@icon</span><strong>@value</strong><span>@label</span></a>
+    }
+</div>

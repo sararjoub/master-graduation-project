@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SkillsSwap.Models;
 
+public sealed record AdminProfileViewModel(string Name, string? Email, string? Location, string? Bio);
+
 public sealed class AdminUsersViewModel
 {
     public string Search { get; init; } = string.Empty;
@@ -20,6 +22,9 @@ public sealed record AdminUserRowViewModel(Guid Id, string FullName, string Emai
 
 public sealed class AdminUserDetailsViewModel
 {
+    public IReadOnlyList<AdminStatusHistoryRow> StatusHistory { get; init; } = [];
+    public bool HasOlderHistory { get; init; }
+    public long? HistoryCursor { get; init; }
     public Guid Id { get; init; }
     public string FullName { get; init; } = string.Empty;
     public string Email { get; init; } = string.Empty;
@@ -38,10 +43,14 @@ public sealed class AdminUserDetailsViewModel
     public IReadOnlyList<string> ExpertSkills { get; init; } = [];
 }
 
+public sealed record AdminStatusHistoryRow(long Id, AccountStatus Previous, AccountStatus Current,
+    string Reason, string Administrator, DateTime ChangedAtUtc);
+
 public sealed class AdminUserStatusFormViewModel
 {
     public Guid Id { get; set; }
-    [Required] public AccountStatus Status { get; set; }
+    [Required] public AccountStatus? Status { get; set; }
+    [Required, StringLength(128)] public string Version { get; set; } = string.Empty;
     [Required, StringLength(1000, MinimumLength = 10)] public string Reason { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;

@@ -1,0 +1,18 @@
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string Preference(string key, string value) => QueryHelpers.AddQueryString(Context.Request.Path.Value ?? "",
+        Context.Request.Query.Where(x => x.Key != key)
+            .Select(x => new KeyValuePair<string,string?>(x.Key, x.Value.ToString()))
+            .Append(new KeyValuePair<string,string?>(key, value)));
+}
+<header class="admin-management-header">
+    <button type="button" id="adminSidebarToggle" class="admin-mobile-menu" aria-controls="adminSidebar" aria-expanded="false"
+            aria-label="@(ar ? "فتح قائمة الإدارة" : "Open administration menu")">☰</button>
+    <span>@(ar ? "مساحة الإدارة" : "Admin workspace")</span>
+    <div class="admin-header-preferences">
+        <a href="@Preference("lang", ar ? "en" : "ar")" data-admin-preference>@(ar ? "English" : "العربية")</a>
+        <a href="@Preference("theme", Context.Request.Query["theme"] == "dark" ? "light" : "dark")" data-admin-preference
+           aria-label="@(ar ? "تبديل المظهر" : "Switch color mode")">◐</a>
+    </div>
+</header>

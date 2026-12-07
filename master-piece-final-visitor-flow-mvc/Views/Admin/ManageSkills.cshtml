@@ -1,4 +1,5 @@
 @model ManageSkillsViewModel
+@{ var arabic = Context.Request.Query["lang"] == "ar"; }
 @section Head {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -19,14 +20,12 @@
 <div class="admin-layout">
 
     <!-- Mobile Overlay -->
-    <div class="admin-sidebar-overlay"
-         id="adminSidebarOverlay"></div>
 
     <!-- SIDEBAR -->
-    <aside class="admin-sidebar" id="adminSidebar"><button class="admin-sidebar-dismiss" type="button" data-admin-close aria-label="Close sidebar">×</button><a href="dashboard.html" class="admin-sidebar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span><span class="brand-subtitle">Admin workspace</span></span></a><nav class="admin-sidebar-nav" aria-label="Administration"><span class="admin-sidebar-label">Overview</span><a class="admin-sidebar-link" href="dashboard.html"><span class="admin-sidebar-text">Dashboard</span></a><span class="admin-sidebar-label">People & skills</span><a class="admin-sidebar-link" href="manage-users.html"><span class="admin-sidebar-text">Members</span></a><a class="admin-sidebar-link" href="manage-categories.html"><span class="admin-sidebar-text">Categories</span></a><a class="admin-sidebar-link active" href="manage-skills.html"><span class="admin-sidebar-text">Skill directory</span></a><a class="admin-sidebar-link" href="expert-applications.html"><span class="admin-sidebar-text">Expert applications</span></a><a class="admin-sidebar-link" href="manage-reviews.html"><span class="admin-sidebar-text">Reviews</span></a><span class="admin-sidebar-label">Membership</span><a class="admin-sidebar-link" href="plans.html"><span class="admin-sidebar-text">Free &amp; Plus</span></a><a class="admin-sidebar-link" href="manage-subscriptions.html"><span class="admin-sidebar-text">Subscriptions</span></a><a class="admin-sidebar-link" href="transactions.html"><span class="admin-sidebar-text">Transactions</span></a><span class="admin-sidebar-label">Analytics</span><a class="admin-sidebar-link" href="reports.html"><span class="admin-sidebar-text">Analytics</span></a></nav><div class="admin-sidebar-footer"><a class="admin-sidebar-link" href="admin-profile.html">Admin account</a><button class="admin-sidebar-logout" id="adminLogout" type="button">Log out</button></div></aside>
+    <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
 
     <!-- MAIN CONTENT -->
-    <main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar" aria-expanded="false">☰</button>
+    <main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
 
         <div class="admin-content manage-skills-page">
 
@@ -177,6 +176,7 @@
 
 </div>
 
+                <p class="wf-note">Archiving removes a skill from discovery and new learning activity. Saved paths, bookings, and historical records remain stored. Restored skills are drafts until explicitly published.</p>
                 <!-- Skills Table -->
                 <div class="admin-card-body admin-card-body-flush">
 
@@ -197,12 +197,12 @@
                             <tbody id="skillsTableBody">
                             @foreach (var skill in Model.Skills) {
                                 <tr data-status="@skill.Status.ToString().ToLowerInvariant()" data-level="@skill.Level.ToString().ToLowerInvariant()">
-                                    <td><div class="admin-table-user-info"><div class="admin-table-user-name">@skill.Name</div><div class="admin-table-user-email">@skill.Description</div></div></td>
-                                    <td><span class="admin-badge admin-badge-primary">@skill.CategoryName</span><small>@skill.SubCategoryName</small></td>
-                                    <td><span class="admin-badge @(skill.Level == SkillLevel.Advanced ? "admin-badge-warning" : "admin-badge-info")">@skill.Level · @skill.AccessTier</span></td>
+                                    <td><div class="admin-table-user-info"><div class="admin-table-user-name" data-user-content dir="auto">@(arabic ? skill.NameAr : skill.Name)</div><div class="admin-table-user-email" data-user-content dir="auto">@skill.Description</div><small dir="ltr">@skill.Slug</small></div></td>
+                                    <td><span class="admin-badge admin-badge-primary">@(arabic ? skill.CategoryNameAr : skill.CategoryName)</span><small>@(arabic ? skill.SubCategoryNameAr : skill.SubCategoryName)</small></td>
+                                    <td><span class="admin-badge @(skill.Level == SkillLevel.Advanced ? "admin-badge-warning" : "admin-badge-info")"><span>@skill.Level</span> · <span>@skill.AccessTier</span></span></td>
                                     <td><span class="admin-badge @(skill.Status == PublicationStatus.Published ? "admin-badge-success" : "admin-badge-warning")">@skill.Status</span></td>
                                     <td><strong>@skill.UserCount</strong> users</td>
-                                    <td><div class="admin-table-actions skill-text-actions"><button type="button" class="admin-table-action-btn skill-action-view" data-view-skill data-name="@skill.Name" data-description="@skill.Description" data-category="@skill.CategoryName" data-subcategory="@skill.SubCategoryName" data-level="@skill.Level" data-access="@skill.AccessTier" data-status="@skill.Status" data-users="@skill.UserCount">View</button><a href="/Admin/admin-html/add-edit-skill.html?id=@skill.Id" class="admin-table-action-btn skill-action-edit">Edit</a></div></td>
+                                    <td><div class="admin-table-actions skill-text-actions"><button type="button" class="admin-table-action-btn skill-action-view" data-view-skill data-name="@(arabic ? skill.NameAr : skill.Name)" data-description="@skill.Description" data-category="@(arabic ? skill.CategoryNameAr : skill.CategoryName)" data-subcategory="@(arabic ? skill.SubCategoryNameAr : skill.SubCategoryName)" data-level="@skill.Level" data-access="@skill.AccessTier" data-status="@skill.Status" data-users="@skill.UserCount">View</button><a href="/Admin/admin-html/add-edit-skill.html?id=@skill.Id" class="admin-table-action-btn skill-action-edit">Edit</a><form method="post" action="/Admin/skills/toggle-archive">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@skill.Id"><button class="admin-table-action-btn" type="submit">@(skill.Status == PublicationStatus.Archived ? "Restore to draft" : "Archive")</button></form></div></td>
                                 </tr>
                             }
                             </tbody>

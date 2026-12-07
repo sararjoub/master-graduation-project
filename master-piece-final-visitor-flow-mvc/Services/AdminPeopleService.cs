@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
+using SkillsSwap.Security;
 using Microsoft.EntityFrameworkCore;
 using SkillsSwap.Data;
 using SkillsSwap.Models;
 
 namespace SkillsSwap.Services;
 
-public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<ApplicationUser> userManager,
+    PeerSessionService locks, TimeProvider clock, ILogger<AdminPeopleService> logger)
 {
     private const int PageSize = 8;
 
@@ -29,6 +32,7 @@ public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<Appl
             "active" => members.Where(x => x.Status == AccountStatus.Active),
             "suspended" => members.Where(x => x.Status == AccountStatus.Suspended),
             "unverified" => members.Where(x => !x.EmailConfirmed),
+            "incomplete" => members.Where(x => !x.IsProfileComplete),
             "experts" => members.Where(x => approvedExperts.Contains(x.Id)),
             _ => members
         };
@@ -44,15 +48,25 @@ public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<Appl
             TotalUsers=total, VerifiedUsers=verified, SuspendedUsers=suspended, ExpertUsers=experts, Users=rows };
     }
 
-    public async Task<AdminUserDetailsViewModel?> GetUserAsync(Guid id)
+    public async Task<AdminUserDetailsViewModel?> GetUserAsync(Guid id, long? before = null)
     {
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
         if (user is null || await userManager.IsInRoleAsync(user, "Admin")) return null;
         var skills = await db.UserSkills.AsNoTracking().Where(x => x.UserId == id)
             .Select(x => new { x.Intent, x.Skill.NameEn }).ToListAsync();
         var ratings = db.Reviews.AsNoTracking().Where(x => x.ReviewedUserId == id);
+        const int historyPageSize = 20;
+        var history = await db.MemberAccountStatusHistory.AsNoTracking()
+            .Where(entry => entry.MemberId == id && (before == null || entry.Id < before))
+            .OrderByDescending(entry => entry.Id).Take(historyPageSize + 1)
+            .Select(entry => new AdminStatusHistoryRow(entry.Id, entry.PreviousStatus, entry.NewStatus, entry.Reason,
+                entry.Administrator.FullName == "" ? (entry.Administrator.Email ?? "Administrator") : entry.Administrator.FullName,
+                entry.ChangedAtUtc)).ToListAsync();
         return new AdminUserDetailsViewModel
         {
+            StatusHistory = history.Take(historyPageSize).ToList(),
+            HasOlderHistory = history.Count > historyPageSize,
+            HistoryCursor = before,
             Id=user.Id, FullName=user.FullName, Email=user.Email ?? string.Empty, Location=user.Location, Bio=user.Bio,
             EmailConfirmed=user.EmailConfirmed, IsProfileComplete=user.IsProfileComplete, Status=user.Status, CreatedAtUtc=user.CreatedAtUtc,
             CompletedSessions=await db.LearningSessions.CountAsync(x => x.Status==SessionStatus.Completed && (x.LearningRequest.LearnerId==id || x.LearningRequest.TeacherId==id)),
@@ -68,17 +82,59 @@ public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<Appl
     {
         var user=await db.Users.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id);
         if(user is null || await userManager.IsInRoleAsync(user,"Admin")) return null;
-        return new AdminUserStatusFormViewModel { Id=user.Id, FullName=user.FullName, Email=user.Email ?? string.Empty, Status=user.Status };
+        return new AdminUserStatusFormViewModel { Id=user.Id, FullName=user.FullName, Email=user.Email ?? string.Empty, Status = user.Status, Version = user.ConcurrencyStamp ?? "none" };
     }
 
-    public async Task<bool> ChangeStatusAsync(AdminUserStatusFormViewModel model)
+    public async Task<AdminStatusChange> ChangeStatusAsync(Guid administrator, AdminUserStatusFormViewModel model, CancellationToken ct)
     {
-        var user=await userManager.FindByIdAsync(model.Id.ToString());
-        if(user is null || await userManager.IsInRoleAsync(user,"Admin")) return false;
-        user.Status=model.Status;
-        var result=await userManager.UpdateAsync(user);
-        if(result.Succeeded) await userManager.UpdateSecurityStampAsync(user);
-        return result.Succeeded;
-    }
+        var reason = model.Reason?.Trim();
+        if (model.Status is not { } next || !Enum.IsDefined(next) ||
+            reason is null || reason.Length is < 10 or > 1000 || string.IsNullOrWhiteSpace(model.Version))
+            return AdminStatusChange.Invalid;
 
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            if (!await locks.LockAsync($"SkillSwap:MemberStatus:{model.Id:D}", ct)) return AdminStatusChange.Conflict;
+            if (!await AdminAccountRequirement.IsEligibleAsync(db, administrator)) return AdminStatusChange.Forbidden;
+
+            var member = await db.Users.SingleOrDefaultAsync(user => user.Id == model.Id &&
+                db.UserRoles.Any(membership => membership.UserId == user.Id &&
+                    db.Roles.Any(role => role.Id == membership.RoleId && role.NormalizedName == "MEMBER")) &&
+                !db.UserRoles.Any(membership => membership.UserId == user.Id &&
+                    db.Roles.Any(role => role.Id == membership.RoleId && role.NormalizedName == "ADMIN")), ct);
+            if (member is null) return AdminStatusChange.Missing;
+            if (member.Status == next) return AdminStatusChange.Unchanged;
+            if (!string.Equals(member.ConcurrencyStamp ?? "none", model.Version, StringComparison.Ordinal))
+                return AdminStatusChange.Conflict;
+
+            db.MemberAccountStatusHistory.Add(new MemberAccountStatusHistory
+            {
+                MemberId = member.Id,
+                AdministratorId = administrator,
+                PreviousStatus = member.Status,
+                NewStatus = next,
+                Reason = reason,
+                ChangedAtUtc = clock.GetUtcNow().UtcDateTime
+            });
+            member.Status = next;
+            member.SecurityStamp = Guid.NewGuid().ToString("D");
+            member.ConcurrencyStamp = Guid.NewGuid().ToString("D");
+
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return AdminStatusChange.Saved;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return AdminStatusChange.Conflict;
+        }
+        catch (Exception ex) when (ex is DbUpdateException or SqlException)
+        {
+            logger.LogWarning("Member account status transaction failed ({ExceptionType}).", ex.GetType().Name);
+            return AdminStatusChange.Failed;
+        }
+    }
 }
+
+public enum AdminStatusChange { Saved, Unchanged, Invalid, Forbidden, Missing, Conflict, Failed }

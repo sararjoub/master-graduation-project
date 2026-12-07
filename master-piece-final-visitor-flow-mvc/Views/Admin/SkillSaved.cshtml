@@ -22,19 +22,19 @@
     <div class="admin-layout">
 
         <!-- ===== Sidebar Overlay (Mobile) ===== -->
-        <div class="admin-sidebar-overlay" id="adminSidebarOverlay"></div>
+
 
         <!-- ============================================
              SIDEBAR
              ============================================ -->
-        <aside class="admin-sidebar" id="adminSidebar"><button class="admin-sidebar-dismiss" type="button" data-admin-close aria-label="Close sidebar">×</button><a href="dashboard.html" class="admin-sidebar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span><span class="brand-subtitle">Admin workspace</span></span></a>@await Html.PartialAsync("_Navigation3")<div class="admin-sidebar-footer"><a class="admin-sidebar-link" href="admin-profile.html">Admin account</a><button class="admin-sidebar-logout" id="adminLogout" type="button">Log out</button></div></aside>
+        <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
 
         <!-- ============================================
              MAIN AREA
              ============================================ -->
-        <main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar" aria-expanded="false">☰</button>
+        <main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
 
-           
+
 
             <!-- ===== Content ===== -->
             <div class="admin-content">
@@ -116,7 +116,7 @@
 
     <!-- ===== Scripts ===== -->
     <script src="../admin-js/admin-shared.js"></script>
-    
+
 
 <script src="../admin-js/admin-workflow-links.js"></script>
 <script src="../../js/site-ar.js"></script><script src="../../js/site-preferences.js"></script>

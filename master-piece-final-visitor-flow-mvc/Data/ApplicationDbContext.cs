@@ -8,6 +8,7 @@ namespace SkillsSwap.Data;
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<MemberAccountStatusHistory> MemberAccountStatusHistory => Set<MemberAccountStatusHistory>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<SubCategory> SubCategories => Set<SubCategory>();
     public DbSet<Skill> Skills => Set<Skill>();
@@ -59,6 +60,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+
+        var history = b.Entity<MemberAccountStatusHistory>();
+        history.ToTable("MemberAccountStatusHistory", table =>
+        {
+            table.HasCheckConstraint("CK_MemberAccountStatusHistory_StatusTransition",
+                "[PreviousStatus] IN (0, 1, 2) AND [NewStatus] IN (0, 1, 2) AND [PreviousStatus] <> [NewStatus]");
+            table.HasCheckConstraint("CK_MemberAccountStatusHistory_Reason", "LEN(LTRIM(RTRIM([Reason]))) BETWEEN 10 AND 1000");
+        });
+        history.Property(entry => entry.Reason).HasMaxLength(1000).IsRequired();
+        history.HasOne(entry => entry.Member).WithMany().HasForeignKey(entry => entry.MemberId).OnDelete(DeleteBehavior.Restrict);
+        history.HasOne(entry => entry.Administrator).WithMany().HasForeignKey(entry => entry.AdministratorId).OnDelete(DeleteBehavior.Restrict);
+        history.HasIndex(entry => new { entry.MemberId, entry.ChangedAtUtc }).IsDescending(false, true);
 
         b.Entity<Category>().HasIndex(x => x.Slug).IsUnique();
         b.Entity<SubCategory>().HasIndex(x => new { x.CategoryId, x.Slug }).IsUnique();

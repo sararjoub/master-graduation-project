@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
+using SkillsSwap.Security;
+
 using Microsoft.AspNetCore.Mvc;
 using SkillsSwap.Models;
 using SkillsSwap.Services;
@@ -6,7 +8,7 @@ using SkillsSwap.Services;
 namespace SkillsSwap.Areas.Admin.Controllers;
 
 [Area("Admin")]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = AdminAccountRequirement.Policy)]
 public sealed class SkillsController(CatalogueService catalogue) : Controller
 {
     [HttpGet("/Admin/admin-html/manage-skills.html")]
@@ -30,9 +32,14 @@ public sealed class SkillsController(CatalogueService catalogue) : Controller
         }
         var result=await catalogue.SaveSkillAsync(model);
         if(result=="NotFound") return NotFound();
-        if(result=="InvalidSubCategory")
+        if (result is "InvalidSubCategory" or "RestoreAsDraft" or "InvalidOptions")
         {
-            ModelState.AddModelError(nameof(model.SubCategoryId), "Choose an active subcategory.");
+            ModelState.AddModelError(string.Empty, result switch
+            {
+                "RestoreAsDraft" => "Restore the archived skill to draft before publishing.",
+                "InvalidOptions" => "Choose a valid level, access tier, and publication status.",
+                _ => "Choose an active subcategory."
+            });
             await catalogue.FillSkillOptionsAsync(model);
             return View("~/Views/Admin/AddEditSkill.cshtml", model);
         }

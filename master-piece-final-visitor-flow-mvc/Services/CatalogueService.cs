@@ -25,7 +25,8 @@ public sealed class CatalogueService(ApplicationDbContext db)
         var item = form.Id == 0 ? new Category() : await db.Categories.FindAsync(form.Id);
         if (item is null) return false;
         item.NameEn = form.NameEn.Trim();
-        if (form.Id == 0) { item.NameAr = item.NameEn; item.Slug = await UniqueCategorySlugAsync(item.NameEn); db.Categories.Add(item); }
+        item.NameAr = form.NameAr.Trim();
+        if (form.Id == 0) { item.Slug = await UniqueCategorySlugAsync(item.NameEn); db.Categories.Add(item); }
         item.Description = form.Description?.Trim();
         await db.SaveChangesAsync(); return true;
     }
@@ -41,8 +42,10 @@ public sealed class CatalogueService(ApplicationDbContext db)
         if (!await db.Categories.AnyAsync(x => x.Id == form.CategoryId)) return false;
         var item = form.Id == 0 ? new SubCategory() : await db.SubCategories.FindAsync(form.Id);
         if (item is null) return false;
-        item.CategoryId = form.CategoryId; item.NameEn = form.NameEn.Trim();
-        if (form.Id == 0) { item.NameAr = item.NameEn; item.Slug = await UniqueSubCategorySlugAsync(form.CategoryId, item.NameEn); db.SubCategories.Add(item); }
+        item.CategoryId = form.CategoryId;
+        item.NameEn = form.NameEn.Trim();
+        item.NameAr = form.NameAr.Trim();
+        if (form.Id == 0) { item.Slug = await UniqueSubCategorySlugAsync(form.CategoryId, item.NameEn); db.SubCategories.Add(item); }
         await db.SaveChangesAsync(); return true;
     }
 
@@ -57,14 +60,14 @@ public sealed class CatalogueService(ApplicationDbContext db)
         Skills = await db.Skills.AsNoTracking().OrderByDescending(x => x.Id)
             .Select(x => new AdminSkillRowViewModel(x.Id, x.NameEn, x.Description, x.Slug,
                 x.SubCategory.Category.NameEn, x.SubCategory.NameEn, x.Level, x.AccessTier,
-                x.Status, db.UserSkills.Count(u => u.SkillId == x.Id))).ToListAsync()
+                x.Status, db.UserSkills.Count(u => u.SkillId == x.Id), x.NameAr, x.SubCategory.Category.NameAr, x.SubCategory.NameAr)).ToListAsync()
     };
 
     public async Task<SkillFormViewModel?> GetSkillFormAsync(int? id)
     {
         var model = id.HasValue
             ? await db.Skills.AsNoTracking().Where(x => x.Id == id).Select(x => new SkillFormViewModel
-                { Id=x.Id, NameEn=x.NameEn, Slug=x.Slug, SubCategoryId=x.SubCategoryId,
+                { Id=x.Id, NameEn=x.NameEn, NameAr=x.NameAr, Slug=x.Slug, SubCategoryId=x.SubCategoryId,
                   Description=x.Description, Level=x.Level, AccessTier=x.AccessTier, Status=x.Status }).SingleOrDefaultAsync()
             : new SkillFormViewModel();
         if (model is not null) model.SubCategories = await GetSubCategoryOptionsAsync();
@@ -76,26 +79,29 @@ public sealed class CatalogueService(ApplicationDbContext db)
 
     public async Task<string> SaveSkillAsync(SkillFormViewModel model)
     {
+        if (!Enum.IsDefined(model.Level) || !Enum.IsDefined(model.AccessTier) || !Enum.IsDefined(model.Status))
+            return "InvalidOptions";
         if (!await db.SubCategories.AnyAsync(x => x.Id == model.SubCategoryId && x.IsActive && x.Category.IsActive)) return "InvalidSubCategory";
         var item = model.Id == 0 ? new Skill() : await db.Skills.FindAsync(model.Id);
         if (item is null) return "NotFound";
-        item.NameEn=model.NameEn.Trim(); item.SubCategoryId=model.SubCategoryId; item.Description=model.Description.Trim();
+        if (item.Status == PublicationStatus.Archived && model.Status == PublicationStatus.Published) return "RestoreAsDraft";
+        item.NameEn=model.NameEn.Trim(); item.NameAr=model.NameAr.Trim(); item.SubCategoryId=model.SubCategoryId; item.Description=model.Description.Trim();
         item.Level=model.Level; item.AccessTier=model.AccessTier; item.Status=model.Status;
-        if(model.Id==0) { item.NameAr=item.NameEn; item.Slug=await UniqueSkillSlugAsync(item.NameEn); db.Skills.Add(item); }
+        if(model.Id==0) { item.Slug=await UniqueSkillSlugAsync(item.NameEn); db.Skills.Add(item); }
         await db.SaveChangesAsync(); return "Success";
     }
 
     public async Task<bool> ToggleSkillArchiveAsync(int id)
     {
         var item=await db.Skills.FindAsync(id); if(item is null) return false;
-        item.Status=item.Status==PublicationStatus.Archived ? PublicationStatus.Published : PublicationStatus.Archived;
+        item.Status=item.Status==PublicationStatus.Archived ? PublicationStatus.Draft : PublicationStatus.Archived;
         await db.SaveChangesAsync(); return true;
     }
 
     private async Task<IReadOnlyList<SkillSubCategoryOptionViewModel>> GetSubCategoryOptionsAsync() =>
         await db.SubCategories.AsNoTracking().Where(x=>x.IsActive && x.Category.IsActive)
             .OrderBy(x=>x.Category.NameEn).ThenBy(x=>x.NameEn)
-            .Select(x=>new SkillSubCategoryOptionViewModel(x.Id,x.Category.NameEn,x.NameEn)).ToListAsync();
+            .Select(x=>new SkillSubCategoryOptionViewModel(x.Id,x.Category.NameEn,x.NameEn,x.Category.NameAr,x.NameAr)).ToListAsync();
 
     private Task<string> UniqueCategorySlugAsync(string name) => UniqueSlugAsync(name, slug => db.Categories.AnyAsync(x => x.Slug == slug));
     private Task<string> UniqueSubCategorySlugAsync(int categoryId, string name) => UniqueSlugAsync(name, slug => db.SubCategories.AnyAsync(x => x.CategoryId == categoryId && x.Slug == slug));

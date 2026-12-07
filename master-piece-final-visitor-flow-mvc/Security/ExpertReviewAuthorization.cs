@@ -17,7 +17,7 @@ public sealed class ExpertReviewAuthorization(ApplicationDbContext db) : Authori
     {
         if (context.User.Identity?.IsAuthenticated == true && context.User.IsInRole("Admin") &&
             Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) &&
-            await db.Users.AsNoTracking().AnyAsync(u => u.Id == id && u.Status == AccountStatus.Active && u.EmailConfirmed))
+            await AdminAccountRequirement.IsEligibleAsync(db, id))
             context.Succeed(requirement);
     }
 }

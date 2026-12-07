@@ -5,5 +5,7 @@
         <span class="admin-sidebar-text">Admin account</span>
         <small class="admin-account-email">@adminEmail</small>
     </a>
-    <button class="admin-sidebar-logout" id="adminLogout" type="button">Log out</button>
+    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+        <button class="admin-sidebar-logout" type="submit">Log out</button>
+    </form>
 </div>

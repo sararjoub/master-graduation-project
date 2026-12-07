@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
+using SkillsSwap.Security;
+
 using Microsoft.AspNetCore.Mvc;
 using SkillsSwap.Models;
 using SkillsSwap.Services;
@@ -6,7 +8,7 @@ using SkillsSwap.Services;
 namespace SkillsSwap.Areas.Admin.Controllers;
 
 [Area("Admin")]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = AdminAccountRequirement.Policy)]
 public sealed class CategoriesController(CatalogueService catalogue) : Controller
 {
     [HttpGet("/Admin/admin-html/manage-categories.html")]

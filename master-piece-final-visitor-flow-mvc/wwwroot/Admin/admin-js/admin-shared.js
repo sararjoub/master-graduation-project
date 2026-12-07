@@ -5,40 +5,30 @@ document.addEventListener('DOMContentLoaded', () => {
     // 
     // 1. تفعيل الرابط النشط في Sidebar
     // 
-    let currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
-    let sidebarLinks = document.querySelectorAll('.admin-sidebar-link');
-
-    sidebarLinks.forEach(link => {
-        let href = link.getAttribute('href');
-        if (href && href.includes(currentPage)) {
-            link.classList.add('active');
-        } else {
-            link.classList.remove('active');
+    const sidebar = document.querySelector('.admin-sidebar');
+    const toggle = document.getElementById('adminSidebarToggle');
+    const overlay = document.getElementById('adminSidebarOverlay');
+    const setOpen = open => {
+        sidebar?.classList.toggle('open', open);
+        overlay?.classList.toggle('open', open);
+        toggle?.setAttribute('aria-expanded', String(open));
+        if (open) sidebar?.querySelector('a')?.focus();
+    };
+    toggle?.addEventListener('click', () => setOpen(!sidebar?.classList.contains('open')));
+    overlay?.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && sidebar?.classList.contains('open')) {
+            setOpen(false);
+            toggle?.focus();
         }
     });
-
-    // 
-    // 2. Sidebar Toggle (للشاشات الصغيرة)
-    // 
-    let sidebarToggle = document.getElementById('adminSidebarToggle');
-    let sidebar = document.getElementById('adminSidebar');
-    let overlay = document.getElementById('adminSidebarOverlay');
-
-    if (sidebarToggle && sidebar) {
-        sidebarToggle.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-            if (overlay) overlay.classList.toggle('open');
+    document.querySelectorAll('[data-admin-preference]').forEach(link => {
+        link.addEventListener('click', event => {
+            event.preventDefault();
+            window.location.assign(link.getAttribute('href'));
         });
-    }
+    });
 
-    if (overlay && sidebar) {
-        overlay.addEventListener('click', () => {
-            sidebar.classList.remove('open');
-            overlay.classList.remove('open');
-        });
-    }
-
-    // 
     // 3. Admin Dropdown (User Menu)
     // 
     let adminUserBtn = document.getElementById('adminUserBtn');
@@ -68,23 +58,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-
-    // 
-    // 4. Logout
-    // 
-    let logoutBtns = document.querySelectorAll('#adminLogout, .admin-dropdown-logout');
-
-    logoutBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (confirm('Are you sure you want to logout?')) {
-                // ✅ لاحقاً: سيتم مسح الجلسة من الـ Backend
-                showAdminNotification('Logging out...', 'info');
-                setTimeout(() => {
-                    window.SitePrefs.navigate('admin-login.html');
-                }, 800);
-            }
-        });
-    });
 
     // 
     // 6. Count-up Animation للأرقام

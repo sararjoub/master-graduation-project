@@ -1,0 +1,86 @@
+@model AdminOperationsPage
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+}
+@section Head {
+    <title>Operations | Skills Swap</title>
+    <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
+}
+<div class="admin-layout">
+    <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+    <main class="admin-main">
+        <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+        <div class="wf-admin-content admin-workspace">
+            @{
+                var requestType = Model.Kind == AdminOperationKind.Requests;
+                var states = requestType ? Enum.GetValues<RequestStatus>().Select(s => (int)s) : Enum.GetValues<SessionStatus>().Select(s => (int)s);
+                string Label(int value) => requestType
+                    ? ((RequestStatus)value) switch {
+                        RequestStatus.Pending => T("Pending", "قيد الانتظار"), RequestStatus.Accepted => T("Accepted", "مقبول"),
+                        RequestStatus.Declined => T("Declined", "مرفوض"), RequestStatus.Cancelled => T("Cancelled", "ملغى"),
+                        _ => T("Completed", "مكتمل") }
+                    : ((SessionStatus)value) switch {
+                        SessionStatus.Scheduled => T("Scheduled", "مجدول"), SessionStatus.Completed => T("Completed", "مكتمل"),
+                        SessionStatus.Cancelled => T("Cancelled", "ملغى"), SessionStatus.NoShow => T("No show", "غياب"),
+                        SessionStatus.PendingConfirmation => T("Pending confirmation", "بانتظار التأكيد"),
+                        SessionStatus.Declined => T("Declined", "مرفوض"), SessionStatus.Withdrawn => T("Withdrawn", "مسحوب"),
+                        _ => T("Expired", "منتهي") };
+                var sections = new[] {
+                    (AdminOperationKind.Requests, T("Learning requests", "طلبات التعلّم"), Model.Requests),
+                    (AdminOperationKind.PeerSessions, T("Peer sessions", "جلسات الشركاء"), Model.PeerSessions),
+                    (AdminOperationKind.ExpertBookings, T("Expert bookings", "حجوزات الخبراء"), Model.ExpertBookings)
+                };
+            }
+            <header class="admin-page-intro">
+                <h1>@T("Learning operations", "عمليات التعلّم")</h1>
+                <p>@T("Read-only overview of peer learning and expert bookings.", "متابعة للقراءة فقط لطلبات التعلّم وجلسات الشركاء وحجوزات الخبراء.")</p>
+            </header>
+            <nav class="admin-kpi-grid" aria-label="@T("Operation type", "نوع العملية")">
+                @foreach (var (kind, label, count) in sections)
+                {
+                    <a asp-action="Index" asp-route-kind="@kind" asp-route-lang="@Context.Request.Query["lang"]"
+                       asp-route-theme="@Context.Request.Query["theme"]" class="admin-kpi @(Model.Kind == kind ? "admin-kpi-current" : null)"
+                       aria-current="@(Model.Kind == kind ? "page" : null)"><strong>@count</strong><span>@label</span></a>
+                }
+            </nav>
+            <section class="admin-surface">
+                <h2>@sections.Single(x => x.Item1 == Model.Kind).Item2</h2>
+                <form class="admin-filter-grid" asp-action="Index" method="get">
+                    <input type="hidden" name="kind" value="@Model.Kind">
+                    <input type="hidden" name="lang" value="@Context.Request.Query["lang"]">
+                    <input type="hidden" name="theme" value="@Context.Request.Query["theme"]">
+                    <label>@T("Search by ID, participant or skill", "ابحث بالرقم أو اسم المشارك أو المهارة")
+                        <input class="form-input" name="search" value="@Model.Search" maxlength="120" type="search" />
+                    </label>
+                    <label>@T("Status", "الحالة")
+                        <select class="form-input" name="status"><option value="">@T("All statuses", "جميع الحالات")</option>
+                            @foreach (var state in states) { <option value="@state" selected="@(Model.Status == state)">@Label(state)</option> }
+                        </select>
+                    </label>
+                    <button class="admin-btn admin-btn-primary" type="submit">@T("Filter", "تصفية")</button>
+                </form>
+                @if (Model.Rows.Count == 0)
+                {
+                    <p class="admin-empty-copy">@T("No records match these filters.", "لا توجد سجلات مطابقة للفلاتر.")</p>
+                }
+                else
+                {
+                    <div class="admin-table-wrapper" tabindex="0" role="region" aria-label="@T("Operations results", "نتائج العمليات")">
+                        <table class="admin-table" data-operations-results>
+                            <thead><tr><th scope="col">ID</th><th scope="col">@T("Learner", "المتعلّم")</th><th scope="col">@T("Teacher", "المعلّم")</th><th scope="col">@T("Skill", "المهارة")</th><th scope="col">@T("Status", "الحالة")</th><th scope="col">@T("Date / UTC", "التاريخ / UTC")</th>@if (!requestType) { <th scope="col">@T("Minutes", "الدقائق")</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var row in Model.Rows)
+                                {
+                                    <tr data-operation-id="@row.Id"><th scope="row">@row.Id</th><td dir="auto">@row.Learner</td><td dir="auto">@row.Teacher</td><td dir="auto">@(ar ? row.SkillAr : row.SkillEn)</td><td><span class="admin-badge">@Label(row.Status)</span></td><td dir="ltr">@row.Date.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</td>@if (!requestType) { <td>@row.Duration</td> }</tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <partial name="_AdminPagination" model="Model.Page" />
+            </section>
+        </div>
+    </main>
+</div>
+<script src="/Admin/admin-js/admin-shared.js" asp-append-version="true"></script>

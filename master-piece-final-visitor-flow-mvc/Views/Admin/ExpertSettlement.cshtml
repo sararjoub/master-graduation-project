@@ -5,13 +5,21 @@
 }
 @section Head { <partial name="~/Views/Admin/_ExpertAdminHead.cshtml" /> }
 <div class="admin-layout"><partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
-<main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar">☰</button><div class="wf-admin-content expert-admin">
+<main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" /><div class="wf-admin-content expert-admin">
 <header class="wf-header">
     <h1>Expert settlement</h1>
     <p>Review simulated compensation and learner disputes.</p>
     <a class="btn btn-outline" href="/Admin/admin-html/expert-applications.html">Expert applications</a>
     @if (evidence is not null) { <a class="btn btn-outline" asp-action="Index">Back to pending sessions</a> }
 </header>
+@if (evidence is null && Model.Count > 0)
+{
+    var ar = Context.Request.Query["lang"] == "ar";
+    <div class="admin-kpi-grid">
+        <div class="admin-kpi"><strong>@Model.Count</strong><span>@(ar ? "التسويات المعلّقة المعروضة" : "Pending settlements shown")</span></div>
+        <div class="admin-kpi"><strong>@Model.Count(row => row.Decision == ExpertDisputeDecision.Pending)</strong><span>@(ar ? "النزاعات المفتوحة المعروضة" : "Open disputes shown")</span></div>
+    </div>
+}
 @if (TempData["ExpertSettlementFeedback"] is string feedback) { <p class="wf-note" role="status">@feedback</p> }
 @if (Model.Count == 0)
 {
@@ -23,9 +31,9 @@
     <article class="wf-card expert-card">
         <h2>@row.Skill · Booking #@row.BookingId</h2>
         <p>Expert @row.Expert · Learner @row.Learner</p>
-        <p><partial name="_ExpertLocalDate" model="row.StartsAt.UtcDateTime" /> · @row.SessionStatus · USD @row.Amount.ToString("0.00") · @row.State</p>
-        @if (row.DisputeReason is string dispute) { <p class="wf-rich"><strong>Case reason</strong> @dispute</p> }
-        @if (row.DecisionReason is string reason) { <p class="wf-rich"><strong>Decision reason</strong> @reason</p> }
+        <p><partial name="_ExpertLocalDate" model="row.StartsAt.UtcDateTime" /> · <span>@row.SessionStatus</span> · <bdi>USD @row.Amount.ToString("0.00")</bdi> · <span>@row.State</span></p>
+        @if (row.DisputeReason is string dispute) { <p class="wf-rich"><strong>Case reason</strong> <span data-user-content dir="auto">@dispute</span></p> }
+        @if (row.DecisionReason is string reason) { <p class="wf-rich"><strong>Decision reason</strong> <span data-user-content dir="auto">@reason</span></p> }
         @if (evidence is null)
         {
             <a class="btn btn-outline" asp-action="Index" asp-route-bookingId="@row.BookingId">Review booking</a>

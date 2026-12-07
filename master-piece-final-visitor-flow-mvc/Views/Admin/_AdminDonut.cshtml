@@ -1,0 +1,37 @@
+@model AdminDonut
+@using System.Globalization
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var total = Model.Slices.Sum(x => x.Count);
+    decimal offset = 0;
+    string N(decimal value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+}
+<section class="analytics-card analytics-donut">
+    <header><h2>@Model.Heading</h2><p>@Model.Caption</p></header>
+    <div class="analytics-donut-body">
+        <div class="analytics-ring">
+            <svg viewBox="0 0 140 140" role="img" aria-label="@Model.Heading">
+                <title>@Model.Heading</title>
+                <circle class="analytics-ring-base" cx="70" cy="70" r="54" />
+                @foreach (var slice in Model.Slices.Where(x => x.Count > 0))
+                {
+                    var percentage = (decimal)slice.Count * 100 / total;
+                    <circle class="analytics-slice @slice.Tone" cx="70" cy="70" r="54" pathLength="100"
+                            transform="rotate(-90 70 70)" stroke-dasharray="@N(percentage) @N(100 - percentage)"
+                            stroke-dashoffset="@N(-offset)">
+                        <title>@slice.Label — @slice.Count (@percentage.ToString("0.#", CultureInfo.InvariantCulture)%)</title>
+                    </circle>
+                    offset += percentage;
+                }
+            </svg>
+            <div class="analytics-ring-total"><strong>@total</strong><small>@(ar ? "الإجمالي" : "Total")</small></div>
+        </div>
+        <ul class="analytics-legend">
+            @foreach (var slice in Model.Slices)
+            {
+                <li><span class="analytics-swatch @slice.Tone" aria-hidden="true"></span><span>@slice.Label</span><strong>@slice.Count</strong></li>
+            }
+        </ul>
+    </div>
+    @if (total == 0) { <p class="analytics-muted">@(ar ? "لا توجد سجلات لعرضها بعد." : "No records to display yet.")</p> }
+</section>

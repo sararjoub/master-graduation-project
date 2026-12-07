@@ -1,0 +1,69 @@
+@model AdminTrend
+@using System.Globalization
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var points = Model.Points;
+    var observed = points.Any(p => p.Value != 0);
+    var maximum = Math.Max(1m, points.Max(p => p.Value));
+    if (Model.Unit != "USD") maximum = Math.Ceiling(maximum / 4) * 4;
+    var minimum = Math.Min(0m, points.Min(p => p.Value));
+    string N(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    decimal X(int i) => 14m + i * 560m / Math.Max(1, points.Count - 1);
+    decimal Y(decimal value) => 157m - (value - minimum) / (maximum - minimum) * 140m;
+    var coordinates = string.Join(" ", points.Select((point, i) => N(X(i)) + "," + N(Y(point.Value))));
+    var baseline = N(Y(0));
+}
+<section class="analytics-card analytics-trend">
+    <header><h2>@Model.Heading</h2><p>@Model.Caption</p></header>
+    @if (!observed)
+    {
+        <div class="analytics-empty"><partial name="_AdminIcon" model="@("chart")" />
+            <p>@(ar ? "لا توجد أحداث مسجّلة خلال هذه الفترة." : "No activity recorded in this period.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="analytics-line-layout" dir="ltr">
+            <div class="analytics-axis-labels" aria-hidden="true">
+                @for (var j = 0; j <= 4; j++)
+                {
+                    var value = maximum - (maximum - minimum) * j / 4;
+                    <span>@value.ToString("0.##", CultureInfo.InvariantCulture)</span>
+                }
+            </div>
+            <svg viewBox="0 0 588 175" class="analytics-line" role="img" aria-label="@Model.Heading">
+                <title>@Model.Heading</title>
+                @for (var j = 0; j <= 4; j++)
+                {
+                    var y = 17 + j * 35;
+                    <line class="analytics-grid-rule" x1="14" y1="@y" x2="574" y2="@y" />
+                }
+                <polygon class="analytics-area" points="14,@baseline @coordinates 574,@baseline" />
+                <polyline class="analytics-curve" pathLength="1" points="@coordinates" />
+                @for (var i = 0; i < points.Count; i++)
+                {
+                    var point = points[i];
+                    <circle class="analytics-hit" cx="@N(X(i))" cy="@N(Y(point.Value))" r="8">
+                        <title>@point.Day.ToString("yyyy-MM-dd") UTC — @point.Value.ToString("0.##", CultureInfo.InvariantCulture) @Model.Unit</title>
+                    </circle>
+                    @if (point.Value != 0)
+                    {
+                        <circle class="analytics-dot" cx="@N(X(i))" cy="@N(Y(point.Value))" r="3" />
+                    }
+                }
+            </svg>
+        </div>
+        <div class="analytics-dates" dir="ltr" aria-hidden="true">
+            <span>@points[0].Day.ToString("dd/MM")</span><span>@points[points.Count / 2].Day.ToString("dd/MM")</span><span>@points[^1].Day.ToString("dd/MM")</span>
+        </div>
+        <details class="analytics-data">
+            <summary>@(ar ? "القيم اليومية" : "Daily values")</summary>
+            <ul>
+                @foreach (var point in points)
+                {
+                    <li><time dir="ltr" datetime="@point.Day.ToString("yyyy-MM-dd")">@point.Day.ToString("dd/MM")</time><strong>@point.Value.ToString("0.##", CultureInfo.InvariantCulture) @Model.Unit</strong></li>
+                }
+            </ul>
+        </details>
+    }
+</section>

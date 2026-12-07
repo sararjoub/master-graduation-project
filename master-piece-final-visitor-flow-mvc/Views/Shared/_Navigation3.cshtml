@@ -1,2 +1,42 @@
-<nav class="admin-sidebar-nav" aria-label="Administration"><span class="admin-sidebar-label">Overview</span><a class="admin-sidebar-link" href="dashboard.html"><span class="admin-sidebar-text">Dashboard</span></a><span class="admin-sidebar-label">People & skills</span><a class="admin-sidebar-link" href="manage-users.html"><span class="admin-sidebar-text">Members</span></a><a class="admin-sidebar-link" href="manage-categories.html"><span class="admin-sidebar-text">Categories</span></a><a class="admin-sidebar-link" href="manage-skills.html"><span class="admin-sidebar-text">Skill directory</span></a><a class="admin-sidebar-link" href="expert-applications.html"><span class="admin-sidebar-text">Expert applications</span></a><a class="admin-sidebar-link" href="manage-reviews.html"><span class="admin-sidebar-text">Reviews</span></a><span class="admin-sidebar-label">Membership</span><a class="admin-sidebar-link" href="plans.html"><span class="admin-sidebar-text">Free &amp; Plus</span></a><a class="admin-sidebar-link" href="manage-subscriptions.html"><span class="admin-sidebar-text">Subscriptions</span></a><a class="admin-sidebar-link" href="transactions.html"><span class="admin-sidebar-text">Transactions</span></a><span class="admin-sidebar-label">Analytics</span><a class="admin-sidebar-link" href="reports.html"><span class="admin-sidebar-text">Analytics</span></a></nav>
-@await Html.PartialAsync("_AdminSidebarFooter")
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var current = Context.Request.Path.Value?.Split('/').Last();
+    var groups = new[]
+    {
+        ("Overview", "نظرة عامة", new[] {
+            ("dashboard", "Dashboard", "لوحة التحكم", "dashboard", "dashboard"),
+            ("reports", "Reports", "التقارير", "chart", "reports"),
+            ("operations", "Operations", "العمليات", "swap", "operations")
+        }),
+        ("People & catalogue", "الأعضاء والكتالوج", new[] {
+            ("manage-users", "Members", "الأعضاء", "users", "manage-users,user-details,edit-user"),
+            ("manage-categories", "Categories", "التصنيفات", "layers", "manage-categories"),
+            ("manage-skills", "Skill directory", "دليل المهارات", "book", "manage-skills,add-edit-skill,skill-saved"),
+            ("expert-applications", "Expert applications", "طلبات الخبراء", "badge", "expert-applications,expert-application"),
+            ("manage-reviews", "Reviews", "التقييمات", "star", "manage-reviews")
+        }),
+        ("Membership & finance", "العضويات والمالية", new[] {
+            ("plans", "Free & Plus", "خطط العضوية", "card", "plans"),
+            ("manage-subscriptions", "Subscriptions", "الاشتراكات", "calendar", "manage-subscriptions"),
+            ("transactions", "Transactions", "المعاملات", "cash", "transactions"),
+            ("expert-settlement", "Expert settlements", "تسويات الخبراء", "wallet", "expert-settlement")
+        })
+    };
+}
+<nav class="admin-sidebar-nav" aria-label="@T("Administration", "الإدارة")">
+    @foreach (var (enGroup, arGroup, items) in groups)
+    {
+        <div class="admin-nav-group">
+            <span class="admin-nav-group-label">@T(enGroup, arGroup)</span>
+            @foreach (var (slug, en, arabic, icon, paths) in items)
+            {
+                var active = paths.Split(',').Any(path => current == path + ".html");
+                <a class="admin-sidebar-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" href="/Admin/admin-html/@(slug).html">
+                    <span class="admin-nav-icon"><partial name="_AdminIcon" model="icon" /></span><span class="admin-sidebar-text">@T(en, arabic)</span>
+                </a>
+            }
+        </div>
+    }
+</nav>
+<partial name="_AdminSidebarFooter" />

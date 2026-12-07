@@ -2,6 +2,7 @@
 @{
     var application = Model.Application;
     var summary = application.Summary;
+    var ar = Context.Request.Query["lang"] == "ar";
     var current = Model.Selected?.Number == summary.RevisionNumber && Model.Selected is not null;
     var review = current && summary.Status == ExpertApplicationStatus.UnderReview;
     var revoke = current && summary.Status == ExpertApplicationStatus.Approved;
@@ -9,11 +10,11 @@
 @section Head { <partial name="~/Views/Admin/_ExpertAdminHead.cshtml" /> }
 <div class="admin-layout">
 <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
-<main class="admin-main"><button type="button" class="admin-mobile-menu" id="adminSidebarToggle" aria-label="Open sidebar" aria-controls="adminSidebar">☰</button><div class="wf-admin-content expert-admin">
+<main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" /><div class="wf-admin-content expert-admin">
     <header class="wf-header">
         <a class="btn btn-outline" asp-action="Index">Expert applications</a>
         <h1>@summary.Skill</h1>
-        <p>@summary.Category / @summary.SubCategory · @ExpertStatusText.Label(summary.Status)</p>
+        <p>@summary.Category / @summary.SubCategory · <span>@ExpertStatusText.Label(summary.Status)</span></p>
     </header>
     @if (TempData["ExpertReviewSuccess"] is string success) { <p class="expert-notice" role="status">@success</p> }
     @if (TempData["ExpertReviewError"] is string error) { <p class="expert-notice" role="alert">@error</p> }
@@ -39,17 +40,17 @@
             @foreach (var revision in application.Revisions)
             {
                 <a class="btn btn-outline" asp-action="Details" asp-route-id="@summary.Id" asp-route-revision="@revision.Number"
-                   aria-current="@(revision.Number == Model.Selected?.Number ? "page" : null)">Revision @revision.Number @(revision.Number == summary.RevisionNumber ? "· Current" : "")</a>
+                   aria-current="@(revision.Number == Model.Selected?.Number ? "page" : null)">@(ar ? "الإصدار" : "Revision") @revision.Number @(revision.Number == summary.RevisionNumber ? (ar ? "· الحالي" : "· Current") : "")</a>
             }
             </nav>
         }
     </section>
     @if (Model.Selected is { } selected)
     {
-        <section class="wf-card expert-card"><h2>Professional background · revision @selected.Number</h2>
+        <section class="wf-card expert-card"><h2>@(ar ? "الخلفية المهنية · الإصدار" : "Professional background · revision") @selected.Number</h2>
             <p><partial name="_ExpertLocalDate" model="selected.Timestamp" /></p>
-            <h3>Experience</h3><p class="expert-text">@selected.Experience</p>
-            <h3>Teaching approach</h3><p class="expert-text">@selected.TeachingApproach</p>
+            <h3>Experience</h3><p class="expert-text" data-user-content dir="auto">@selected.Experience</p>
+            <h3>Teaching approach</h3><p class="expert-text" data-user-content dir="auto">@selected.TeachingApproach</p>
             @if (selected.PortfolioUrl is not null) { <p class="expert-text">Portfolio · @selected.PortfolioUrl</p> }
             @if (selected.WorkSampleUrl is not null) { <p class="expert-text">Work sample · @selected.WorkSampleUrl</p> }
         </section>
@@ -65,7 +66,7 @@
                 @foreach (var item in Model.Events)
                 {
                     <li><strong>@ExpertStatusText.Event(item.Type)</strong> · @item.Actor · <partial name="_ExpertLocalDate" model="item.Time" />
-                        @if (item.Revision.HasValue) { <span> · Revision @item.Revision</span> }
+                        @if (item.Revision.HasValue) { <span> · @(ar ? "الإصدار" : "Revision") @item.Revision</span> }
                         @if (item.Reason is not null) { <p class="expert-text">@item.Reason</p> }
                     </li>
                 }

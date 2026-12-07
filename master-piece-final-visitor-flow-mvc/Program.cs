@@ -72,6 +72,7 @@ builder.Services.AddScoped<ExpertBookingService>();
 builder.Services.AddScoped<ExpertSettlementService>();
 builder.Services.AddScoped<ExpertAdminQueries>();
 builder.Services.AddScoped<IAuthorizationHandler, ExpertReviewAuthorization>();
+builder.Services.AddScoped<IAuthorizationHandler, AdminAccountAuthorization>();
 builder.Services.AddScoped<SubscriptionPayments>();
 builder.Services.AddSingleton<IPaymentGateway, SimulatedPaymentGateway>();
 builder.Services.AddHostedService<ExpertCreditWorker>();
@@ -107,6 +108,8 @@ builder.Services.AddScoped<IAuthorizationHandler, MemberStateAuthorizationHandle
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, MemberAuthorizationResultHandler>();
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(AdminAccountRequirement.Policy, policy => policy.RequireAuthenticatedUser().RequireRole("Admin")
+        .AddRequirements(new AdminAccountRequirement()));
     options.AddPolicy(ExpertReviewRequirement.Policy, policy => policy.RequireAuthenticatedUser().RequireRole("Admin")
         .AddRequirements(new ExpertReviewRequirement()));
     options.AddPolicy(SecurityPolicies.ActiveMember, policy =>
