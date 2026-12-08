@@ -6,7 +6,7 @@ public sealed class ExpertAvailabilityInput
 {
     [Range(1, int.MaxValue)] public int? WindowId { get; set; }
     [Required, StringLength(64)] public string Version { get; set; } = "";
-    [Required, StringLength(60)] public string TimeZoneId { get; set; } = "Asia/Amman";
+    [Required, StringLength(60)] public string TimeZoneId { get; set; } = Services.JordanTime.Id;
     [Required] public DayOfWeek? Day { get; set; }
     [Required, StringLength(5)] public string Start { get; set; } = "";
     [Required, StringLength(5)] public string End { get; set; } = "";

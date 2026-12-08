@@ -23,10 +23,10 @@
     <div class="sent-summary">
         <p><strong>Skill</strong> @Model.Skill</p>
         <p><strong>Status</strong> @(Model.Status == RequestStatus.Declined ? "Rejected" : Model.Status.ToString())</p>
-        <p><strong>Created</strong> @Model.Created.ToString("yyyy-MM-dd HH:mm") UTC</p>
+        <p><strong>Created</strong> @JordanTime.Local(Model.Created).ToString("yyyy-MM-dd HH:mm")</p>
         @if (Model.Responded is DateTime timestamp)
         {
-            <p><strong>Processed</strong> @timestamp.ToString("yyyy-MM-dd HH:mm") UTC</p>
+            <p><strong>Processed</strong> @JordanTime.Local(timestamp).ToString("yyyy-MM-dd HH:mm")</p>
         }
         <p><strong>Learning goal</strong> @Model.Message</p>
     </div>

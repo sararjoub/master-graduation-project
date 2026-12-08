@@ -1,0 +1,279 @@
+/* Shared type scale and accessibility across the existing page layouts. */
+:root {
+    --ui-type-hero: clamp(2rem, 5vw, 3rem);
+    --ui-type-page: clamp(1.625rem, 3vw, 2rem);
+    --ui-type-section: clamp(1.25rem, 2vw, 1.5rem);
+    --ui-type-card: clamp(1rem, 1.5vw, 1.125rem);
+    --ui-type-body: 1rem;
+    --ui-type-secondary: .875rem;
+    --ui-ink-placeholder: #63657a;
+    --ui-focus-ring: #6943a8;
+}
+html[data-theme="dark"] {
+    --ui-ink-placeholder: #b2aac8;
+    --ui-focus-ring: #c6b1ff;
+}
+:is(main, .wf-section, .auth-section, .admin-main, .sub-category-header, .skill-main) h1:not(.brand-wordmark) {
+    font-size: var(--ui-type-page);
+    line-height: 1.2;
+}
+.admin-layout .admin-main :is(.admin-page-intro, .analytics-welcome) h1 {
+    font-size: var(--ui-type-page);
+    line-height: 1.2;
+}
+.hero h1 { font-size: var(--ui-type-hero); line-height: 1.12; }
+:is(.wf-header, .academic-header, .academic-preview-header, .admin-page-intro, .admin-welcome, .categories-header, .sub-category-header, .pricing-heading, .skill-header) h1 {
+    font-size: var(--ui-type-page);
+    line-height: 1.2;
+}
+:is(.wf-card, .admin-surface, .profile-block) h2 {
+    font-size: var(--ui-type-section);
+    line-height: 1.3;
+}
+:is(.category-card, .skill-card, .partner-card, .wf-card) h3 {
+    font-size: var(--ui-type-card);
+    line-height: 1.35;
+}
+:is(.auth-section, .wf-section) .form-label { font-size: var(--ui-type-secondary); }
+.admin-page-intro > p, .academic-header > p:not(.wf-kicker) { font-size: var(--ui-type-body); }
+:is(input, textarea, .form-input, .form-textarea)::placeholder { color: var(--ui-ink-placeholder); opacity: 1; }
+:is(a, button, input, textarea, select, summary):focus-visible {
+    outline: 3px solid var(--ui-focus-ring);
+    outline-offset: 3px;
+}
+.catalogue-name-ar, html[lang="ar"] .catalogue-name-en { display: none; }
+html[lang="ar"] .catalogue-name-ar { display: inline; }
+
+.auth-section .illustration-content h1 {
+    font-family: var(--font-display);
+    color: var(--text-dark);
+    font-size: var(--ui-type-page);
+    line-height: 1.2;
+    margin-block-end: .5rem;
+}
+.auth-section .toggle-password {
+    min-inline-size: 44px;
+    min-block-size: 40px;
+    inset-inline-end: 4px;
+    inset-inline-start: auto;
+}
+.mobile-nav-toggle { display: none; }
+#categorie .category-carousel-dots { gap: 2px; }
+#categorie .category-carousel-dots button,
+#categorie .category-carousel-dots button[aria-current="true"] {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 30px;
+    background: transparent;
+}
+#categorie .category-carousel-dots button::before {
+    position: static;
+    inset: auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 1rem;
+    background: var(--border-primary);
+    pointer-events: none;
+}
+#categorie .category-carousel-dots button[aria-current="true"]::before {
+    width: 18px;
+    background: var(--primary);
+}
+@media (max-width: 820px) {
+    .auth-section .auth-container { gap: 1rem; }
+    .auth-section .auth-illustration {
+        padding-block: .5rem;
+        margin-block-end: 0;
+    }
+    .auth-section .illustration-content > p {
+        margin-block: .45rem;
+        font-size: var(--ui-type-secondary);
+    }
+    .auth-section .illustration-image, .auth-section .illustration-image img {
+        max-block-size: clamp(4.5rem, 15vw, 7rem);
+        object-fit: contain;
+        margin-block: .35rem;
+    }
+    .auth-section .illustration-features {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: .25rem .75rem;
+        margin-block: .5rem;
+    }
+    .auth-section .illustration-features li {
+        margin: 0;
+        font-size: var(--ui-type-secondary);
+    }
+}
+@media (max-width: 768px) {
+    .navbar .mobile-nav-toggle {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        inline-size: 40px;
+        block-size: 40px;
+        background: var(--bg-white);
+        color: var(--text-dark);
+        border: 1px solid var(--border-medium);
+        border-radius: 10px;
+        cursor: pointer;
+    }
+    .mobile-nav-toggle span { font-size: 1.25rem; line-height: 1; }
+    .navbar :is(.navbar-container, .nav-container) { position: relative; }
+    .navbar :is(.navbar-container, .nav-container) > .mobile-nav-open {
+        display: flex;
+        position: absolute;
+        z-index: 10;
+        inset-block-start: 100%;
+        inset-inline: .5rem;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: .5rem;
+        background: var(--bg-white);
+        border: 1px solid var(--border-medium);
+        border-radius: 12px;
+        box-shadow: var(--shadow-md);
+    }
+    header.navbar .nav-container > nav:not(.mobile-nav-open) { display: none; }
+    header.navbar .mobile-nav-open .nav-links {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        padding: 0;
+    }
+    .navbar .mobile-nav-open :is(.navbar-link, .nav-links a) {
+        display: flex;
+        align-items: center;
+        min-block-size: 44px;
+        padding-inline: .75rem;
+        text-align: start;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mobile-nav-toggle, #categorie .category-carousel-dots button { transition: none; }
+}
+
+/* Component defaults for the existing member and administration surfaces. */
+:root {
+    --ui-control-radius: .75rem;
+    --ui-panel-radius: 1.125rem;
+    --ui-panel-padding: clamp(1rem, 2vw, 1.375rem);
+    --ui-gap: clamp(.625rem, 1.5vw, 1rem);
+    --ui-control-height: 2.75rem;
+    --ui-danger-ink: #922f42;
+    --ui-danger-bg: #fff0f2;
+    --ui-danger-border: #dca3ad;
+}
+html[data-theme="dark"] {
+    --ui-danger-ink: #ffc3cf;
+    --ui-danger-bg: #432835;
+    --ui-danger-border: #a1576a;
+}
+:is(.wf-section, .membership-page, .partners-section, .admin-main, .career-header, .profile-header-card, .welcome-header) :is(.btn, .admin-btn) {
+    min-block-size: var(--ui-control-height);
+    padding-block: .55rem;
+    padding-inline: 1rem;
+    font-size: var(--ui-type-secondary);
+    line-height: 1.35;
+    text-align: center;
+}
+:is(.btn-outline, .admin-btn-outline):hover:not(:disabled) { border-color: var(--primary); }
+:is(.wf-section, .membership-page, .admin-main, .partners-section) :is(.btn, .admin-btn):disabled {
+    opacity: .62;
+    cursor: not-allowed;
+    transform: none;
+}
+:is(.wf-section, .membership-page, .admin-main, .partners-section) :is(.btn, .admin-btn):focus-visible {
+    outline: 3px solid var(--ui-focus-ring);
+    outline-offset: 3px;
+}
+:is(.membership-card, .profile-block, .learning-choice-card, .expert-card, .admin-surface) {
+    border-radius: var(--ui-panel-radius);
+    padding: var(--ui-panel-padding);
+}
+:is(.membership-intro, .welcome-header, .partners-header) h1, .profile-header-card .profile-name {
+    font-size: var(--ui-type-page);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+:is(.membership-card, .learning-choice-card, .profile-block, .dashboard-block) h2 {
+    font-size: var(--ui-type-section);
+    line-height: 1.3;
+}
+:is(.person-identity, .expert-card, .request-card) h3 { font-size: var(--ui-type-card); line-height: 1.35; }
+:is(.discovery-filters, .membership-actions, .expert-actions, .profile-header-actions, .admin-filters) {
+    gap: var(--ui-gap);
+}
+:is(.wf-card, .membership-card, .auth-section, .discovery-filters, .admin-main) :is(.form-input, .admin-search-input, .filter-field input, .filter-field select) {
+    min-block-size: var(--ui-control-height);
+    border-radius: var(--ui-control-radius);
+}
+.filter-field { min-inline-size: 0; }
+:is(.discovery-pagination, .admin-pagination) a {
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+}
+:is(.wf-badge, .membership-badge, .verified-badge, .result-pill, .admin-badge) {
+    font-size: .8125rem;
+    line-height: 1.4;
+    max-inline-size: 100%;
+}
+:is(.wf-errors, .expert-validation, .chat-compose-error):not(:empty) {
+    background: var(--ui-danger-bg);
+    border: 1px solid var(--ui-danger-border);
+    color: var(--ui-danger-ink);
+    border-radius: var(--ui-control-radius);
+    overflow-wrap: anywhere;
+}
+:is(.wf-empty, .expert-empty, .admin-empty-copy, .learning-chat-note) { line-height: 1.55; }
+.membership-summary { row-gap: .65rem; }
+:is(.chat-scheduled, .milestone-meta, .membership-transaction-header) { line-height: 1.45; }
+.chat-pdf-card {
+    gap: .5rem .75rem;
+    padding-block: .375rem;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+.chat-pdf-details bdi, .chat-pdf-selection bdi { word-break: normal; overflow-wrap: anywhere; }
+.chat-pdf-selection { padding-block: .5rem; }
+.chat-pdf-selection .btn {
+    min-block-size: 2.5rem;
+    white-space: normal;
+}
+.chat-pdf-trigger { min-block-size: var(--ui-control-height); }
+.chat-compose-error:not([hidden]):not(:empty) { margin: .375rem .75rem; padding: .5rem .75rem; }
+.chat-pdf-card .learning-chat-pdf-link { text-underline-offset: .18em; }
+.timeline-finished + :is(.career-block, .progress-section, .progress-card, .progress-overview) { margin-block-start: var(--ui-gap); }
+.milestone-meta { font-size: .8125rem; }
+.admin-table :is(th, td) { padding-block: .65rem; }
+@media (max-width: 640px) {
+    :is(.membership-actions, .expert-actions, .profile-header-actions) > * { max-inline-size: 100%; }
+    .chat-compose .chat-input-wrapper { min-inline-size: 0; }
+    .chat-compose .chat-input { min-inline-size: 0; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :is(.membership-card, .learning-choice-card, .expert-card) { transition: border-color .18s ease; }
+    :is(.membership-card, .learning-choice-card, .expert-card):hover { border-color: var(--border-primary); }
+}
+
+/* The legacy button skin declares its gradient with !important. Keep this
+   override scoped to the secondary and destructive variants on refined pages. */
+:is(.wf-section, .membership-page, .partners-section, .admin-main, .timeline-actions, .profile-header-card, .welcome-header) :is(.btn-outline, .admin-btn-outline) {
+    background: var(--bg-white) !important;
+    color: var(--text-dark) !important;
+    border: 1px solid var(--border-medium) !important;
+}
+:is(.wf-section, .membership-page, .partners-section, .admin-main, .timeline-actions, .profile-header-card, .welcome-header) :is(.btn-outline, .admin-btn-outline):hover:not(:disabled) {
+    background: var(--primary-bg-light) !important;
+    border-color: var(--primary) !important;
+}
+:is(.wf-section, .membership-page, .admin-main) :is(.btn-danger, .admin-btn-danger) {
+    background: var(--ui-danger-bg) !important;
+    color: var(--ui-danger-ink) !important;
+    border: 1px solid var(--ui-danger-border) !important;
+}
+.career-block.timeline-finished h2 { font-size: var(--ui-type-section); line-height: 1.25; }

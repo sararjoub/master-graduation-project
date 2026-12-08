@@ -23,7 +23,7 @@ public sealed class AcademicPathGenerationService(ApplicationDbContext db, PeerS
     {
         var ar = lang == "ar";
         var categories = await db.Categories.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.NameEn)
-            .Select(x => new AcademicOption(x.Id, ar ? x.NameAr : x.NameEn, 0)).ToListAsync(ct);
+            .Select(x => new AcademicOption(x.Id, ar ? x.NameAr : x.NameEn, 0, x.Slug)).ToListAsync(ct);
         var subs = await db.SubCategories.AsNoTracking().Where(x => x.IsActive && x.Category.IsActive).OrderBy(x => x.NameEn)
             .Select(x => new AcademicOption(x.Id, ar ? x.NameAr : x.NameEn, x.CategoryId)).ToListAsync(ct);
         var known = await db.Skills.AsNoTracking().Where(x => x.Status == PublicationStatus.Published &&
@@ -69,9 +69,9 @@ public sealed class AcademicPathGenerationService(ApplicationDbContext db, PeerS
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (!await locks.LockAsync($"SkillSwap:AcademicGeneration:{user:D}", ct)) return (null, "busy");
-        var today = clock.GetUtcNow().UtcDateTime.Date;
+        var (today, todayEnd) = JordanTime.DayBoundsUtc(clock.GetUtcNow().UtcDateTime);
         if (await Generations.CountAsync(x => x.UserId == user && x.GeneratedAtUtc >= today &&
-                x.GeneratedAtUtc < today.AddDays(1), ct) >= options.Value.DailyLimit)
+                x.GeneratedAtUtc < todayEnd, ct) >= options.Value.DailyLimit)
             return (null, "quota");
         if (!await locks.LockAsync("SkillSwap:AcademicGeneration:Model", ct)) return (null, "busy");
 
@@ -101,10 +101,10 @@ public sealed class AcademicPathGenerationService(ApplicationDbContext db, PeerS
         if (OutputIssue(model, current, lang, currentRules, currentKnown) is not null) return (null, "changed");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var date = now.Date;
+        var (date, dateEnd) = JordanTime.DayBoundsUtc(now);
         // A slow request can cross UTC midnight. Charge only the day on which a valid preview is saved.
         if (date != today && await Generations.CountAsync(x => x.UserId == user && x.GeneratedAtUtc >= date &&
-                x.GeneratedAtUtc < date.AddDays(1), ct) >= options.Value.DailyLimit)
+                x.GeneratedAtUtc < dateEnd, ct) >= options.Value.DailyLimit)
             return (null, "quota");
 
         var expired = now - PreviewLifetime;

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using SkillsSwap.Services.Email;
 using System.Net;
 using System.Net.Http.Json;
 using System.Diagnostics;
@@ -51,6 +53,50 @@ public sealed class AcademicAcceptanceSqlFactAttribute : FactAttribute
 public sealed class ExpertMemberWorkflowTests
 {
     private const string Connection = "Server=localhost;Database=SkillsSwap_Phase07B_Integration;Integrated Security=True;TrustServerCertificate=True";
+
+
+    [SqlServerExpertFoundationFact]
+    public async Task Phase14D_guest_discovery_requires_auth_and_member_navigation_is_shared()
+    {
+        var capture = Environment.GetEnvironmentVariable("SKILLSWAP_14D_BROWSER_SCRIPT") is { Length: > 0 };
+        await using var fixture = await Fixture.CreateAsync(ready: false, kestrel: capture);
+        using var guest = fixture.Visitor();
+        using var basic = fixture.Client(fixture.Other);
+        using var plus = fixture.Client();
+        var slug = await fixture.SlugAsync(fixture.Skill);
+        var details = "/skill-details.html?slug=" + slug;
+        var discover = "/skill-partners.html?skillSlug=" + slug;
+        Assert.Contains("Browse All Categories", await guest.GetStringAsync("/categories.html"));
+        Assert.Contains("href=\"" + discover + "\"", await guest.GetStringAsync(details));
+        foreach (var path in new[] { discover, "/skill-partners.html", "/expert-profile.html",
+            "/exchange-request.html", "/expert-booking.html", "/career-path/start/1" })
+        {
+            using var denied = await guest.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        }
+        foreach (var client in new[] { basic, plus })
+        {
+            var html = await client.GetStringAsync(discover + "&lang=ar");
+            Assert.Matches("""<title[^>]*>Learn [^<]+</title>""", html);
+            Assert.Contains("data-title-ar=", html);
+            foreach (var path in new[] { "/home.html", "/dashboard.html", "/categories.html", "/profile.html",
+                "/career-path.html", "/sessions.html", "/subscription.html", discover })
+            {
+                var page = await client.GetStringAsync(path);
+                var nav = Regex.Match(page, """<div class="navbar-links">([\s\S]*?)</div>""").Groups[1].Value;
+                Assert.Equal(new[] { "Dashboard", "Categories", "Career Path", "Find Partners" },
+                    Regex.Matches(nav, """>([^<]+)</a>""").Select(m => m.Groups[1].Value.Trim()).ToArray());
+                Assert.Contains("id=\"avatarBtn\"", page);
+                Assert.Contains("id=\"siteLogoutForm\"", page);
+            }
+        }
+        var home = await guest.GetStringAsync("/home.html");
+        foreach (var (key, glyph) in new[] { ("education","🎓"), ("technology","💻"), ("handmade","🎨"),
+            ("entertainment","🎬"), ("business","💼"), ("health","❤️") })
+            Assert.Matches("data-category=\"" + key + "\"[^>]*>\\s*<div class=\"cat-icon\">" +
+                Regex.Escape(System.Text.Encodings.Web.HtmlEncoder.Default.Encode(glyph)), home);
+        if (capture) await CaptureExpertAsync(basic, discover, details, "Discovery", "SKILLSWAP_14D_BROWSER_SCRIPT");
+    }
 
     [SqlServerExpertFoundationFact]
     public async Task Expert_upload_gate_rejects_ineligible_requests_before_reading_multipart()
@@ -391,7 +437,7 @@ public sealed class ExpertMemberWorkflowTests
         var page = await expert.GetStringAsync(workspace);
         Assert.Contains("No available periods yet", page);
 
-        Task<HttpResponseMessage> Save(HttpClient client, string html, string start, string end, int? id = null, string zone = "UTC")
+        Task<HttpResponseMessage> Save(HttpClient client, string html, string start, string end, int? id = null, string zone = "Asia/Amman")
         {
             var fields = new Dictionary<string, string>
             {
@@ -405,24 +451,27 @@ public sealed class ExpertMemberWorkflowTests
 
         using var missingToken = await expert.PostAsync(save, new FormUrlEncodedContent([]));
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
-        using var ineligible = await Save(learner, await learner.GetStringAsync(workspace), "09:00", "11:40");
+        using var ineligible = await Save(learner, await learner.GetStringAsync(workspace), "12:00", "14:40");
         Assert.Equal(HttpStatusCode.Forbidden, ineligible.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PostAsync(save, new FormUrlEncodedContent([]))).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, page, "09:00", "11:40")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, page, "12:00", "14:40")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, page, "13:00", "14:00")).StatusCode); // Stale token.
         var rows = await fixture.AvailabilityAsync();
+        using var wrongZone = await Save(expert, await expert.GetStringAsync(workspace), "16:00", "17:00", zone: "UTC");
+        Assert.Contains("Enter valid Jordan times", await wrongZone.Content.ReadAsStringAsync());
+        Assert.Single(await fixture.AvailabilityAsync());
         var row = Assert.Single(rows);
         var edit = workspace + $"?availabilityId={row.Id}";
-        Assert.Contains("09:00", await expert.GetStringAsync(workspace));
-        Assert.Equal(HttpStatusCode.Forbidden, (await Save(learner, await learner.GetStringAsync(workspace), "09:00", "11:40", row.Id)).StatusCode);
+        Assert.Contains("12:00", await expert.GetStringAsync(workspace));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Save(learner, await learner.GetStringAsync(workspace), "12:00", "14:40", row.Id)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await expert.GetAsync(workspace + "?availabilityId=2147483647")).StatusCode);
 
         page = await expert.GetStringAsync(workspace);
-        var overlap = await Save(expert, page, "10:00", "11:00");
+        var overlap = await Save(expert, page, "13:00", "14:00");
         Assert.Contains("Periods cannot overlap", await overlap.Content.ReadAsStringAsync());
         var reversed = await Save(expert, page, "12:30", "11:45");
         Assert.Contains("Periods cannot overlap", await reversed.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, page, "11:40", "12:40")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, page, "14:40", "15:40")).StatusCode);
 
         await fixture.PrepareAvailabilitySlotsAsync(day);
         var slots = await fixture.AvailableSlotsAsync(new DateTimeOffset(day.AddHours(7).AddMinutes(40)));
@@ -438,10 +487,10 @@ public sealed class ExpertMemberWorkflowTests
 
         var editPage = await expert.GetStringAsync(edit);
         Assert.Contains("Edit period", editPage);
-        Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, editPage, "08:40", "11:40", row.Id, "Asia/Amman")).StatusCode);
-        Assert.Contains("08:40", await expert.GetStringAsync(workspace));
+        Assert.Equal(HttpStatusCode.Redirect, (await Save(expert, editPage, "11:40", "14:40", row.Id, "Asia/Amman")).StatusCode);
+        Assert.Contains("11:40", await expert.GetStringAsync(workspace));
         var schedule = await fixture.AvailabilityAsync();
-        Assert.Equal(TimeOnly.Parse("08:40"), schedule.Single(w => w.Id == row.Id).StartsAt);
+        Assert.Equal(TimeOnly.Parse("11:40"), schedule.Single(w => w.Id == row.Id).StartsAt);
         Assert.All(schedule, w => Assert.Equal("Asia/Amman", w.TimeZoneId));
         var remove = await expert.PostAsync($"{save}/{row.Id}/remove", new FormUrlEncodedContent(new Dictionary<string,string>
         {
@@ -486,7 +535,7 @@ public sealed class ExpertMemberWorkflowTests
             }, default);
             Assert.Null(denied.Id);
         }
-        await fixture.PrepareBookingTestAsync(day);
+        await fixture.PrepareBookingTestAsync(day, jordanSchedule: true);
         Assert.Contains("View available times", await learner.GetStringAsync(profile));
 
         var start = new DateTimeOffset(day.AddHours(9));
@@ -509,6 +558,12 @@ public sealed class ExpertMemberWorkflowTests
         Assert.False(Confirmed(await Confirm(Guid.NewGuid(), day.AddHours(10).AddMinutes(20)))); // Peer conflict.
         Assert.False(Confirmed(await Confirm(Guid.NewGuid(), day.AddHours(11)))); // Expert conflict.
         Assert.False(Confirmed(await Confirm(Guid.NewGuid(), start.AddMinutes(1))));
+        Assert.False(Confirmed(await Confirm(Guid.NewGuid(), day.AddHours(11).AddMinutes(40)))); // Ends beyond allocation.
+        Assert.False(Confirmed(await Confirm(Guid.NewGuid(), start.AddDays(35))));
+        var bookingTime = clock.Now;
+        clock.Now = start.AddHours(-2).AddTicks(1);
+        Assert.False(Confirmed(await Confirm(Guid.NewGuid(), start))); // Below minimum notice.
+        clock.Now = bookingTime;
         Assert.False(Confirmed(await Confirm(Guid.NewGuid(), start, accept: false)));
         fixture.Failure.FailEarning = true;
         Assert.False(Confirmed(await Confirm(Guid.NewGuid(), start)));
@@ -690,15 +745,17 @@ public sealed class ExpertMemberWorkflowTests
         Assert.Contains("Expert settlement", await admin.GetStringAsync(adminPage));
         var adminToken = Field(await admin.GetStringAsync(adminPage + "?bookingId=" + cancelled.Id), "__RequestVerificationToken");
         var learnerToken = Field(await learner.GetStringAsync("/sessions.html"), "__RequestVerificationToken");
-        Task<HttpResponseMessage> AdminDecision(long id, string decision) => admin.PostAsync($"/Admin/expert-settlement/{id}",
+        Task<HttpResponseMessage> AdminDecision(long id, string decision, string reason = "Synthetic review decision") => admin.PostAsync($"/Admin/expert-settlement/{id}",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = adminToken,
-                ["decision"] = decision, ["reason"] = "Synthetic review decision" }));
+                ["decision"] = decision, ["reason"] = reason }));
         Task<HttpResponseMessage> Dispute(long id) => learner.PostAsync($"/expert-booking/{id}/dispute",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = learnerToken, ["reason"] = "Expert was absent" }));
 
         var cancelledChat = $"/chat/{cancelled.Session.LearningRequestId}/messages";
         var chatForm = new Dictionary<string, string> { ["__RequestVerificationToken"] = learnerToken, ["body"] = "Before cancellation" };
         Assert.Equal(HttpStatusCode.OK, (await learner.PostAsync(cancelledChat, new FormUrlEncodedContent(chatForm))).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await AdminDecision(cancelled.Id, "cancel", " ")).StatusCode);
+        Assert.Equal(SessionStatus.Scheduled, await db.LearningSessions.Where(s => s.Id == cancelled.LearningSessionId).Select(s => s.Status).SingleAsync());
         Assert.Equal(HttpStatusCode.Redirect, (await AdminDecision(cancelled.Id, "cancel")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await learner.PostAsync(cancelledChat, new FormUrlEncodedContent(chatForm))).StatusCode);
         var cancelledHistory = await learner.GetStringAsync(cancelledChat);
@@ -749,6 +806,10 @@ public sealed class ExpertMemberWorkflowTests
         Assert.Contains("within 24 hours after the scheduled end", await learner.GetStringAsync("/sessions.html"));
         Assert.Equal(HttpStatusCode.Redirect, (await AdminDecision(disputed.Id, "absent")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await AdminDecision(disputed.Id, "absent")).StatusCode);
+        var originalAllocationEnd = await db.Set<ExpertCreditAllocation>().Where(c => c.Subscription.UserId == fixture.Other)
+            .Select(c => c.EndsAtUtc).SingleAsync();
+        clock.Now = new DateTimeOffset(originalAllocationEnd, TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.Redirect, (await AdminDecision(cancelled.Id, "absent")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await AdminDecision(cancelled.Id, "absent")).StatusCode);
 
         var states = await db.Set<ExpertEarning>().AsNoTracking().Where(e => e.Booking.LearnerId == fixture.Other)
@@ -757,9 +818,11 @@ public sealed class ExpertMemberWorkflowTests
         Assert.Equal(ExpertEarningState.Pending, states[insufficient.Id]);
         Assert.Equal(ExpertEarningState.Voided, states[disputed.Id]);
         Assert.Equal(ExpertEarningState.Voided, states[cancelled.Id]);
-        Assert.Equal(2, await db.Set<ExpertCreditMovement>().CountAsync(m =>
-            (m.ExpertBookingId == disputed.Id || m.ExpertBookingId == cancelled.Id) && m.Kind == ExpertCreditMovementKind.Restoration));
-        Assert.Equal(2, await db.Set<ExpertCreditAllocation>().Where(c => c.Subscription.UserId == fixture.Other)
+        Assert.Equal(1, await db.Set<ExpertCreditMovement>().CountAsync(m =>
+            m.ExpertBookingId == disputed.Id && m.Kind == ExpertCreditMovementKind.Restoration));
+        Assert.False(await db.Set<ExpertCreditMovement>().AnyAsync(m =>
+            m.ExpertBookingId == cancelled.Id && m.Kind == ExpertCreditMovementKind.Restoration));
+        Assert.Equal(1, await db.Set<ExpertCreditAllocation>().Where(c => c.Subscription.UserId == fixture.Other)
             .Select(c => c.Remaining).SingleAsync());
         var workspace = await expert.GetStringAsync("/expert-workspace.html");
         Assert.Contains("Simulated expert earnings", workspace);
@@ -876,6 +939,141 @@ public sealed class ExpertMemberWorkflowTests
         Assert.Null(await bypass.AdvanceAsync(booking.Id, fixture.OwnerId, false, default));
     }
 
+
+    [SqlServerExpertFoundationFact]
+    public async Task Phase13D_one_peer_relationship_connects_discovery_chat_pdf_meeting_and_review()
+    {
+        var clock = new ExpertSessionClock { Now = new DateTimeOffset(DateTime.UtcNow.Date.AddHours(9)) };
+        await using var fixture = await Fixture.CreateAsync(ready: false, kestrel: true, clock: clock, chatPdf: true);
+        using var teacher = fixture.Client();
+        using var learner = fixture.Client(fixture.Other);
+        var thirdParty = await fixture.CreateChatOutsiderAsync();
+        using var outsider = fixture.Client(thirdParty);
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var requests = scope.ServiceProvider.GetRequiredService<PeerRequestService>();
+        var skill = await db.Skills.AsNoTracking().SingleAsync(s => s.Id == fixture.Skill);
+        var discovery = await scope.ServiceProvider.GetRequiredService<SkillDiscoveryService>()
+            .DiscoverAsync(skill.Slug, fixture.Other, new());
+        Assert.Contains(discovery!.Partners, p => p.UserId == fixture.OwnerId);
+
+        var input = new PeerRequestInput { TeacherId = fixture.OwnerId, SkillId = skill.Id, Message = "Synthetic peer lesson request" };
+        var created = await requests.CreateAsync(fixture.Other, input, default);
+        Assert.Null(created.Error);
+        var requestId = Assert.IsType<long>(created.Id);
+        Assert.NotNull((await requests.CreateAsync(fixture.Other, input, default)).Error);
+        var request = Assert.IsType<LearningRequest>(await requests.FindAsync(requestId, default));
+        Assert.NotNull(await requests.TransitionAsync(request, thirdParty, RequestStatus.Accepted, default));
+        Assert.Null(await requests.TransitionAsync(request, fixture.OwnerId, RequestStatus.Accepted, default));
+
+        async Task<string?> Act(Guid actor, string action, long? sessionId = null, SessionScheduleInput? values = null)
+        {
+            using var operation = fixture.Host.Services.CreateScope();
+            return await operation.ServiceProvider.GetRequiredService<PeerSessionService>()
+                .ChangeAsync(requestId, sessionId, null, actor, action, values ?? new(), default);
+        }
+        async Task<HttpResponseMessage> Upload(string csrf, byte[] bytes)
+        {
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent(csrf), "__RequestVerificationToken");
+            form.Add(new ByteArrayContent(bytes), "attachment", "peer-lesson.pdf");
+            return await learner.PostAsync($"/chat/{requestId}/messages", form);
+        }
+        async Task<HttpResponseMessage> SendText(HttpClient client, string csrf, string body) =>
+            await client.PostAsync($"/chat/{requestId}/messages", new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["__RequestVerificationToken"] = csrf, ["body"] = body }));
+
+        var starts = clock.Now.AddMinutes(30);
+        var schedule = new SessionScheduleInput
+        {
+            Title = "Synthetic peer lesson", Objectives = "Practice an example", Notes = "Bring a short example", LocalStart = JordanTime.Local(starts).ToString("yyyy-MM-ddTHH:mm"),
+            DurationMinutes = 30
+        };
+        Assert.Null(await Act(fixture.Other, "request"));
+        Assert.Null(await Act(fixture.OwnerId, "schedule", values: schedule));
+        Assert.Contains("overlaps", await Act(fixture.OwnerId, "schedule", values: schedule));
+        var session = await db.LearningSessions.AsNoTracking().SingleAsync(s => s.LearningRequestId == requestId);
+        Assert.Equal(starts, session.StartsAt);
+        Assert.Equal(TimeSpan.Zero, session.StartsAt.Offset);
+
+        var meeting = $"/meetings/{session.Id}";
+        var chat = $"/chat/{requestId}/messages";
+        var details = $"/session-details.html?id={session.Id}";
+        using (var denied = await outsider.GetAsync($"/request-sent.html?id={requestId}"))
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        foreach (var url in new[] { details, meeting, chat })
+        {
+            using var denied = await outsider.GetAsync(url);
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        }
+        var learnerToken = Field(await learner.GetStringAsync($"/chat.html?requestId={requestId}"), "__RequestVerificationToken");
+        var teacherToken = Field(await teacher.GetStringAsync($"/chat.html?requestId={requestId}"), "__RequestVerificationToken");
+        using (var sent = await SendText(learner, learnerToken, "Lesson agenda"))
+            Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        Assert.Contains("Lesson agenda", await teacher.GetStringAsync(chat));
+        using (var reply = await SendText(teacher, teacherToken, "Ready for the lesson"))
+            Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
+        Assert.Contains("Ready for the lesson", await learner.GetStringAsync(chat));
+
+        var pdf = Pdf();
+        using var uploaded = await Upload(learnerToken, pdf);
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        var message = Assert.IsType<ChatMessage>(await uploaded.Content.ReadFromJsonAsync<ChatMessage>());
+        var file = await db.Set<ChatAttachment>().AsNoTracking().SingleAsync(a => a.MessageId == message.Id);
+        try
+        {
+            Assert.Equal(fixture.Other, await db.Messages.Where(m => m.Id == message.Id).Select(m => m.SenderId).SingleAsync());
+            var download = message.Pdf!.DownloadUrl;
+            using (var denied = await outsider.GetAsync(download))
+                Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+            using (var received = await teacher.GetAsync(download))
+            {
+                Assert.Equal("attachment", received.Content.Headers.ContentDisposition?.DispositionType);
+                Assert.Equal(pdf, await received.Content.ReadAsByteArrayAsync());
+            }
+            Assert.DoesNotContain("data-room=", await learner.GetStringAsync(meeting));
+            clock.Now = starts;
+            foreach (var (client, token) in new[] { (teacher, teacherToken), (learner, learnerToken) })
+            {
+                using var opened = await client.PostAsync(meeting, new FormUrlEncodedContent(new Dictionary<string, string>
+                    { ["__RequestVerificationToken"] = token }));
+                Assert.Equal(meeting, opened.Headers.Location?.OriginalString);
+            }
+            var room = Assert.IsType<string>(await db.LearningSessions.Where(s => s.Id == session.Id)
+                .Select(s => s.MeetingProviderId).SingleAsync());
+            Assert.Matches("^skillswap-jitsi-[0-9a-f]{32}$", room);
+            Assert.Contains($"data-room=\"{room}\"", await teacher.GetStringAsync(meeting));
+            Assert.Contains($"data-room=\"{room}\"", await learner.GetStringAsync(meeting));
+            Assert.NotNull(await Act(fixture.Other, "review", session.Id, new() { Rating = 5 }));
+            clock.Now = starts.AddMinutes(30);
+            using (var operation = fixture.Host.Services.CreateScope())
+                Assert.True(await operation.ServiceProvider.GetRequiredService<PeerSessionService>()
+                    .CompleteDueSessionAsync(requestId, session.Id, default));
+            var completed = await db.LearningSessions.AsNoTracking().SingleAsync(s => s.Id == session.Id);
+            Assert.Equal(SessionStatus.Completed, completed.Status);
+            Assert.Equal(clock.Now, completed.CompletedAtUtc);
+            Assert.Null(completed.TeacherCompletedAtUtc);
+            Assert.Null(completed.LearnerCompletedAtUtc);
+            Assert.DoesNotContain("data-room=", await learner.GetStringAsync(meeting));
+            Assert.NotNull(await Act(fixture.OwnerId, "review", session.Id, new() { Rating = 5 }));
+            Assert.Null(await Act(fixture.Other, "review", session.Id, new() { Rating = 5 }));
+            Assert.NotNull(await Act(fixture.Other, "review", session.Id, new() { Rating = 5 }));
+            Assert.Equal(1, await db.Reviews.CountAsync(r => r.LearningSessionId == session.Id));
+            Assert.Null(await Act(fixture.Other, "end"));
+            using (var rejected = await SendText(learner, learnerToken, "Must not be sent"))
+                Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            using (var rejected = await Upload(learnerToken, pdf))
+                Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            Assert.Contains("Lesson agenda", await teacher.GetStringAsync(chat));
+            using var history = await teacher.GetAsync(download);
+            Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        }
+        finally
+        {
+            Assert.True(scope.ServiceProvider.GetRequiredService<ChatPdfStorage>().TryDelete(file.StorageKey));
+        }
+    }
+
     [SqlServerExpertFoundationFact]
     public async Task Private_chat_pdfs_enforce_scope_upload_limits_retention_and_rollback()
     {
@@ -933,7 +1131,7 @@ public sealed class ExpertMemberWorkflowTests
         Assert.Equal("lesson.pdf", entry.Pdf!.Name);
         var downloadUrl = entry.Pdf.DownloadUrl;
         var attachment = await db.Set<ChatAttachment>().AsNoTracking().SingleAsync(a => a.MessageId == entry.Id);
-        var identity = "False|LOCALHOST|SKILLSSWAP_PHASE09C_INTEGRATION";
+        var identity = $"False|LOCALHOST|{db.Database.GetDbConnection().Database.ToUpperInvariant()}";
         var suffix = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)))[..24];
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkillSwap-ChatPdf-" + suffix);
         var storedPath = Path.Combine(folder, attachment.StorageKey + ".pdf");
@@ -970,7 +1168,10 @@ public sealed class ExpertMemberWorkflowTests
                     SizeBytes = ChatPdfStorage.MaxFileBytes, UploadedAtUtc = clock.Now.UtcDateTime });
             await db.SaveChangesAsync();
             Assert.Equal(HttpStatusCode.TooManyRequests, (await Upload(learner, chat, token, pdf)).StatusCode);
-            clock.Now = clock.Now.UtcDateTime.Date.AddDays(1);
+            var midnight = JordanTime.DayBoundsUtc(clock.Now.UtcDateTime).End;
+            clock.Now = new DateTimeOffset(midnight.AddTicks(-1));
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await Upload(learner, chat, token, pdf)).StatusCode);
+            clock.Now = new DateTimeOffset(midnight);
             var nextDay = await Upload(learner, chat, token, pdf, caption: "Caption");
             Assert.Equal(HttpStatusCode.OK, nextDay.StatusCode);
             var nextMessage = (await nextDay.Content.ReadFromJsonAsync<ChatMessage>())!;
@@ -1078,6 +1279,229 @@ public sealed class ExpertMemberWorkflowTests
         Assert.False(AcademicPathGenerationService.ValidOutput(Path(1), skills, "en"));
         Assert.False(AcademicPathGenerationService.ValidOutput(Path(1, 2), skills, "ar"));
         Assert.False(AcademicPathGenerationService.ValidOutput(Path(1, 2) with { Title = new string('a', 101) }, skills, "en"));
+    }
+
+
+    [AcademicAcceptanceSqlFact]
+    public async Task Phase13F_real_catalogue_scenarios_and_persisted_learning_journey()
+    {
+        var clock = new ExpertSessionClock();
+        var browser = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SKILLSWAP_13F_BROWSER_SCRIPT"));
+        await using var fixture = await Fixture.CreateAsync(ready: false, kestrel: browser, clock: clock,
+            academic: true, academicAcceptance: true);
+        using var plus = fixture.Client();
+        using var basic = fixture.Client(fixture.Other);
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var scenarios = new (string Name, int Category, int Sub, string Level, int Hours, string Lang, string Goal, int[] Known)[]
+        {
+            ("Front-end", 1, 1, "Beginner", 6, "en", "Build responsive interactive web pages and then a React interface.", []),
+            ("Machine learning", 1, 2, "Intermediate", 8, "en", "Prepare data in Python and train and evaluate a small supervised model.", []),
+            ("Business and finance", 3, 7, "Beginner", 4, "en", "Build spreadsheets and a financial forecast for a small business.", []),
+            ("IELTS", 4, 8, "Intermediate", 5, "ar", "أريد تحسين المحادثة والقراءة والكتابة باللغة الإنجليزية استعدادًا لاختبار آيلتس.", []),
+            ("Creative media", 6, 12, "Advanced", 7, "en", "Capture and edit a short video with clear framing and sound.", []),
+            ("Wellness", 5, 11, "Intermediate", 3, "en", "Use nutrition basics and mindful habit planning to build a sustainable daily wellbeing routine.", [34])
+        };
+        const string setup = "/career-path-setup.html", timeline = "/career-path.html", history = "/learning-paths.html";
+        var setupHtml = await plus.GetStringAsync(setup);
+        Assert.Contains("The limit resets at midnight Jordan time.", setupHtml);
+        Assert.Contains("academic-generation-quota", await plus.GetStringAsync(setup + "?lang=ar"));
+        if (browser) await CaptureExpertAsync(plus, setup, "", "Setup", "SKILLSWAP_13F_BROWSER_SCRIPT");
+        var failures = new List<string>();
+        var recorded = new Dictionary<string, System.Text.Json.JsonElement>();
+        if (Environment.GetEnvironmentVariable("SKILLSWAP_13F_REUSE") is { Length: > 0 } replayPath)
+        {
+            foreach (var line in await File.ReadAllLinesAsync(replayPath))
+            {
+                using var entry = System.Text.Json.JsonDocument.Parse(line);
+                if (entry.RootElement.TryGetProperty("Stages", out _))
+                    recorded[entry.RootElement.GetProperty("Name").GetString()!] = entry.RootElement.Clone();
+            }
+        }
+        long? completedPath = null;
+        long? active = null;
+        var evidence = Environment.GetEnvironmentVariable("SKILLSWAP_13F_EVIDENCE");
+        async Task Log(object item)
+        {
+            var line = System.Text.Json.JsonSerializer.Serialize(item);
+            if (evidence is not null) await File.AppendAllTextAsync(evidence, line + Environment.NewLine);
+        }
+        async Task Capture(string route, string state)
+        {
+            if (browser) await CaptureExpertAsync(plus, route, "", state, "SKILLSWAP_13F_BROWSER_SCRIPT");
+        }
+        async Task<long> Accept(Guid preview, string url, long? expected = null)
+        {
+            var fields = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = Field(await plus.GetStringAsync(url), "__RequestVerificationToken"),
+                ["id"] = preview.ToString()
+            };
+            if (expected is long old)
+            {
+                fields["expectedActiveId"] = old.ToString();
+                using var rejected = await plus.PostAsync("/career-path/accept", new FormUrlEncodedContent(fields));
+                Assert.StartsWith("/career-path-preview.html", rejected.Headers.Location?.OriginalString);
+                Assert.Equal(CareerPathStatus.Active, await db.CareerPaths.Where(p => p.Id == old).Select(p => p.Status).SingleAsync());
+                fields["confirmReplacement"] = "true";
+            }
+            using var accepted = await plus.PostAsync("/career-path/accept", new FormUrlEncodedContent(fields));
+            Assert.StartsWith(timeline, accepted.Headers.Location?.OriginalString);
+            return await db.CareerPaths.Where(p => p.SourcePreviewId == preview).Select(p => p.Id).SingleAsync();
+        }
+        for (var i = 0; i < scenarios.Length; i++)
+        {
+            var sample = scenarios[i];
+            var client = i is 0 or 1 or 4 ? plus : basic;
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new("__RequestVerificationToken", Field(await client.GetStringAsync(setup), "__RequestVerificationToken")),
+                new("CategoryId", sample.Category.ToString()), new("SubCategoryId", sample.Sub.ToString()),
+                new("Level", sample.Level), new("WeeklyHours", sample.Hours.ToString()), new("lang", sample.Lang),
+                new("Goal", sample.Goal)
+            };
+            fields.AddRange(sample.Known.Select(k => new KeyValuePair<string, string>("KnownSkillIds", k.ToString())));
+            var seconds = 0d;
+            recorded.TryGetValue(sample.Name, out var prior);
+            Guid id;
+            string? url;
+            if (prior.ValueKind != System.Text.Json.JsonValueKind.Undefined)
+            {
+                var previousStages = prior.GetProperty("Stages").EnumerateArray()
+                    .Select(stage => new AcademicStage(stage.GetProperty("SkillId").GetInt32(),
+                        stage.GetProperty("Outcome").GetString()!)).ToList();
+                var replay = new AcademicPreviewData(new AcademicPathInput
+                {
+                    CategoryId = sample.Category, SubCategoryId = sample.Sub, Level = Enum.Parse<SkillLevel>(sample.Level),
+                    WeeklyHours = sample.Hours, Goal = sample.Goal, KnownSkillIds = sample.Known
+                }, sample.Lang, new AcademicModelResult(prior.GetProperty("Title").GetString()!, previousStages), SkillBoundOutcomes: true);
+                id = Guid.NewGuid();
+                db.Add(new AcademicPathGeneration
+                {
+                    Id = id, UserId = client == plus ? fixture.OwnerId : fixture.Other,
+                    GeneratedAtUtc = clock.Now.UtcDateTime, Payload = System.Text.Json.JsonSerializer.Serialize(replay)
+                });
+                await db.SaveChangesAsync();
+                url = $"/career-path-preview.html?id={id}&lang={sample.Lang}";
+            }
+            else
+            {
+                var watch = Stopwatch.StartNew();
+                using var generated = await client.PostAsync("/career-path/generate", new FormUrlEncodedContent(fields));
+                watch.Stop();
+                url = generated.Headers.Location?.OriginalString;
+                if (generated.StatusCode != HttpStatusCode.Redirect || url is null)
+                {
+                    var error = Regex.Match(await generated.Content.ReadAsStringAsync(), """role="alert">([^<]+)""").Groups[1].Value;
+                    failures.Add(sample.Name);
+                    await Log(new { sample.Name, sample.Level, sample.Hours, sample.Lang, sample.Goal, sample.Known,
+                        Seconds = watch.Elapsed.TotalSeconds, Status = (int)generated.StatusCode, Error = WebUtility.HtmlDecode(error) });
+                    continue;
+                }
+                var parsed = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(new Uri("https://localhost"), url).Query);
+                if (!Guid.TryParse(parsed["id"], out id))
+                {
+                    failures.Add(sample.Name);
+                    await Log(new { sample.Name, sample.Level, sample.Hours, sample.Lang, sample.Goal, sample.Known,
+                        Seconds = watch.Elapsed.TotalSeconds, Status = (int)generated.StatusCode, Error = "No preview identifier" });
+                    continue;
+                }
+                seconds = watch.Elapsed.TotalSeconds;
+            }
+            var row = await db.Set<AcademicPathGeneration>().AsNoTracking().SingleAsync(x => x.Id == id);
+            var result = System.Text.Json.JsonSerializer.Deserialize<AcademicPreviewData>(row.Payload!)!;
+            var preview = await scope.ServiceProvider.GetRequiredService<AcademicPathGenerationService>()
+                .PreviewAsync(row.UserId, id, default);
+            var ids = result.Path.Stages.Select(s => s.SkillId).ToArray();
+            var catalogue = await db.Skills.AsNoTracking().Where(s => ids.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id);
+            if (prior.ValueKind == System.Text.Json.JsonValueKind.Undefined)
+                await Log(new { sample.Name, sample.Level, sample.Hours, sample.Lang, sample.Goal, sample.Known,
+                Seconds = seconds, result.Path.Title,
+                Stages = result.Path.Stages.Select((s, index) => new
+                {
+                    s.SkillId, Skill = catalogue[s.SkillId].NameEn, Tier = catalogue[s.SkillId].AccessTier.ToString(),
+                    catalogue[s.SkillId].Description, s.Outcome, preview!.Stages[index].Teachers, preview.Stages[index].Experts
+                }) });
+            Assert.Equal(sample.Sub, result.Input.SubCategoryId);
+            Assert.InRange(ids.Length, 2, 6);
+            Assert.Equal(ids.Length, ids.Distinct().Count());
+            Assert.Empty(ids.Intersect(sample.Known));
+            Assert.All(ids, skill => { Assert.Equal(sample.Sub, catalogue[skill].SubCategoryId); Assert.Equal(PublicationStatus.Published, catalogue[skill].Status); });
+            Assert.All(ids.Take(2), skill => Assert.Equal(AccessTier.Free, catalogue[skill].AccessTier));
+            Assert.All(result.Path.Stages, stage => { Assert.False(string.IsNullOrWhiteSpace(stage.Outcome)); Assert.DoesNotContain("**", stage.Outcome); });
+
+            if (i == 0)
+            {
+                await Capture(url, "Preview");
+                var path = await Accept(id, url);
+                var steps = await db.CareerPathSteps.AsNoTracking().Where(s => s.CareerPathId == path).OrderBy(s => s.Order).ToArrayAsync();
+                Assert.Equal(ProgressStatus.Available, steps[0].ProgressStatus);
+                Assert.All(steps.Skip(1), step => Assert.Equal(ProgressStatus.Locked, step.ProgressStatus));
+                using (var start = await plus.GetAsync($"/career-path/start/{steps[0].Id}"))
+                    Assert.Contains($"skillSlug={catalogue[ids[0]].Slug}", start.Headers.Location?.OriginalString);
+                await Capture(timeline, "Timeline");
+                var token = Field(await plus.GetStringAsync(timeline), "__RequestVerificationToken");
+                async Task<HttpResponseMessage> Complete(long step) => await plus.PostAsync("/career-path/complete",
+                    new FormUrlEncodedContent(new Dictionary<string, string>
+                    { ["__RequestVerificationToken"] = token, ["id"] = step.ToString(), ["confirmed"] = "true" }));
+                var checkedTier = false;
+                for (var index = 0; index < steps.Length; index++)
+                {
+                    var step = steps[index];
+                    if (!checkedTier && catalogue[ids[index]].AccessTier == AccessTier.Plus)
+                    {
+                        var subscription = await db.Subscriptions.AsNoTracking().SingleAsync(s => s.UserId == fixture.OwnerId);
+                        await db.Subscriptions.Where(s => s.Id == subscription.Id)
+                            .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndsAtUtc, clock.Now.UtcDateTime));
+                        try
+                        {
+                            using var blocked = await Complete(step.Id);
+                            Assert.Contains("Upgrade to Plus", await plus.GetStringAsync(blocked.Headers.Location!));
+                            Assert.False(await db.CareerPathSteps.AnyAsync(s => s.Id == step.Id && s.CompletedAtUtc != null));
+                        }
+                        finally
+                        {
+                            await db.Subscriptions.Where(s => s.Id == subscription.Id)
+                                .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndsAtUtc, subscription.EndsAtUtc));
+                        }
+                        checkedTier = true;
+                    }
+                    using var done = await Complete(step.Id);
+                    Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
+                    var statuses = await db.CareerPathSteps.AsNoTracking().Where(s => s.CareerPathId == path)
+                        .OrderBy(s => s.Order).Select(s => s.ProgressStatus).ToArrayAsync();
+                    Assert.All(statuses.Take(index + 1), status => Assert.Equal(ProgressStatus.Completed, status));
+                    if (index + 1 < steps.Length) Assert.Equal(ProgressStatus.Available, statuses[index + 1]);
+                    Assert.All(statuses.Skip(index + 2), status => Assert.Equal(ProgressStatus.Locked, status));
+                    if (index == 0) await Capture(timeline, "Progress");
+                    if (index == steps.Length - 1)
+                    {
+                        var completion = done.Headers.Location!.OriginalString;
+                        Assert.Contains("100%", await plus.GetStringAsync(completion));
+                        await Capture(completion, "Completed");
+                    }
+                }
+                completedPath = path;
+                await Log(new { Journey = "Completed", StageCount = steps.Length, PlusGateChecked = checkedTier });
+            }
+            if (i == 1) active = await Accept(id, url);
+            if (i == 4 && active is long replaced)
+            {
+                await Accept(id, url, replaced);
+                Assert.Equal(CareerPathStatus.Archived, await db.CareerPaths.Where(p => p.Id == replaced).Select(p => p.Status).SingleAsync());
+                if (completedPath.HasValue)
+                {
+                    Assert.Equal(CareerPathStatus.Completed, await db.CareerPaths.Where(p => p.Id == completedPath).Select(p => p.Status).SingleAsync());
+                    Assert.All(await db.CareerPathSteps.Where(s => s.CareerPathId == completedPath).ToArrayAsync(),
+                        step => Assert.Equal(ProgressStatus.Completed, step.ProgressStatus));
+                    Assert.Contains("Completed", await plus.GetStringAsync($"{history}?id={completedPath}"));
+                }
+                await Capture(history, "History");
+                await Log(new { Journey = "Replacement confirmed", CompletedHistoryPreserved = completedPath.HasValue });
+            }
+        }
+        Assert.True(failures.Count == 0, "Scenarios without a real preview: " + string.Join(", ", failures));
     }
 
     [AcademicPathSqlFact]
@@ -1279,6 +1703,18 @@ public sealed class ExpertMemberWorkflowTests
             new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["id"] = previewId, ["lang"] = "en" }));
         Assert.StartsWith("/career-path-preview.html", regenerate.Headers.Location?.OriginalString);
         Assert.Equal(2, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.Other));
+
+        var midnight = JordanTime.DayBoundsUtc(clock.Now.UtcDateTime).End;
+        clock.Now = new DateTimeOffset(midnight.AddTicks(-1));
+        // Exercise the daily quota directly so the independent HTTP burst limiter does not mask it.
+        var generation = scope.ServiceProvider.GetRequiredService<AcademicPathGenerationService>();
+        var input = new AcademicPathInput { CategoryId = 1, SubCategoryId = 1, Level = SkillLevel.Beginner, WeeklyHours = 4 };
+        var stillExhausted = await generation.GenerateAsync(fixture.OwnerId, input, "en", default);
+        Assert.Equal("quota", stillExhausted.Error);
+        clock.Now = new DateTimeOffset(midnight);
+        var nextDay = await generation.GenerateAsync(fixture.OwnerId, input, "en", default);
+        Assert.NotNull(nextDay.Id);
+        Assert.Equal(6, await db.Set<AcademicPathGeneration>().CountAsync(g => g.UserId == fixture.OwnerId));
     }
 
     [AcademicAcceptanceSqlFact]
@@ -1358,6 +1794,112 @@ public sealed class ExpertMemberWorkflowTests
         }
     }
 
+
+
+    [SqlServerExpertFoundationFact]
+    public async Task Phase13C_member_identity_cookie_lifecycle()
+    {
+        var mail = new CapturedAccountMail();
+        await using var fixture = await Fixture.CreateAsync(ready: false, accountMail: mail);
+        using var registrationBrowser = fixture.Visitor();
+        var browser = registrationBrowser;
+        using var scope = fixture.Host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var email = Guid.NewGuid().ToString("N") + "@example.test";
+        var password = "Test!a7_" + Guid.NewGuid().ToString("N");
+        async Task<HttpResponseMessage> Post(string url, string form, params (string Key, string Value)[] values)
+        {
+            var fields = values.ToDictionary(x => x.Key, x => x.Value);
+            fields["__RequestVerificationToken"] = Field(await browser.GetStringAsync(form), "__RequestVerificationToken");
+            return await browser.PostAsync(url, new FormUrlEncodedContent(fields));
+        }
+        Task<HttpResponseMessage> Login(string secret) =>
+            Post("/login.html", "/login.html", ("Email", email), ("Password", secret));
+        const string signup = "/signup.html", profile = "/profile-setup.html", change = "/change-password.html",
+            forgot = "/forgot-password.html", reset = "/reset-password.html";
+        try
+        {
+            using (var missingCsrf = await browser.PostAsync(signup, new FormUrlEncodedContent([])))
+                Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+            using (var registered = await Post(signup, signup, ("FullName", "Phase 13C Test Member"),
+                ("Email", email), ("Password", password), ("ConfirmPassword", password), ("AcceptTerms", "true")))
+                Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+            var member = Assert.IsType<ApplicationUser>(await manager.FindByEmailAsync(email));
+            Assert.False(member.EmailConfirmed);
+            Assert.True(await manager.IsInRoleAsync(member, "Member"));
+            Assert.Contains(AccountEmailKind.Verify, mail.Links.Keys);
+            using (var rejected = await Login(password))
+                Assert.Contains("Confirm your email before signing in.", await rejected.Content.ReadAsStringAsync());
+
+            var cache = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+            cache.Remove(("verification", manager.NormalizeEmail(email)!));
+            using (var resend = await Post("/account/resend-confirmation", "/verify-email.html", ("email", email)))
+                Assert.Equal(HttpStatusCode.Redirect, resend.StatusCode);
+            var confirmation = new Uri(mail.Links[AccountEmailKind.Resend]).PathAndQuery;
+            using (var invalid = await browser.GetAsync("/account/confirm-email?userId=" + member.Id + "&code=invalid"))
+                Assert.StartsWith("/verify-email.html", invalid.Headers.Location?.OriginalString);
+            using (var confirmed = await browser.GetAsync(confirmation))
+                Assert.StartsWith(profile, confirmed.Headers.Location?.OriginalString);
+            using (var completed = await Post(profile, profile, ("FullName", "Phase 13C Test Member"),
+                ("LearnSkillIds", fixture.Skill.ToString())))
+                Assert.StartsWith("/welcome.html", completed.Headers.Location?.OriginalString);
+            Assert.True(await db.Users.AsNoTracking().AnyAsync(u => u.Id == member.Id && u.IsProfileComplete && u.EmailConfirmed));
+            Assert.False(await scope.ServiceProvider.GetRequiredService<PlusEntitlement>().HasAccessAsync(member.Id));
+            using (var denied = await browser.GetAsync("/Admin/admin-html/dashboard.html"))
+                Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            using (var logout = await Post("/account/logout", change))
+                Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            using (var replay = await browser.GetAsync(confirmation))
+                Assert.StartsWith("/login.html", replay.Headers.Location?.OriginalString);
+
+            // A new host gives the recovery scenario an independent HTTP rate-limit window.
+            await using var recoveryFixture = await Fixture.CreateAsync(ready: false, accountMail: mail);
+            using var recoveryBrowser = recoveryFixture.Visitor();
+            browser = recoveryBrowser;
+            using (var requested = await Post(forgot, forgot, ("Email", email)))
+                Assert.Contains("If an eligible account exists", await requested.Content.ReadAsStringAsync());
+            var resetUrl = new Uri(mail.Links[AccountEmailKind.Reset]);
+            var code = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(resetUrl.Query)["code"].ToString();
+            Task<HttpResponseMessage> Reset(string secret) => Post(reset, resetUrl.PathAndQuery,
+                ("UserId", member.Id.ToString()), ("Code", code), ("Password", secret), ("ConfirmPassword", secret));
+            using (var result = await Reset(password + "R"))
+                Assert.StartsWith("/login.html", result.Headers.Location?.OriginalString);
+            using (var replay = await Reset(password))
+                Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+            using (var login = await Login(password + "R"))
+                Assert.StartsWith("/dashboard.html", login.Headers.Location?.OriginalString);
+            using (var changed = await Post(change, change, ("CurrentPassword", password + "R"),
+                ("NewPassword", password + "C"), ("ConfirmPassword", password + "C")))
+                Assert.StartsWith(change, changed.Headers.Location?.OriginalString);
+            using (var logout = await Post("/account/logout", change))
+                Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            using (var login = await Login(password + "C"))
+                Assert.StartsWith("/dashboard.html", login.Headers.Location?.OriginalString);
+            using (var logout = await Post("/account/logout", change))
+                Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            await db.Users.Where(u => u.Id == member.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Status, AccountStatus.Suspended));
+            using (var suspended = await Login(password + "C"))
+                Assert.Contains("This account is not active.", await suspended.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            await db.UserSkills.Where(s => db.Users.Any(u => u.Email == email && u.Id == s.UserId)).ExecuteDeleteAsync();
+            await db.UserRoles.Where(r => db.Users.Any(u => u.Email == email && u.Id == r.UserId)).ExecuteDeleteAsync();
+            await db.Users.Where(u => u.Email == email).ExecuteDeleteAsync();
+        }
+    }
+
+    private sealed class CapturedAccountMail : IAccountEmailSender
+    {
+        public Dictionary<AccountEmailKind, string> Links { get; } = [];
+        public Task<AccountEmailDeliveryResult> SendAsync(AccountEmailKind kind, string recipient, string actionUrl,
+            string language, CancellationToken cancellationToken = default)
+        {
+            Links[kind] = actionUrl;
+            return Task.FromResult(new AccountEmailDeliveryResult(true));
+        }
+    }
 
     [AcademicAcceptanceSqlFact]
     public async Task Phase12D_admin_authentication_roundtrip_uses_actual_identity_cookie()
@@ -1528,6 +2070,106 @@ public sealed class ExpertMemberWorkflowTests
         var metrics = (await operations.GetDashboardAsync()).Metrics;
         Assert.Equal(after.CompletedPaths + 1, metrics.CompletedPaths);
         Assert.Equal(metrics, (await operations.GetAnalyticsAsync()).Metrics);
+
+        await fixture.CreateChatOutsiderAsync(); // Active Basic member without any paid entitlement.
+        clock.Now = new DateTimeOffset(day.AddHours(9).AddMinutes(40));
+        Assert.True(await scope.ServiceProvider.GetRequiredService<PeerSessionService>()
+            .CompleteDueSessionAsync(await db.Set<ExpertBooking>().Where(x => x.Id == booking.Id)
+                .Select(x => x.Session.LearningRequestId).SingleAsync(), bookedSessionId, default, expert: true));
+        // Compare the application projections to SQL over the persisted rows, including both sides of Jordan midnight.
+        var jordanDate = JordanTime.Local(clock.Now).Date;
+        var midnightUtc = DateTime.SpecifyKind(jordanDate.AddHours(-3), DateTimeKind.Utc);
+        var ownerSubscription = await db.Subscriptions.Where(s => s.UserId == fixture.OwnerId).Select(s => s.Id).SingleAsync();
+        foreach (var (offset, amount, state) in new[]
+        {
+            (-1, 12.25m, PaymentStatus.Paid), (1, 15.75m, PaymentStatus.Paid), (2, 99m, PaymentStatus.Failed)
+        })
+            db.Payments.Add(new Payment
+            {
+                SubscriptionId = ownerSubscription, Provider = SimulatedPaymentGateway.ProviderName,
+                ProviderReference = Guid.NewGuid().ToString("N"), Currency = "USD", Amount = amount,
+                Status = state, CreatedAtUtc = midnightUtc.AddMinutes(offset)
+            });
+        db.CareerPaths.AddRange(
+            new CareerPath { UserId = fixture.OwnerId, Title = "Synthetic active reporting path", Status = CareerPathStatus.Active },
+            new CareerPath { UserId = fixture.Other, Title = "Synthetic archived reporting path", Status = CareerPathStatus.Archived });
+        await db.SaveChangesAsync();
+
+        Task<int> Count(FormattableString sql) => db.Database.SqlQuery<int>(sql).SingleAsync();
+        var now = clock.Now.UtcDateTime;
+        var memberCount = await Count($"""
+            SELECT COUNT(*) AS Value FROM dbo.AspNetUsers u
+            WHERE EXISTS (SELECT 1 FROM dbo.AspNetUserRoles ur JOIN dbo.AspNetRoles r ON r.Id=ur.RoleId
+                WHERE ur.UserId=u.Id AND r.NormalizedName='MEMBER')
+              AND NOT EXISTS (SELECT 1 FROM dbo.AspNetUserRoles ur JOIN dbo.AspNetRoles r ON r.Id=ur.RoleId
+                WHERE ur.UserId=u.Id AND r.NormalizedName='ADMIN')
+            """);
+        var plusCount = await Count($"""
+            SELECT COUNT(DISTINCT s.UserId) AS Value FROM dbo.Subscriptions s JOIN dbo.Plans p ON p.Id=s.PlanId
+            WHERE p.Code='PLUS' AND s.Status={(int)SubscriptionStatus.Active} AND s.StartsAtUtc<={now} AND s.EndsAtUtc>{now}
+              AND EXISTS (SELECT 1 FROM dbo.Payments a WHERE a.SubscriptionId=s.Id AND a.Status={(int)PaymentStatus.Paid} AND a.Amount>0)
+            """);
+        var skillsCount = await Count($"""
+            SELECT COUNT(*) AS Value FROM dbo.Skills s JOIN dbo.SubCategories b ON b.Id=s.SubCategoryId
+            JOIN dbo.Categories c ON c.Id=b.CategoryId WHERE s.Status={(int)PublicationStatus.Published} AND b.IsActive=1 AND c.IsActive=1
+            """);
+        var eligibleExperts = await Count($"""
+            SELECT COUNT(DISTINCT a.UserId) AS Value FROM dbo.ExpertApplications a JOIN dbo.AspNetUsers u ON a.UserId=u.Id
+            JOIN dbo.Skills s ON s.Id=a.SkillId JOIN dbo.SubCategories b ON b.Id=s.SubCategoryId JOIN dbo.Categories c ON c.Id=b.CategoryId
+            WHERE a.Status={(int)ExpertApplicationStatus.Approved} AND u.Status={(int)AccountStatus.Active}
+              AND u.EmailConfirmed=1 AND u.IsProfileComplete=1 AND b.IsActive=1 AND c.IsActive=1 AND s.Status={(int)PublicationStatus.Published}
+              AND EXISTS (SELECT 1 FROM dbo.UserSkills us WHERE us.UserId=a.UserId AND us.SkillId=a.SkillId AND us.Intent={(int)SkillIntent.Teach})
+              AND EXISTS (SELECT 1 FROM dbo.Subscriptions sub JOIN dbo.Plans p ON p.Id=sub.PlanId
+                  WHERE sub.UserId=u.Id AND p.Code='PLUS' AND sub.Status={(int)SubscriptionStatus.Active} AND sub.StartsAtUtc<={now} AND sub.EndsAtUtc>{now}
+                  AND EXISTS (SELECT 1 FROM dbo.Payments pay WHERE pay.SubscriptionId=sub.Id AND pay.Status={(int)PaymentStatus.Paid} AND pay.Amount>0))
+            """);
+        Task<decimal> Revenue(DateTime from, DateTime until) => db.Database.SqlQuery<decimal>($"""
+            SELECT COALESCE(SUM(p.Amount),0) AS Value FROM dbo.Payments p
+            WHERE p.Status={(int)PaymentStatus.Paid} AND p.Provider={SimulatedPaymentGateway.ProviderName} AND p.Currency='USD'
+            AND p.CreatedAtUtc>={from} AND p.CreatedAtUtc<{until}
+            """).SingleAsync();
+        Task<int> PathCount(CareerPathStatus state) => Count($"SELECT COUNT(*) AS Value FROM dbo.CareerPaths WHERE Status={(int)state}");
+        Task<int> ReviewCount(bool expert) => Count($"""
+            SELECT COUNT(*) AS Value FROM dbo.Reviews r JOIN dbo.LearningSessions s ON s.Id=r.LearningSessionId
+            JOIN dbo.LearningRequests l ON l.Id=s.LearningRequestId WHERE l.IsExpertBooking={expert}
+            """);
+        var expected = new AdminMetrics(memberCount, skillsCount, eligibleExperts, plusCount,
+            await PathCount(CareerPathStatus.Active), await PathCount(CareerPathStatus.Completed), await PathCount(CareerPathStatus.Archived),
+            await Count($"SELECT COUNT(*) AS Value FROM dbo.LearningSessions"),
+            await Count($"SELECT COUNT(*) AS Value FROM dbo.LearningSessions WHERE Status={(int)SessionStatus.Completed}"),
+            await Revenue(DateTime.UnixEpoch, DateTime.MaxValue));
+        var dashboard = await operations.GetDashboardAsync();
+        var analytics = await operations.GetAnalyticsAsync();
+        Assert.Equal(expected, dashboard.Metrics);
+        Assert.Equal(expected, analytics.Metrics);
+        Assert.Equal(1, dashboard.Charts.BasicMembers);
+        Assert.Equal(2, dashboard.Charts.PlusMembers);
+        Assert.Contains(dashboard.Charts.Sessions, series => series.Expert && series.Completed == 1);
+        await fixture.SuspendOwnerAsync();
+        Assert.Equal(0, (await operations.GetDashboardAsync()).Metrics.EligibleExperts);
+        await db.Users.Where(u => u.Id == fixture.OwnerId).ExecuteUpdateAsync(set => set.SetProperty(u => u.Status, AccountStatus.Active));
+        Assert.Equal(await ReviewCount(false), analytics.PeerReviews);
+        Assert.Equal(await ReviewCount(true), analytics.ExpertReviews);
+        var expectedRequests = await Count($"SELECT COUNT(*) AS Value FROM dbo.LearningRequests WHERE SkillId={primarySkill.Id} AND IsExpertBooking=0");
+        Assert.Equal(expectedRequests, analytics.PopularSkills.Single(s => s.Skill == primarySkill.NameEn).Requests);
+        var beforeMidnight = await Revenue(midnightUtc.AddDays(-1), midnightUtc);
+        var afterMidnight = await Revenue(midnightUtc, midnightUtc.AddDays(1));
+        Assert.Equal(beforeMidnight, dashboard.Charts.Revenue.Single(point => point.Day == jordanDate.AddDays(-1)).Value);
+        Assert.Equal(afterMidnight, dashboard.Charts.Revenue.Single(point => point.Day == jordanDate).Value);
+        var reportHtml = await admin.GetStringAsync(root + "reports.html");
+        Assert.Contains("Reviews by learning type", reportHtml);
+        Assert.DoesNotContain(requestSecret, reportHtml);
+        Assert.DoesNotContain(roomSecret, reportHtml);
+        if (Environment.GetEnvironmentVariable("SKILLSWAP_13G_EVIDENCE") is { Length: > 0 } evidence)
+        {
+            await File.WriteAllTextAsync(evidence, System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Expected = expected, Dashboard = dashboard.Metrics, Reports = analytics.Metrics,
+                analytics.PeerReviews, analytics.ExpertReviews, ExpectedRequests = expectedRequests,
+                BeforeMidnight = beforeMidnight, AfterMidnight = afterMidnight,
+                dashboard.Charts.BasicMembers, dashboard.Charts.PlusMembers, dashboard.Charts.Sessions
+            }));
+        }
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKILLSWAP_12D_BROWSER_SCRIPT")))
         {
             var adminApplication = await db.ExpertApplications.Where(a => a.UserId == fixture.OwnerId)
@@ -2416,6 +3058,7 @@ public sealed class ExpertMemberWorkflowTests
     [InlineData("""{"1":"Write a Python function and test two inputs.","2":"Run a SQL join and check the row count.","3":"Calculate the median and explain one outlier.","5":"An unrequested outcome in place of the model."}""", false)]
     [InlineData("""{"1":"Write a Python function and test two inputs.","1":"Overwrites the first outcome.","2":"Run a SQL join and check the row count.","3":"Calculate the median and explain one outlier.","4":"Train a model and compare its test score."}""", false)]
     [InlineData("""{"1":"Write a Python function and test two inputs.","2":"Run a SQL join and check the row count.","3":"  ","4":"Train a model and compare its test score."}""", false)]
+    [InlineData("""{"1":"Write a Python function and test two inputs.","2":"Run a SQL join and check the row count.","3":"Calculate the median and explain how the","4":"Train a model and compare its test score."}""", false)]
     public async Task Academic_focused_outcomes_are_keyed_by_skill_even_when_reordered(string outcomes, bool valid)
     {
         using var http = new HttpClient(new AcademicOutcomeReply("{\"title\":\"A practical path\",\"outcomes\":" + outcomes + "}"))
@@ -2729,11 +3372,11 @@ public sealed class ExpertMemberWorkflowTests
         Assert.Equal(HttpStatusCode.Redirect, (await Submit(member, fixture.Skill, retry, Field(retry, "Version"))).StatusCode);
         await Decide(admin, id, await admin.GetStringAsync(reviewUrl), "Approved", null);
         var general = await other.GetStringAsync("/skill-partners.html?search=Synthetic%20expert");
-        Assert.Single(Regex.Matches(general, "Verified for HTML &amp; CSS"));
-        Assert.DoesNotContain("Verified for JavaScript", general);
+        Assert.Single(Regex.Matches(general, """Verified for</span>\s*<bdi[^>]*>\s*<span class="catalogue-name-en">HTML &amp; CSS"""));
+        Assert.DoesNotMatch("""Verified for</span>\s*<bdi[^>]*>\s*<span class="catalogue-name-en">JavaScript""", general);
         Assert.DoesNotContain("Sample experience", general);
         other.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
-        Assert.DoesNotContain("Verified for HTML &amp; CSS", await other.GetStringAsync("/skill-partners.html"));
+        Assert.DoesNotMatch("""Verified for</span>\s*<bdi[^>]*>\s*<span class="catalogue-name-en">HTML &amp; CSS""", await other.GetStringAsync("/skill-partners.html"));
         Assert.All(Directory.EnumerateFiles(fixture.Root), file =>
             Assert.StartsWith(LocalExpertDocuments.KeyPrefix, Path.GetFileName(file)));
     }
@@ -2747,10 +3390,10 @@ public sealed class ExpertMemberWorkflowTests
         var root = $"/skill-partners.html?search=Phase07G+Pagination&categoryId={category}&sort=Name";
         var first = await viewer.GetStringAsync(root);
         Assert.Contains("Page 1 of 2", first);
-        Assert.Equal(8, Regex.Matches(first, "<h3>Phase07G Pagination").Count);
+        Assert.Equal(8, Regex.Matches(first, "<h3[^>]*>Phase07G Pagination").Count);
         var second = await viewer.GetStringAsync(root + "&page=2");
         Assert.Contains("Page 2 of 2", second);
-        Assert.Single(Regex.Matches(second, "<h3>Phase07G Pagination"));
+        Assert.Single(Regex.Matches(second, "<h3[^>]*>Phase07G Pagination"));
         Assert.Contains("No results", await viewer.GetStringAsync(root + "&skillId=2147483647"));
         Assert.Contains("Categories - Skills Swap", await viewer.GetStringAsync("/categories.html"));
     }
@@ -2961,13 +3604,17 @@ public sealed class ExpertMemberWorkflowTests
         private bool academicFixture;
         private bool acceptanceFixture;
 
-        public static async Task<Fixture> CreateAsync(bool ready, bool kestrel = false, bool localMode = false, TimeProvider? clock = null, bool defenseDemo = false, bool chatPdf = false, bool academic = false, HttpMessageHandler? academicHandler = null, bool academicAcceptance = false, int academicTimeout = 90)
+        public static async Task<Fixture> CreateAsync(bool ready, bool kestrel = false, bool localMode = false, TimeProvider? clock = null, bool defenseDemo = false, bool chatPdf = false, bool academic = false, HttpMessageHandler? academicHandler = null, bool academicAcceptance = false, int academicTimeout = 90, IAccountEmailSender? accountMail = null)
         {
             const string chatDatabase = "SkillsSwap_Phase09C_Integration";
             var academicDatabase = academicAcceptance ? "SkillsSwap_Phase10D_Integration" : "SkillsSwap_Phase10C_Integration";
             var connectionString = defenseDemo ? DefenseDemoMode.DatabaseConnection : academic ? $"Server=localhost;Database={academicDatabase};Integrated Security=True;TrustServerCertificate=True" : chatPdf
                 ? $"Server=localhost;Database={chatDatabase};Integrated Security=True;TrustServerCertificate=True"
                 : Connection;
+            const string phase13Database = "SkillsSwap_Phase13B1_Integration";
+            var phase13 = !defenseDemo && Environment.GetEnvironmentVariable("SKILLSWAP_PHASE13B1_SQL") == "1";
+            if (phase13)
+                connectionString = $"Server=localhost;Database={phase13Database};Integrated Security=True;TrustServerCertificate=True";
             await using var connection = new SqlConnection(connectionString);
             await connection.OpenAsync();
             await using var guard = connection.CreateCommand();
@@ -2977,7 +3624,7 @@ public sealed class ExpertMemberWorkflowTests
                   OR (SELECT COUNT(*) FROM dbo.AspNetRoles WHERE NormalizedName IN ('MEMBER','ADMIN')) <> 2
                     THROW 51000, 'Isolated Phase 07C database or Identity fixture unavailable.', 1;
                 """;
-            guard.Parameters.AddWithValue("@database", defenseDemo ? DefenseDemoMode.DatabaseName : academic ? academicDatabase : chatPdf ? chatDatabase : "SkillsSwap_Phase07B_Integration");
+            guard.Parameters.AddWithValue("@database", phase13 ? phase13Database : defenseDemo ? DefenseDemoMode.DatabaseName : academic ? academicDatabase : chatPdf ? chatDatabase : "SkillsSwap_Phase07B_Integration");
             await guard.ExecuteNonQueryAsync();
             var fixture = new Fixture { fixtureConnection = connectionString, academicFixture = academic, acceptanceFixture = academicAcceptance };
             try
@@ -2993,6 +3640,7 @@ public sealed class ExpertMemberWorkflowTests
                         ["ChatPdf:AllowDevelopmentUpload"] = chatPdf.ToString(),
                         ["ChatPdf:AllowDefenseDemoUpload"] = "false",
                         ["AcademicPath:Enabled"] = academic.ToString(),
+                        ["AccountEmail:PublicBaseUrl"] = accountMail is null ? null : "https://skillswap.example.test",
                         ["AcademicPath:AcceptanceEnabled"] = academicAcceptance.ToString(),
                         ["AcademicPath:TimeoutSeconds"] = academicTimeout.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         ["Logging:LogLevel:Default"] = academic ? "Warning" : "Information",
@@ -3005,6 +3653,7 @@ public sealed class ExpertMemberWorkflowTests
                     builder.ConfigureTestServices(services =>
                     {
                         if (clock is not null) services.AddSingleton(clock);
+                        if (accountMail is not null) services.AddSingleton(accountMail);
                         if (academicHandler is not null)
                             services.AddSingleton(new OllamaAcademicPathClient(new HttpClient(academicHandler)
                             { BaseAddress = new Uri("http://127.0.0.1:11434/") }));
@@ -3363,7 +4012,7 @@ public sealed class ExpertMemberWorkflowTests
         }
 
 
-        public async Task PrepareBookingTestAsync(DateTime day)
+        public async Task PrepareBookingTestAsync(DateTime day, bool jordanSchedule = false)
         {
             await PrepareAvailabilitySlotsAsync(day);
             await using var db = Db();
@@ -3371,7 +4020,8 @@ public sealed class ExpertMemberWorkflowTests
             await db.Set<ExpertCreditAllocation>().Where(c => c.SubscriptionId == subscription.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(c => c.Remaining, 1));
             db.ExpertAvailabilities.Add(new ExpertAvailability { ExpertId = owner, DayOfWeek = day.DayOfWeek,
-                StartsAt = new TimeOnly(9, 0), EndsAt = new TimeOnly(12, 0), TimeZoneId = "UTC" });
+                StartsAt = new TimeOnly(jordanSchedule ? 12 : 9, 0), EndsAt = new TimeOnly(jordanSchedule ? 15 : 12, 0),
+                TimeZoneId = jordanSchedule ? JordanTime.Id : "UTC" });
             await db.SaveChangesAsync();
         }
 
@@ -3453,6 +4103,8 @@ public sealed class ExpertMemberWorkflowTests
                 DELETE s FROM dbo.LearningSessions s JOIN dbo.LearningRequests l ON l.Id=s.LearningRequestId
                     WHERE l.LearnerId={owner} OR l.TeacherId={owner};
                 DELETE m FROM dbo.Messages m JOIN dbo.LearningRequests l ON l.Id=m.LearningRequestId
+                    WHERE l.LearnerId={owner} OR l.TeacherId={owner};
+                DELETE q FROM dbo.LearningSessionRequests q JOIN dbo.LearningRequests l ON l.Id=q.LearningRequestId
                     WHERE l.LearnerId={owner} OR l.TeacherId={owner};
                 DELETE FROM dbo.LearningRequests WHERE LearnerId={owner} OR TeacherId={owner};
                 DELETE c FROM dbo.ExpertCreditAllocation c JOIN dbo.Subscriptions s ON s.Id=c.SubscriptionId WHERE s.UserId={Other};

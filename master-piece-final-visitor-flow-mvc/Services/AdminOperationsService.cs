@@ -43,26 +43,27 @@ public sealed class AdminOperationsService(ApplicationDbContext db, TimeProvider
     private async Task<AdminDashboardCharts> GetDashboardChartsAsync()
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var start = now.Date.AddDays(-29);
-        var end = now.Date.AddDays(1);
+        var firstDay = JordanTime.Local(now).Date.AddDays(-29);
+        var start = JordanTime.DayStartUtc(firstDay);
+        var (_, end) = JordanTime.DayBoundsUtc(now);
         var from = new DateTimeOffset(start);
         var until = new DateTimeOffset(end);
         var signups = await Members.Where(u => u.CreatedAtUtc >= start && u.CreatedAtUtc < end)
-            .GroupBy(u => u.CreatedAtUtc.Date).Select(g => new { Day = g.Key, Count = g.Count() })
+            .GroupBy(u => EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(u.CreatedAtUtc, "UTC"), JordanTime.WindowsId).Date).Select(g => new { Day = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Day, g => g.Count);
         var requests = await db.LearningRequests.AsNoTracking()
             .Where(r => !r.IsExpertBooking && r.CreatedAtUtc >= start && r.CreatedAtUtc < end)
-            .GroupBy(r => r.CreatedAtUtc.Date).Select(g => new { Day = g.Key, Count = g.Count() })
+            .GroupBy(r => EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(r.CreatedAtUtc, "UTC"), JordanTime.WindowsId).Date).Select(g => new { Day = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Day, g => g.Count);
         var bookingDays = await db.Set<ExpertBooking>().AsNoTracking()
             .Where(b => b.PolicyVersion != DefenseDemoMode.BookingPolicy && b.ConfirmedAtUtc >= from && b.ConfirmedAtUtc < until)
-            .GroupBy(b => EF.Functions.DateDiffDay(from, b.ConfirmedAtUtc))
+            .GroupBy(b => EF.Functions.AtTimeZone(b.ConfirmedAtUtc, JordanTime.WindowsId).Date)
             .Select(g => new { Day = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Day, g => g.Count);
         var revenue = await SimulatedPayments.Where(p => p.Status == PaymentStatus.Paid &&
                 p.CreatedAtUtc >= start && p.CreatedAtUtc < end)
-            .GroupBy(p => p.CreatedAtUtc.Date).Select(g => new { Day = g.Key, Amount = g.Sum(p => p.Amount) })
+            .GroupBy(p => EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(p.CreatedAtUtc, "UTC"), JordanTime.WindowsId).Date).Select(g => new { Day = g.Key, Amount = g.Sum(p => p.Amount) })
             .ToDictionaryAsync(g => g.Day, g => g.Amount);
-        var days = Enumerable.Range(0, 30).Select(i => start.AddDays(i)).ToArray();
+        var days = Enumerable.Range(0, 30).Select(i => firstDay.AddDays(i)).ToArray();
 
         var sessionCounts = await db.LearningSessions.AsNoTracking().Where(s => s.StartsAt >= from && s.StartsAt < until)
             .GroupBy(s => new { s.LearningRequest.IsExpertBooking, s.Status })
@@ -83,7 +84,7 @@ public sealed class AdminOperationsService(ApplicationDbContext db, TimeProvider
             .Select(g => new AdminSkillDemand(g.NameEn, g.NameAr, g.Count)).ToListAsync();
 
         return new(days.Select(day => new AdminTrendPoint(day, signups.GetValueOrDefault(day)
-                + requests.GetValueOrDefault(day) + bookingDays.GetValueOrDefault((day - start).Days))).ToArray(),
+                + requests.GetValueOrDefault(day) + bookingDays.GetValueOrDefault(day))).ToArray(),
             days.Select(day => new AdminTrendPoint(day, revenue.GetValueOrDefault(day))).ToArray(),
             series, Math.Max(0, activeMembers - activePlus), activePlus, skillDemand);
     }

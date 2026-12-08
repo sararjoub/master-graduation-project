@@ -20,10 +20,10 @@
     var sessionScale = Math.Max(1, charts.Sessions.Max(s => Math.Max(s.Scheduled, Math.Max(s.Completed, s.Other))));
     var dateLabel = charts.Activity[0].Day.ToString("dd/MM") + " – " + charts.Activity[^1].Day.ToString("dd/MM");
     var activity = new AdminTrend(T("Platform activity", "نشاط المنصة"),
-        T("New members, peer requests, and expert bookings per day · 30 days, UTC", "الأعضاء الجدد وطلبات الشركاء وحجوزات الخبراء يوميًا · 30 يومًا، UTC"),
+        T("New members, peer requests, and expert bookings per day · 30 days, Jordan", "الأعضاء الجدد وطلبات الشركاء وحجوزات الخبراء يوميًا · 30 يومًا، بتوقيت الأردن"),
         T("events", "أحداث"), charts.Activity);
     var revenue = new AdminTrend(T("Simulated revenue trend", "اتجاه الإيراد المحاكى"),
-        T("Paid simulation transactions by creation date · 30 days, UTC", "المعاملات المحاكية المدفوعة حسب تاريخ الإنشاء · 30 يومًا، UTC"), "USD", charts.Revenue);
+        T("Paid simulation transactions by creation date · 30 days, Jordan", "المعاملات المحاكية المدفوعة حسب تاريخ الإنشاء · 30 يومًا، بتوقيت الأردن"), "USD", charts.Revenue);
     var quick = new[] {
         (T("Review expert applications", "مراجعة طلبات الخبراء"), "badge", "expert-applications.html?status=UnderReview", (int?)Model.PendingExpertApplications),
         (T("Check incomplete profiles", "متابعة الملفات غير المكتملة"), "users", "manage-users.html?filter=incomplete", (int?)Model.IncompleteProfiles),
@@ -45,7 +45,7 @@
                 <div><h1>@T("Welcome to Skill Swap Admin", "أهلًا بك في إدارة Skill Swap")</h1>
                     <p>@T("Track learning activity and manage the platform from one place.", "تابع نشاط التعلّم وأدر عمليات المنصة من مكان واحد.")</p></div>
                 <div class="analytics-period"><partial name="_AdminIcon" model="@("calendar")" />
-                    <span>@T("Chart window", "فترة المخططات") <strong dir="ltr">@dateLabel UTC</strong></span></div>
+                    <span>@T("Chart window", "فترة المخططات") <strong dir="ltr">@dateLabel</strong> @T("Jordan time", "بتوقيت الأردن")</span></div>
             </header>
 
             <section class="analytics-kpis" aria-label="@T("Key indicators", "المؤشرات الأساسية")">
@@ -68,7 +68,7 @@
             <div class="analytics-grid analytics-secondary">
                 <section class="analytics-card">
                     <header><h2>@T("Session activity", "نشاط الجلسات")</h2>
-                        <p>@T("By scheduled date · 30 days, UTC", "حسب الموعد المجدول · 30 يومًا، UTC")</p></header>
+                        <p>@T("By scheduled date · 30 days, Jordan", "حسب الموعد المجدول · 30 يومًا، بتوقيت الأردن")</p></header>
                     @if (charts.Sessions.All(s => s.Scheduled + s.Completed + s.Other == 0))
                     {
                         <div class="analytics-empty"><partial name="_AdminIcon" model="@("calendar")" />
@@ -110,7 +110,7 @@
                 <partial name="~/Views/Admin/_AdminDonut.cshtml" model="membership" />
                 <section class="analytics-card">
                     <header><h2>@T("Most requested skills", "المهارات الأكثر طلبًا")</h2>
-                        <p>@T("Peer learning requests · 30 days, UTC", "طلبات التعلّم بين الشركاء · 30 يومًا، UTC")</p></header>
+                        <p>@T("Peer learning requests · 30 days, Jordan", "طلبات التعلّم بين الشركاء · 30 يومًا، بتوقيت الأردن")</p></header>
                     @if (charts.Skills.Count == 0)
                     {
                         <div class="analytics-empty"><partial name="_AdminIcon" model="@("book")" /><p>@T("No peer requests in this period.", "لا توجد طلبات شركاء خلال هذه الفترة.")</p></div>
@@ -160,7 +160,7 @@
                                 <li><a href="/Admin/admin-html/user-details.html?id=@row.Id">
                                     <span class="analytics-action-icon"><partial name="_AdminIcon" model="@("users")" /></span>
                                     <span dir="auto" data-user-content>@(string.IsNullOrWhiteSpace(row.Name) ? T("Incomplete profile", "ملف غير مكتمل") : row.Name)</span>
-                                    <time dir="ltr">@row.Joined.ToString("yyyy-MM-dd")</time></a></li>
+                                    <time dir="ltr">@JordanTime.Local(row.Joined).ToString("yyyy-MM-dd")</time></a></li>
                             }
                         </ul>
                     </div>

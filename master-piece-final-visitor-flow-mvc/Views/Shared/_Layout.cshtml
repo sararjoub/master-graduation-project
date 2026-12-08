@@ -3,6 +3,8 @@
 <html lang="en">
 <head>
     @await RenderSectionAsync("Head")
+    <link rel="stylesheet" href="/css/phase14-shared.css" asp-append-version="true">
+    <script src="/js/mobile-navigation.js" asp-append-version="true" defer></script>
     @if (User.IsInRole("Admin"))
     {
         <script src="/js/site-preferences-init.js"></script>

@@ -7,8 +7,11 @@
     var categoriesActive = ViewContext.RouteData.Values["controller"] as string == "Skills" &&
         ViewContext.RouteData.Values["action"] as string is "Categories" or "CategoryOverview" or "SubCategory" or "SkillDetails" or "TechnologyCategory";
     var navigationInitials = NameFormatting.Initials(navigationUser?.FullName);
-    var academicMemberPage = ViewContext.RouteData.Values["controller"] as string == "Career" &&
-        navigationUser is not null && User.IsInRole("Member") && !User.IsInRole("Admin");
+    var isMember = navigationUser is not null && User.IsInRole("Member") && !User.IsInRole("Admin");
+    var path = Context.Request.Path.Value;
+    var dashboardActive = path == "/dashboard.html";
+    var careerActive = ViewContext.RouteData.Values["controller"] as string == "Career";
+    var discoveryActive = path is "/skill-partners.html" or "/partner-profile.html" or "/expert-profile.html";
     var discoverySkill = ViewData.Model switch
     {
         SkillDetailsViewModel skill => skill.Slug,
@@ -27,17 +30,17 @@
 
         <!-- روابط التنقل -->
         <div class="navbar-links">
-            @if (academicMemberPage)
+            @if (isMember)
             {
-                <a href="/dashboard.html" class="navbar-link">Dashboard</a>
+                <a href="/dashboard.html" class="navbar-link @(dashboardActive ? "active" : null)" aria-current="@(dashboardActive ? "page" : null)">Dashboard</a>
             }
             else
             {
                 <a href="/home.html" class="navbar-link">Home</a>
             }
             <a href="/categories.html" class="navbar-link @(categoriesActive ? "active" : "")" aria-current="@(categoriesActive ? "page" : null)">Categories</a>
-            <a href="/learning-journey.html" class="navbar-link">Career Path</a>
-            <a href="@findPartnersUrl" class="navbar-link">Find Partners</a>
+            <a href="/learning-journey.html" class="navbar-link @(careerActive ? "active" : null)" aria-current="@(careerActive ? "page" : null)">Career Path</a>
+            <a href="@findPartnersUrl" class="navbar-link @(discoveryActive ? "active" : null)" aria-current="@(discoveryActive ? "page" : null)">Find Partners</a>
         </div>
 
         <!-- الإجراءات: إشعارات + رسائل + Avatar -->

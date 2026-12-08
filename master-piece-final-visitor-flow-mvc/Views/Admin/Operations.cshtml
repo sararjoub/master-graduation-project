@@ -68,11 +68,11 @@
                 {
                     <div class="admin-table-wrapper" tabindex="0" role="region" aria-label="@T("Operations results", "نتائج العمليات")">
                         <table class="admin-table" data-operations-results>
-                            <thead><tr><th scope="col">ID</th><th scope="col">@T("Learner", "المتعلّم")</th><th scope="col">@T("Teacher", "المعلّم")</th><th scope="col">@T("Skill", "المهارة")</th><th scope="col">@T("Status", "الحالة")</th><th scope="col">@T("Date / UTC", "التاريخ / UTC")</th>@if (!requestType) { <th scope="col">@T("Minutes", "الدقائق")</th> }</tr></thead>
+                            <thead><tr><th scope="col">ID</th><th scope="col">@T("Learner", "المتعلّم")</th><th scope="col">@T("Teacher", "المعلّم")</th><th scope="col">@T("Skill", "المهارة")</th><th scope="col">@T("Status", "الحالة")</th><th scope="col">@T("Date / Jordan", "التاريخ / الأردن")</th>@if (!requestType) { <th scope="col">@T("Minutes", "الدقائق")</th> }</tr></thead>
                             <tbody>
                                 @foreach (var row in Model.Rows)
                                 {
-                                    <tr data-operation-id="@row.Id"><th scope="row">@row.Id</th><td dir="auto">@row.Learner</td><td dir="auto">@row.Teacher</td><td dir="auto">@(ar ? row.SkillAr : row.SkillEn)</td><td><span class="admin-badge">@Label(row.Status)</span></td><td dir="ltr">@row.Date.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</td>@if (!requestType) { <td>@row.Duration</td> }</tr>
+                                    <tr data-operation-id="@row.Id"><th scope="row">@row.Id</th><td dir="auto">@row.Learner</td><td dir="auto">@row.Teacher</td><td dir="auto">@(ar ? row.SkillAr : row.SkillEn)</td><td><span class="admin-badge">@Label(row.Status)</span></td><td dir="ltr">@JordanTime.Format(row.Date)</td>@if (!requestType) { <td>@row.Duration</td> }</tr>
                                 }
                             </tbody>
                         </table>

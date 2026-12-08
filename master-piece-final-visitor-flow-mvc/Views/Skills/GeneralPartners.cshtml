@@ -44,10 +44,10 @@
             { @if (Context.Request.Query.TryGetValue(name, out var preference)) { <input type="hidden" name="@name" value="@preference" /> } }
             <div class="filter-field filter-search"><label for="partner-search">Name or skill</label><input id="partner-search" name="search" maxlength="150" value="@filter.Search" /></div>
             <div class="filter-field"><label for="partner-category">Category</label><select id="partner-category" name="categoryId"><option value="">All categories</option>
-                @foreach (var option in Model.Categories) { <option value="@option.Id" selected="@(filter.CategoryId == option.Id)">@option.Name</option> }
+                @foreach (var option in Model.Categories) { <option value="@option.Id" selected="@(filter.CategoryId == option.Id)" data-catalogue-en="@option.Name" data-catalogue-ar="@option.NameAr" data-no-translate>@option.Name</option> }
             </select></div>
             <div class="filter-field"><label for="partner-skill">Skill</label><select id="partner-skill" name="skillId"><option value="">All skills</option>
-                @foreach (var option in Model.Skills) { <option value="@option.Id" selected="@(filter.SkillId == option.Id)">@option.Name</option> }
+                @foreach (var option in Model.Skills) { <option value="@option.Id" selected="@(filter.SkillId == option.Id)" data-catalogue-en="@option.Name" data-catalogue-ar="@option.NameAr" data-no-translate>@option.Name</option> }
             </select></div>
             <div class="filter-field"><label for="partner-level">Teaching level</label><select id="partner-level" name="level"><option value="">All levels</option>
                 @foreach (var level in Enum.GetValues<SkillLevel>()) { <option value="@level" selected="@(filter.Level == level)">@level</option> }

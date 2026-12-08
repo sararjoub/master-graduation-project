@@ -77,7 +77,7 @@
                         <a asp-action="Saved" asp-route-id="@archived.Id" data-user-content dir="auto">@archived.Title</a>
                     }
                     <span class="wf-badge">@(archived.Status == CareerPathStatus.Completed ? T("Completed", "مكتمل") : T("Archived", "مؤرشف"))</span>
-                    <time datetime="@date.ToString("O")">@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</time></li>
+                    <time datetime="@date.ToString("O")">@JordanTime.Local(date).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</time></li>
             }
         </ul>
         @if (Model.Next is long cursor)

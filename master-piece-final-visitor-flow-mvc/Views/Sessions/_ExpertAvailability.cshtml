@@ -2,14 +2,10 @@
 @using System.Globalization
 @{
     var input = Model.Input;
-    var zones = TimeZoneInfo.GetSystemTimeZones().Where(z => z.Id.Length <= 60)
-        .Select(z => (Id: z.Id, Label: z.DisplayName)).ToList();
-    if (!zones.Any(z => z.Id == input.TimeZoneId) && TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZoneId, out var selectedZone))
-        zones.Insert(0, (input.TimeZoneId, selectedZone.DisplayName));
 }
 <section id="expert-availability" class="wf-card expert-card" aria-labelledby="availability-title">
     <h2 id="availability-title">Weekly availability</h2>
-    <p>Your weekly schedule applies to all your approved skills. Changes apply to future availability.</p>
+    <p>Enter all times in Jordan time. Your weekly schedule applies to all your approved skills. Changes apply to future availability.</p>
     @if (TempData["AvailabilityMessage"] is string message)
     {
         <p class="expert-notice" role="status">@message</p>
@@ -20,7 +16,7 @@
     }
     else
     {
-        <p><strong>Schedule time zone</strong> @Model.Windows[0].TimeZoneId</p>
+        <p><strong>Schedule time zone</strong> Jordan (Asia/Amman)</p>
         <ul class="expert-availability-list">
             @foreach (var window in Model.Windows)
             {
@@ -48,16 +44,6 @@
         {
             <input type="hidden" name="WindowId" value="@id" />
         }
-        <div>
-            <label class="form-label" for="availability-zone">Time zone</label>
-            <select class="form-input" id="availability-zone" name="TimeZoneId" aria-describedby="availability-zone-help" required>
-                @foreach (var zone in zones)
-                {
-                    <option value="@zone.Id" selected="@(zone.Id == input.TimeZoneId)">@zone.Label</option>
-                }
-            </select>
-            <p class="expert-hint" id="availability-zone-help">Changing the time zone applies to every period and keeps the local hours.</p>
-        </div>
         <div class="expert-fields">
             <div>
                 <label class="form-label" for="availability-day">Day</label>

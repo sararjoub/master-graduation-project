@@ -24,7 +24,7 @@
             }
             else
             {
-                <p>@Model.Skill · @Model.StartsAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC · @Model.Duration min</p>
+                <p>@Model.Skill · @JordanTime.Local(Model.StartsAt).ToString("yyyy-MM-dd HH:mm") · @Model.Duration min</p>
             }
             <p>Teacher: @Model.Teacher · Learner: @Model.Learner</p>
             <p id="meetingStatus" role="status">@Model.Availability</p>

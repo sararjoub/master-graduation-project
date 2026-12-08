@@ -28,7 +28,7 @@ public sealed class AcademicPathOptions
     public int TimeoutSeconds { get; set; } = 90;
 }
 
-public sealed record AcademicOption(int Id, string Name, int CategoryId = 0);
+public sealed record AcademicOption(int Id, string Name, int CategoryId = 0, string? Slug = null);
 public sealed record AcademicSetup(AcademicPathInput Input, bool Enabled, string Lang,
     IReadOnlyList<AcademicOption> Categories, IReadOnlyList<AcademicOption> SubCategories,
     IReadOnlyList<AcademicOption> KnownSkills, string? Error = null);

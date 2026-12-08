@@ -8,7 +8,7 @@
 }
 <main class="wf-section"><div class="wf-container">
     <div class="wf-header"><span class="wf-kicker">Skills Swap</span><h1>@(reviewPage ? "Session Review" : "Learning Sessions")</h1>
-        <p>Expert session times use your local time when available. Peer session times are shown in UTC.</p></div>
+        <p>All session times are shown in Jordan time.</p></div>
     @if (Model.FormError is string error) { <p class="wf-note" role="alert">@error</p> }
     @if (TempData["PeerSessionFeedback"] is string feedback) { <p class="wf-note" role="status">@feedback</p> }
     @if (list && Model.RequestId is null && Model.ExpertSessions.Count > 0)
@@ -136,7 +136,7 @@
                 <details class="peer-session-history"><summary>Session request history</summary><ul class="wf-list">
                     @foreach (var request in Model.Requests)
                     {
-                        <li>@request.CreatedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") UTC ·
+                        <li>@JordanTime.Local(request.CreatedAt).ToString("yyyy-MM-dd HH:mm") ·
                             @(request.Status == LearningSessionRequestStatus.Pending ? "Awaiting Scheduling" : request.Status.ToString())
                             @if (request.SessionId is long linked) { <a href="/session-details.html?id=@linked">View Scheduled Session</a> }
                         </li>
@@ -170,7 +170,7 @@
         <section class="wf-card">
             <h2>@(row.Title ?? row.Skill)</h2>
             <p>@row.Skill · @row.Partner</p>
-            <p>@row.Start.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") UTC · @row.Duration min ·
+            <p>@JordanTime.Local(row.Start).ToString("yyyy-MM-dd HH:mm") · @row.Duration min ·
                  @row.Status</p>
             @if (elapsed) { <p>The scheduled time has ended. Completion updates automatically.</p> }
             @if (row.Objectives is not null) { <p><strong>Objectives</strong> @row.Objectives</p> }
@@ -224,12 +224,12 @@
                     <details class="peer-session-history"><summary>Schedule History</summary><ul class="wf-list">
                         @foreach (var h in row.History)
                         {
-                            <li>@h.PreviousStart.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") UTC (@h.PreviousDuration min)
-                                → @h.NewStart.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") UTC (@h.NewDuration min)</li>
+                            <li>@JordanTime.Local(h.PreviousStart).ToString("yyyy-MM-dd HH:mm") (@h.PreviousDuration min)
+                                → @JordanTime.Local(h.NewStart).ToString("yyyy-MM-dd HH:mm") (@h.NewDuration min)</li>
                         }
                         @foreach (var proposal in row.Proposals)
                         {
-                            <li>Legacy revision @proposal.Revision · @proposal.Start.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") UTC · @proposal.Status</li>
+                            <li>Legacy revision @proposal.Revision · @JordanTime.Local(proposal.Start).ToString("yyyy-MM-dd HH:mm") · @proposal.Status</li>
                         }
                     </ul></details>
                 }
@@ -251,7 +251,7 @@
                         <input type="hidden" name="sessionId" value="@row.Id">
                         <input type="hidden" name="Version" value="@Convert.ToBase64String(row.Version)">
                         @await Html.PartialAsync("_SessionScheduleFields", Model.PreviousAction == "reschedule"
-                            ? Model.PreviousInput : new SessionScheduleInput { LocalStart = row.Start.UtcDateTime.ToString("yyyy-MM-ddTHH:mm"), TimeZoneId = "UTC", DurationMinutes = row.Duration })
+                            ? Model.PreviousInput : new SessionScheduleInput { LocalStart = JordanTime.Local(row.Start).ToString("yyyy-MM-ddTHH:mm"), TimeZoneId = JordanTime.Id, DurationMinutes = row.Duration })
                         <button class="btn btn-primary" name="action" value="reschedule">Reschedule Session</button>
                     </form>
                     <form class="wf-form" action="/sessions/change" method="post">

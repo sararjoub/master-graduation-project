@@ -38,11 +38,16 @@ public sealed class SqlServerAutomaticCompletionFactAttribute : FactAttribute
 public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
 {
     private const string Connection = "Server=localhost;Database=SkillsSwap_Phase04_Integration;Integrated Security=True;TrustServerCertificate=True";
-    private const string CurrentConnection = "Server=localhost;Database=SkillsSwap_Phase07B_Integration;Integrated Security=True;TrustServerCertificate=True";
+    private const string LegacyCurrentConnection = "Server=localhost;Database=SkillsSwap_Phase07B_Integration;Integrated Security=True;TrustServerCertificate=True";
+    private const string JordanIntegrationDatabase = "SkillsSwap_Phase13B1_Integration";
+    private static bool JordanIntegration => Environment.GetEnvironmentVariable("SKILLSWAP_PHASE13B1_SQL") == "1";
+    private static string CurrentConnection => JordanIntegration
+        ? $"Server=localhost;Database={JordanIntegrationDatabase};Integrated Security=True;TrustServerCertificate=True"
+        : LegacyCurrentConnection;
 
     private static async Task<SqlConnection> OpenAsync(bool currentSchema = false)
     {
-        var connection = new SqlConnection(currentSchema ? CurrentConnection : Connection);
+        var connection = new SqlConnection(currentSchema || JordanIntegration ? CurrentConnection : Connection);
         try
         {
             await connection.OpenAsync();
@@ -52,7 +57,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
                    OR CAST(SERVERPROPERTY('ServerName') AS nvarchar(128)) <> N'DESKTOP-70O9F5H'
                     THROW 51000, 'Integration database allowlist mismatch', 1;
                 """;
-            guard.Parameters.AddWithValue("@target", currentSchema ? "SkillsSwap_Phase07B_Integration" : "SkillsSwap_Phase04_Integration");
+            guard.Parameters.AddWithValue("@target", JordanIntegration ? JordanIntegrationDatabase : currentSchema ? "SkillsSwap_Phase07B_Integration" : "SkillsSwap_Phase04_Integration");
             await guard.ExecuteNonQueryAsync();
             return connection;
         }
@@ -302,7 +307,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
         var now = new DateTimeOffset(2090, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var clock = new SessionTestClock(now);
         var schedule = new SessionScheduleInput { Title = "Phase 04 test", Objectives = "Practise the selected skill.",
-            TimeZoneId = "UTC", LocalStart = "2090-01-02T12:00", DurationMinutes = 30 };
+            TimeZoneId = JordanTime.Id, LocalStart = "2090-01-02T15:00", DurationMinutes = 30 };
 
         async Task<string?> Act(Guid actor, string action, long? session = null, long? item = null, SessionScheduleInput? input = null)
         {
@@ -348,7 +353,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
                 Assert.Contains("overlaps", conflict);
             }
             var reverseSlot = new SessionScheduleInput { Title = "Reverse role fixture", Objectives = "Practice the skill",
-                TimeZoneId = "UTC", LocalStart = "2090-01-02T15:00", DurationMinutes = 30 };
+                TimeZoneId = JordanTime.Id, LocalStart = "2090-01-02T18:00", DurationMinutes = 30 };
             await using (var reverseConnection = await OpenAsync(currentSchema: true))
             {
                 await using var reverseContext = Context(reverseConnection);
@@ -361,7 +366,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             Assert.NotNull(await Act(teacher, "schedule", item: pending.Id, input: schedule));
             Assert.Equal(LearningSessionRequestStatus.Pending, (await Requests().SingleAsync(r => r.Id == pending.Id)).Status);
 
-            schedule.LocalStart = "2090-01-02T12:30";
+            schedule.LocalStart = "2090-01-02T15:30";
             Assert.Null(await Act(teacher, "schedule", item: pending.Id, input: schedule));
             var fulfilled = await Requests().SingleAsync(r => r.Id == pending.Id);
             var secondId = Assert.IsType<long>(fulfilled.FulfilledSessionId);
@@ -376,7 +381,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
             schedule.Version = await Version(secondId);
             Assert.Null(await Act(teacher, "reschedule", secondId, input: schedule));
             Assert.Equal(SessionAbsenceRequestStatus.Pending, (await db.SessionAbsenceRequests.AsNoTracking().SingleAsync(a => a.Id == absence.Id)).Status);
-            schedule.LocalStart = "2090-01-02T13:00";
+            schedule.LocalStart = "2090-01-02T16:00";
             Assert.NotNull(await Act(teacher, "reschedule", secondId, input: schedule));
             schedule.Version = await Version(secondId);
             Assert.Null(await Act(teacher, "reschedule", secondId, input: schedule));
@@ -508,7 +513,7 @@ public sealed partial class SqlServerPhase04Tests(ITestOutputHelper output)
 
             var closureGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var closureReady = 0;
-            reverseSlot.LocalStart = "2090-01-05T15:00";
+            reverseSlot.LocalStart = "2090-01-05T18:00";
             async Task<string?> RaceClosure(string action)
             {
                 await using var sql = await OpenAsync(currentSchema: true);

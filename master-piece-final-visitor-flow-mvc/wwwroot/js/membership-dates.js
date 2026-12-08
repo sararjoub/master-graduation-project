@@ -3,7 +3,7 @@
     if (!dates.length) return;
     function render() {
         try {
-            const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            const zone = 'Asia/Amman';
             const locale = document.documentElement.lang === 'ar' ? 'ar' : 'en';
             const format = new Intl.DateTimeFormat(locale, {
                 timeZone: zone, year: 'numeric', month: 'short', day: 'numeric',
@@ -14,7 +14,7 @@
                 if (!Number.isNaN(value.valueOf())) date.querySelector('bdi').textContent = format.format(value);
             }
         } catch {
-            // Keep the server-rendered UTC timestamps if the browser cannot format local dates.
+            // Keep the server-rendered Jordan timestamps if the browser cannot format local dates.
         }
     }
     render();

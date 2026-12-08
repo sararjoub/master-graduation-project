@@ -66,7 +66,7 @@
                             }
                             <div class="request-user-info">
                                 <h3>@row.Person</h3>
-                                <time class="request-time" datetime="@row.Created.ToString("O")">@row.Created.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                                <time class="request-time" datetime="@row.Created.ToString("O")">@JordanTime.Local(row.Created).ToString("yyyy-MM-dd HH:mm")</time>
                             </div>
                         </div>
                         <span class="badge @(row.Status == RequestStatus.Pending ? "badge-warning" : "badge-info")">@(row.Status == RequestStatus.Declined ? "Rejected" : row.Status.ToString())</span>

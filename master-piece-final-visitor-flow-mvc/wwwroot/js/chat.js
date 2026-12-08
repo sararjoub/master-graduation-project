@@ -15,6 +15,7 @@
     function localizeDetails() {
         const locale = document.documentElement.lang === 'ar' ? 'ar-JO-u-nu-arab' : 'en';
         dateFormat = new Intl.DateTimeFormat(locale, {
+            timeZone: "Asia/Amman",
             dateStyle: 'medium', timeStyle: 'short'
         });
         sizeFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });

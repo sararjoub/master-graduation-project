@@ -19,10 +19,10 @@ public sealed partial class SkillDiscoveryService(ApplicationDbContext db, TimeP
                         (x.AccessTier == AccessTier.Free || activePlus.Any(s => s.UserId == currentUserId)))
             .Select(x => new
             {
-                x.Id, Name = x.NameEn, x.Slug, x.AccessTier,
-                CategoryName = x.SubCategory.Category.NameEn,
+                x.Id, Name = x.NameEn, x.NameAr, x.Slug, x.AccessTier,
+                CategoryName = x.SubCategory.Category.NameEn, CategoryNameAr = x.SubCategory.Category.NameAr,
                 CategorySlug = x.SubCategory.Category.Slug,
-                SubCategoryName = x.SubCategory.NameEn,
+                SubCategoryName = x.SubCategory.NameEn, SubCategoryNameAr = x.SubCategory.NameAr,
                 SubCategorySlug = x.SubCategory.Slug
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -70,7 +70,7 @@ public sealed partial class SkillDiscoveryService(ApplicationDbContext db, TimeP
             DisplayName = x.User.FullName,
             ProfileImageUrl = x.User.ProfileImageUrl,
             Biography = x.User.Bio,
-            SkillName = x.Skill.NameEn,
+            SkillName = x.Skill.NameEn, SkillNameAr = x.Skill.NameAr,
             TeachingLevel = x.Level,
             Experience = x.Experience,
             AddedAtUtc = x.AddedAtUtc,
@@ -111,7 +111,7 @@ public sealed partial class SkillDiscoveryService(ApplicationDbContext db, TimeP
                 DisplayName = x.User.FullName,
                 ProfileImageUrl = x.User.ProfileImageUrl,
                 Biography = x.User.Bio,
-                SkillName = x.Skill.NameEn,
+                SkillName = x.Skill.NameEn, SkillNameAr = x.Skill.NameAr,
                 TeachingLevel = x.Level,
                 Experience = x.Experience,
                 ReviewCount = validReviews.Count(r => r.ReviewedUserId == x.UserId &&
@@ -137,11 +137,12 @@ public sealed partial class SkillDiscoveryService(ApplicationDbContext db, TimeP
                         x.SubCategory.Slug == skill.SubCategorySlug && x.SubCategory.IsActive &&
                         x.SubCategory.Category.IsActive)
             .OrderBy(x => x.NameEn).Take(4)
-            .Select(x => new RelatedSkillViewModel(x.NameEn, x.Slug)).ToListAsync(cancellationToken);
+            .Select(x => new RelatedSkillViewModel(x.NameEn, x.Slug, x.NameAr)).ToListAsync(cancellationToken);
 
         return new SkillDiscoveryViewModel
         {
-            SkillId = skill.Id, SkillName = skill.Name, SkillSlug = skill.Slug, AccessTier = skill.AccessTier,
+            SkillId = skill.Id, SkillName = skill.Name, SkillNameAr = skill.NameAr,
+            CategoryNameAr = skill.CategoryNameAr, SubCategoryNameAr = skill.SubCategoryNameAr, SkillSlug = skill.Slug, AccessTier = skill.AccessTier,
             CategoryName = skill.CategoryName, CategorySlug = skill.CategorySlug,
             SubCategoryName = skill.SubCategoryName, SubCategorySlug = skill.SubCategorySlug,
             Search = query.Search?.Trim(), Level = query.Level, Sort = query.Sort,

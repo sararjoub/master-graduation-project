@@ -6,7 +6,7 @@
         "missing" => "This preview has expired or is unavailable. Generate a new one.",
         "scope" => "Choose an active category and a subcategory within it.",
         "coverage" => "This selection has fewer than two free skills. Choose a different field or select the entire category.",
-        "quota" => "You reached today's generation limit. Try again after midnight UTC.",
+        "quota" => "You reached today's generation limit. Try again after midnight Jordan time.",
         "busy" => "A path is being generated. Please wait and try again.",
         "timeout" => "Generation took too long. Your preferences are still here.",
         "unavailable" => "The AI service is unavailable. Try again shortly.",
@@ -51,7 +51,7 @@
                 <select class="form-input" id="academic-category" name="CategoryId" required>
                     <option value="">Choose a category</option>
                     @foreach (var category in Model.Categories)
-                    { <option value="@category.Id" selected="@(category.Id == Model.Input.CategoryId)">@category.Name</option> }
+                    { <option value="@category.Id" selected="@(category.Id == Model.Input.CategoryId)">@CategoryGlyph.For(category.Slug) @category.Name</option> }
                 </select>
             </div>
             <div><label for="academic-subcategory">Subcategory (optional)</label>
@@ -92,7 +92,8 @@
             </div>
         </details>
         <div class="academic-actions">
-            <button type="submit" class="btn btn-primary" disabled="@(!Model.Enabled)"><span aria-hidden="true">✦</span> <span>Generate learning path</span></button>
+            <p class="academic-supply" id="academic-generation-quota">You can generate up to 5 learning paths successfully each day. The limit resets at midnight Jordan time.</p>
+            <button type="submit" class="btn btn-primary" aria-describedby="academic-generation-quota" disabled="@(!Model.Enabled)"><span aria-hidden="true">✦</span> <span>Generate learning path</span></button>
         </div>
     </form>
     <partial name="_AcademicWait" />

@@ -11,10 +11,10 @@ public sealed partial class SkillDiscoveryService
         var hasPlus = await PlusEntitlement.Active(db, now).AnyAsync(s => s.UserId == viewer, ct);
         var available = db.Skills.AsNoTracking().Where(s => s.Status == PublicationStatus.Published &&
             s.SubCategory.IsActive && s.SubCategory.Category.IsActive && (hasPlus || s.AccessTier == AccessTier.Free));
-        var categories = await available.Select(s => new DiscoveryFilterOption(s.SubCategory.CategoryId, s.SubCategory.Category.NameEn))
+        var categories = await available.Select(s => new DiscoveryFilterOption(s.SubCategory.CategoryId, s.SubCategory.Category.NameEn, s.SubCategory.Category.NameAr))
             .Distinct().ToListAsync(ct);
         var categorySkills = filter.CategoryId.HasValue ? available.Where(s => s.SubCategory.CategoryId == filter.CategoryId) : available;
-        var options = await categorySkills.OrderBy(s => s.NameEn).Select(s => new DiscoveryFilterOption(s.Id, s.NameEn)).ToListAsync(ct);
+        var options = await categorySkills.OrderBy(s => s.NameEn).Select(s => new DiscoveryFilterOption(s.Id, s.NameEn, s.NameAr)).ToListAsync(ct);
         var filtered = filter.SkillId.HasValue ? categorySkills.Where(s => s.Id == filter.SkillId) : categorySkills;
         var members = db.UserRoles.Where(r => db.Roles.Any(role => role.Id == r.RoleId && role.NormalizedName == "MEMBER")).Select(r => r.UserId);
         var administrators = db.UserRoles.Where(r => db.Roles.Any(role => role.Id == r.RoleId && role.NormalizedName == "ADMIN")).Select(r => r.UserId);
@@ -57,7 +57,7 @@ public sealed partial class SkillDiscoveryService
             var people = await ordered.ThenBy(r => r.Key.UserId).Skip((page - 1) * PageSize).Take(PageSize).ToListAsync(ct);
             var ids = people.Select(p => p.Key.UserId).ToArray();
             var skills = await rows.Where(t => ids.Contains(t.UserId)).OrderBy(t => t.Skill.NameEn)
-                .Select(t => new { t.UserId, Skill = new DiscoveryTeachingSkill(t.SkillId, t.Skill.NameEn, t.Skill.Slug, t.Level) })
+                .Select(t => new { t.UserId, Skill = new DiscoveryTeachingSkill(t.SkillId, t.Skill.NameEn, t.Skill.Slug, t.Level, t.Skill.NameAr) })
                 .ToListAsync(ct);
             var skillsByUser = skills.ToLookup(t => t.UserId, t => t.Skill);
             return new(count, page, pages, people.Select(p => new DiscoveryPersonViewModel

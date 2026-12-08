@@ -1,0 +1,2 @@
+@model (string English, string? Arabic)
+<bdi data-no-translate><span class="catalogue-name-en">@Model.English</span><span class="catalogue-name-ar">@((string.IsNullOrWhiteSpace(Model.Arabic) ? Model.English : Model.Arabic))</span></bdi>

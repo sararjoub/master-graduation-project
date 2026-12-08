@@ -1,7 +1,7 @@
 @model DiscoveryPersonViewModel
 <article class="discovery-person-card @(Model.IsVerifiedExpert?"verified-expert":"")">
 <div class="person-card-top">@if(!string.IsNullOrWhiteSpace(Model.ProfileImageUrl)){<img class="partner-avatar" src="@Model.ProfileImageUrl" alt="Profile photo of @Model.DisplayName">}else{<div class="partner-avatar" aria-hidden="true">@Model.Initials</div>}
-<div class="person-identity"><div class="person-title-row"><h3>@Model.DisplayName</h3>@if(Model.IsVerifiedExpert){<span class="verified-badge"><span aria-hidden="true">✓</span> Verified expert</span>}</div>@if(Model.TeachingSkills.Count == 0){<p>Teaches <strong>@Model.SkillName</strong> · @Model.TeachingLevel</p>}</div></div>
+<div class="person-identity"><div class="person-title-row"><h3 data-user-content dir="auto">@Model.DisplayName</h3>@if(Model.IsVerifiedExpert){<span class="verified-badge"><span aria-hidden="true">✓</span> Verified expert</span>}</div>@if(Model.TeachingSkills.Count == 0){<p>Teaches <strong><partial name="_CatalogueDisplayName" model="(Model.SkillName, Model.SkillNameAr)" /></strong> · @Model.TeachingLevel</p>}</div></div>
 @if(!string.IsNullOrWhiteSpace(Model.Biography)){<p class="person-bio">@Model.Biography</p>}@if(!string.IsNullOrWhiteSpace(Model.Experience)){<p class="person-experience"><strong>Skill experience:</strong> @Model.Experience</p>}
 <div class="person-proof">@if(Model.Rating.HasValue){<span><strong>★ @Model.Rating.Value.ToString("0.0")</strong> from @Model.ReviewCount @(Model.IsVerifiedExpert ? "peer reviews" : "reviews")</span>}else if(!Model.IsVerifiedExpert){<span class="new-partner">New Teaching Partner · No Reviews Yet</span>}@if(Model.CompletedTeachingSessions>0){<span>@Model.CompletedTeachingSessions @(Model.IsVerifiedExpert ? "completed peer sessions" : "completed teaching sessions")</span>}</div>
 <div class="person-card-actions">@if (Model.TeachingSkills.Count > 0)
@@ -11,9 +11,9 @@
         {
             <li>
                 @if (Model.IsVerifiedExpert)
-                { <a href="/expert-profile.html?expertId=@Model.UserId&skillId=@skill.Id">Verified for @skill.Name</a> }
+                { <a href="/expert-profile.html?expertId=@Model.UserId&skillId=@skill.Id"><span>Verified for</span> <partial name="_CatalogueDisplayName" model="(skill.Name, skill.NameAr)" /></a> }
                 else
-                { <a href="/skill-partners.html?skillSlug=@Uri.EscapeDataString(skill.Slug)">@skill.Name</a> }
+                { <a href="/skill-partners.html?skillSlug=@Uri.EscapeDataString(skill.Slug)"><partial name="_CatalogueDisplayName" model="(skill.Name, skill.NameAr)" /></a> }
                 <span> · @skill.Level</span>
             </li>
         }

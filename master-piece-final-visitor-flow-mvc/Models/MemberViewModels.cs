@@ -15,20 +15,23 @@ public sealed record CategoryCardViewModel(
     string Slug,
     string? Description,
     int SubCategoryCount,
-    int SkillCount);
+    int SkillCount, string? NameAr = null);
 
 public sealed class CategoryOverviewViewModel
 {
+    public string? NameAr { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;
     public string? Description { get; set; }
     public IReadOnlyList<SubCategoryCardViewModel> SubCategories { get; set; } = [];
 }
 
-public sealed record SubCategoryCardViewModel(int Id, string Name, string Slug, int SkillCount);
+public sealed record SubCategoryCardViewModel(int Id, string Name, string Slug, int SkillCount, string? NameAr = null);
 
 public sealed class SubCategoryPageViewModel
 {
+    public string? NameAr { get; set; }
+    public string? CategoryNameAr { get; set; }
     public string CategoryName { get; set; } = string.Empty;
     public string CategorySlug { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -42,10 +45,12 @@ public sealed record SkillCardViewModel(
     string Slug,
     string Description,
     SkillLevel Level,
-    AccessTier AccessTier);
+    AccessTier AccessTier, string? NameAr = null);
 
 public sealed class SkillDetailsViewModel
 {
+    public string? NameAr { get; set; }
+    public string? CategoryNameAr { get; set; }
     public bool HasPlus { get; set; }
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -57,11 +62,12 @@ public sealed class SkillDetailsViewModel
     public string CategorySlug { get; set; } = string.Empty;
     public string SubCategoryName { get; set; } = string.Empty;
     public string SubCategorySlug { get; set; } = string.Empty;
+    public string? SubCategoryNameAr { get; set; }
     public bool IsAuthenticated { get; set; }
     public IReadOnlyList<RelatedSkillViewModel> RelatedSkills { get; set; } = [];
 }
 
-public sealed record RelatedSkillViewModel(string Name, string Slug);
+public sealed record RelatedSkillViewModel(string Name, string Slug, string? NameAr = null);
 
 public enum DiscoverySort { Newest, Name, Rating }
 
@@ -76,14 +82,17 @@ public sealed class SkillDiscoveryQuery
     public int? SkillId { get; set; }
 }
 
-public sealed record DiscoveryFilterOption(int Id, string Name);
-public sealed record DiscoveryTeachingSkill(int Id, string Name, string Slug, SkillLevel Level);
+public sealed record DiscoveryFilterOption(int Id, string Name, string? NameAr = null);
+public sealed record DiscoveryTeachingSkill(int Id, string Name, string Slug, SkillLevel Level, string? NameAr = null);
 public sealed record DiscoverySection(int Count, int Page, int Pages, List<DiscoveryPersonViewModel> People);
 public sealed record GeneralDiscoveryPage(SkillDiscoveryQuery Filter, List<DiscoveryFilterOption> Categories,
     List<DiscoveryFilterOption> Skills, DiscoverySection Partners, DiscoverySection Experts, bool IsVisitor = false);
 
 public sealed class SkillDiscoveryViewModel
 {
+    public string? SkillNameAr { get; set; }
+    public string? CategoryNameAr { get; set; }
+    public string? SubCategoryNameAr { get; set; }
     public AccessTier AccessTier { get; init; }
     public int SkillId { get; set; }
     public string SkillName { get; set; } = string.Empty;
@@ -107,6 +116,7 @@ public sealed class SkillDiscoveryViewModel
 
 public sealed class DiscoveryPersonViewModel
 {
+    public string? SkillNameAr { get; set; }
     public IReadOnlyList<DiscoveryTeachingSkill> TeachingSkills { get; set; } = [];
     public long? PendingPeerRequestId { get; set; }
     public long? AcceptedRelationshipId { get; set; }

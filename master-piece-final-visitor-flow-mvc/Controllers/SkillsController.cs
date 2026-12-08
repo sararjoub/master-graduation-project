@@ -36,7 +36,7 @@ public class SkillsController(
                 db.Skills.Count(skill =>
                     skill.SubCategory.CategoryId == category.Id &&
                     skill.SubCategory.IsActive &&
-                    skill.Status == PublicationStatus.Published)))
+                    skill.Status == PublicationStatus.Published), category.NameAr))
             .ToListAsync();
 
         return View(new CategoriesPageViewModel
@@ -60,6 +60,7 @@ public class SkillsController(
             .Select(category => new CategoryOverviewViewModel
             {
                 Name = category.NameEn,
+                NameAr = category.NameAr,
                 Slug = category.Slug,
                 Description = category.Description,
                 SubCategories = category.SubCategories
@@ -70,7 +71,7 @@ public class SkillsController(
                         subCategory.NameEn,
                         subCategory.Slug,
                         db.Skills.Count(skill => skill.SubCategoryId == subCategory.Id &&
-                            skill.Status == PublicationStatus.Published)))
+                            skill.Status == PublicationStatus.Published), subCategory.NameAr))
                     .ToList()
             })
             .SingleOrDefaultAsync();
@@ -94,14 +95,16 @@ public class SkillsController(
             .Select(subCategory => new SubCategoryPageViewModel
             {
                 CategoryName = subCategory.Category.NameEn,
+                CategoryNameAr = subCategory.Category.NameAr,
                 CategorySlug = subCategory.Category.Slug,
                 Name = subCategory.NameEn,
+                NameAr = subCategory.NameAr,
                 Slug = subCategory.Slug,
                 Skills = db.Skills
                     .Where(skill => skill.SubCategoryId == subCategory.Id && skill.Status == PublicationStatus.Published)
                     .OrderBy(skill => skill.NameEn)
                     .Select(skill => new SkillCardViewModel(
-                        skill.Id, skill.NameEn, skill.Slug, skill.Description, skill.Level, skill.AccessTier))
+                        skill.Id, skill.NameEn, skill.Slug, skill.Description, skill.Level, skill.AccessTier, skill.NameAr))
                     .ToList()
             })
             .SingleOrDefaultAsync();
@@ -142,20 +145,23 @@ public class SkillsController(
             {
                 Id = skill.Id,
                 Name = skill.NameEn,
+                NameAr = skill.NameAr,
                 Slug = skill.Slug,
                 Description = skill.Description,
                 Level = skill.Level,
                 AccessTier = skill.AccessTier,
                 CategoryName = skill.SubCategory.Category.NameEn,
+                CategoryNameAr = skill.SubCategory.Category.NameAr,
                 CategorySlug = skill.SubCategory.Category.Slug,
                 SubCategoryName = skill.SubCategory.NameEn,
+                SubCategoryNameAr = skill.SubCategory.NameAr,
                 SubCategorySlug = skill.SubCategory.Slug,
                 RelatedSkills = db.Skills
                     .Where(related => related.SubCategoryId == skill.SubCategoryId &&
                         related.Id != skill.Id && related.Status == PublicationStatus.Published)
                     .OrderBy(related => related.NameEn)
                     .Take(5)
-                    .Select(related => new RelatedSkillViewModel(related.NameEn, related.Slug))
+                    .Select(related => new RelatedSkillViewModel(related.NameEn, related.Slug, related.NameAr))
                     .ToList()
             })
             .SingleOrDefaultAsync();
@@ -175,12 +181,10 @@ public class SkillsController(
         CancellationToken cancellationToken)
     {
         if (User.IsInRole("Admin")) return Forbid();
-        if (User.Identity?.IsAuthenticated != true && string.IsNullOrWhiteSpace(skillSlug))
-            return View("GeneralPartners", new GeneralDiscoveryPage(query, [], [], new(0, 1, 1, []), new(0, 1, 1, []), true));
+        if (User.Identity?.IsAuthenticated != true) return Challenge();
         var auth = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
         if (!(await auth.AuthorizeAsync(User, SecurityPolicies.CompleteProfile)).Succeeded)
         {
-            if (User.Identity?.IsAuthenticated != true) return Challenge();
             var member = await userManager.GetUserAsync(User);
             return User.IsInRole("Member") && member is { Status: AccountStatus.Active, EmailConfirmed: true, IsProfileComplete: false }
                 ? LocalRedirect("/profile-setup.html") : Forbid();

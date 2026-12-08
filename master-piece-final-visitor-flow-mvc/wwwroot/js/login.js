@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
             passwordInput.setAttribute('type', type);
             togglePassword.textContent = type === 'password' ? '👁️' : '🙈';
+            togglePassword.setAttribute('aria-pressed', String(type === 'text'));
         });
     }
 

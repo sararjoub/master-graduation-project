@@ -126,13 +126,12 @@ public sealed class LearningChatController(ApplicationDbContext db, PeerSessionS
             {
                 if (!await sessions.LockAsync($"SkillSwap:ChatPdfQuota:{Actor:D}", ct)) return StatusCode(503);
                 now = clock.GetUtcNow().UtcDateTime;
-                var start = now.Date;
-                var end = start.AddDays(1);
+                var (start, end) = JordanTime.DayBoundsUtc(now);
                 var used = await db.Set<ChatAttachment>().Where(a => a.Message.SenderId == Actor &&
                         a.UploadedAtUtc >= start && a.UploadedAtUtc < end)
                     .SumAsync(a => (long)a.SizeBytes, ct);
                 if (used + staged.SizeBytes > ChatPdfStorage.DailyBytes)
-                    return StatusCode(StatusCodes.Status429TooManyRequests, "The daily PDF limit is 50 MiB (UTC).");
+                    return StatusCode(StatusCodes.Status429TooManyRequests, "The daily PDF limit is 50 MiB per Jordan calendar day.");
                 if (!await sessions.LockAsync(ChatPdfStorage.FileLock(staged.StorageKey), ct)) return StatusCode(503);
                 using var stagedFile = pdf!.Open(staged);
                 if (stagedFile is null) return StatusCode(503, "The staged PDF could not be read.");

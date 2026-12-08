@@ -14,21 +14,13 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
     public static bool TrySchedule(string? local, string? zone, int duration, DateTimeOffset now, out DateTimeOffset utc)
     {
         utc = default;
-        if (duration is not (30 or 45 or 60 or 90) || string.IsNullOrWhiteSpace(zone) ||
+        if (duration is not (30 or 45 or 60 or 90) || !JordanTime.IsJordan(zone) ||
             !DateTime.TryParseExact(local, ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"],
                 System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date))
             return false;
-        try
-        {
-            var tz = TimeZoneInfo.FindSystemTimeZoneById(zone);
-            if (tz.IsAmbiguousTime(date) || tz.IsInvalidTime(date)) return false;
-            utc = TimeZoneInfo.ConvertTimeToUtc(date, tz);
-            return utc > now && utc <= DateTimeOffset.MaxValue.AddMinutes(-duration);
-        }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
-        {
-            return false;
-        }
+        if (!JordanTime.TryToUtc(date, out var converted)) return false;
+        utc = converted;
+        return utc > now && utc <= DateTimeOffset.MaxValue.AddMinutes(-duration);
     }
 
     public static bool IsAction(string action) => action is

@@ -23,7 +23,7 @@ public sealed class ExpertAvailabilityService(ApplicationDbContext db, ExpertEli
         return new(windows, version, new ExpertAvailabilityInput
         {
             WindowId = selected?.Id, Version = version,
-            TimeZoneId = windows.FirstOrDefault()?.TimeZoneId ?? "Asia/Amman",
+            TimeZoneId = windows.FirstOrDefault()?.TimeZoneId ?? JordanTime.Id,
             Day = selected?.DayOfWeek,
             Start = selected?.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "",
             End = selected?.EndsAt.ToString("HH:mm", CultureInfo.InvariantCulture) ?? ""
@@ -32,14 +32,14 @@ public sealed class ExpertAvailabilityService(ApplicationDbContext db, ExpertEli
 
     public Task<AvailabilityResult> SaveAsync(Guid expert, ExpertAvailabilityInput input, CancellationToken ct)
     {
-        if (input.Day is not { } day ||
+        if (!JordanTime.IsJordan(input.TimeZoneId) || input.Day is not { } day ||
             !TimeOnly.TryParseExact(input.Start, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) ||
             !TimeOnly.TryParseExact(input.End, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end))
             return Task.FromResult(AvailabilityResult.Invalid);
 
         return ChangeAsync(expert, input.WindowId, input.Version, new ExpertAvailability
         {
-            ExpertId = expert, DayOfWeek = day, StartsAt = start, EndsAt = end, TimeZoneId = input.TimeZoneId
+            ExpertId = expert, DayOfWeek = day, StartsAt = start, EndsAt = end, TimeZoneId = JordanTime.Id
         }, ct);
     }
 
@@ -65,13 +65,10 @@ public sealed class ExpertAvailabilityService(ApplicationDbContext db, ExpertEli
             else
             {
                 var remaining = windows.Where(w => w.Id != id).ToList();
-                foreach (var window in remaining) window.TimeZoneId = replacement.TimeZoneId;
+                if (windows.Any(w => !JordanTime.IsJordan(w.TimeZoneId))) return AvailabilityResult.Invalid;
+                replacement.TimeZoneId = windows.FirstOrDefault()?.TimeZoneId ?? JordanTime.Id;
                 remaining.Add(replacement);
                 if (!ExpertAvailabilityRules.IsValid(remaining)) return AvailabilityResult.Invalid;
-
-                // The database enforces a single time zone per expert. Change all rows in one statement.
-                if (windows.Any(w => w.TimeZoneId != replacement.TimeZoneId))
-                    await Owned(expert).ExecuteUpdateAsync(set => set.SetProperty(w => w.TimeZoneId, replacement.TimeZoneId), ct);
 
                 if (id.HasValue)
                     await Owned(expert).Where(w => w.Id == id).ExecuteUpdateAsync(set => set

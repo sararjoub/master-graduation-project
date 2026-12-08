@@ -44,7 +44,7 @@
                 {
                     var point = points[i];
                     <circle class="analytics-hit" cx="@N(X(i))" cy="@N(Y(point.Value))" r="8">
-                        <title>@point.Day.ToString("yyyy-MM-dd") UTC — @point.Value.ToString("0.##", CultureInfo.InvariantCulture) @Model.Unit</title>
+                        <title>@point.Day.ToString("yyyy-MM-dd") — @point.Value.ToString("0.##", CultureInfo.InvariantCulture) @Model.Unit</title>
                     </circle>
                     @if (point.Value != 0)
                     {

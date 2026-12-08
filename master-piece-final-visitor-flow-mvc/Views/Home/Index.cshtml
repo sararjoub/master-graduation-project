@@ -18,6 +18,12 @@
 
 
     <!-- Navbar -->
+    @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Member") && !User.IsInRole("Admin"))
+    {
+        <partial name="_Navigation" />
+    }
+    else
+    {
     <header class="navbar">
         <div class="container nav-container">
            <a href="home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
@@ -38,6 +44,7 @@
             </div>
         </div>
     </header>
+    }
 
    <!-- Hero Section -->
 <section class="hero" id="home">
@@ -100,32 +107,32 @@
             <div class="category-carousel" role="region" aria-roledescription="carousel" aria-label="Explore skill categories">
             <div class="category-grid" id="home-category-track" tabindex="0" aria-label="Skill categories">
                 <div class="category-card" role="button" tabindex="0" aria-haspopup="dialog" data-category="education">
-                    <div class="cat-icon">🎓</div>
+                    <div class="cat-icon">@CategoryGlyph.For("education")</div>
                     <h3>Education</h3>
                   
                 </div>
                 <div class="category-card active-card" role="button" tabindex="0" aria-haspopup="dialog" data-category="technology">
-                    <div class="cat-icon">💻</div>
+                    <div class="cat-icon">@CategoryGlyph.For("technology")</div>
                     <h3>Technology</h3>
                   
                 </div>
                 <div class="category-card" role="button" tabindex="0" aria-haspopup="dialog" data-category="handmade">
-                    <div class="cat-icon">🎨</div>
+                    <div class="cat-icon">@CategoryGlyph.For("handmade")</div>
                     <h3>Handmade</h3>
                    
                 </div>
                 <div class="category-card" role="button" tabindex="0" aria-haspopup="dialog" data-category="entertainment">
-                    <div class="cat-icon">🎬</div>
+                    <div class="cat-icon">@CategoryGlyph.For("entertainment")</div>
                     <h3>Entertainment</h3>
                  
                 </div>
                 <div class="category-card" role="button" tabindex="0" aria-haspopup="dialog" data-category="business">
-                    <div class="cat-icon">💼</div>
+                    <div class="cat-icon">@CategoryGlyph.For("business")</div>
                     <h3>Business</h3>
                   
                 </div>
                 <div class="category-card" role="button" tabindex="0" aria-haspopup="dialog" data-category="health">
-                    <div class="cat-icon">❤️</div>
+                    <div class="cat-icon">@CategoryGlyph.For("health")</div>
                     <h3>Health & Fitness</h3>
                   
                 </div>

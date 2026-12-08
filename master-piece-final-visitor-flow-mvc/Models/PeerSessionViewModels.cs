@@ -6,7 +6,7 @@ public sealed class SessionScheduleInput
     public string? Objectives { get; set; }
     public string? Notes { get; set; }
     public string? LocalStart { get; set; }
-    public string? TimeZoneId { get; set; }
+    public string? TimeZoneId { get; set; } = Services.JordanTime.Id;
     public int DurationMinutes { get; set; }
     public string? Reason { get; set; }
     public string? Version { get; set; }

@@ -38,7 +38,7 @@
                             @if (conversation.SessionStartsAt is DateTimeOffset starts)
                             {
                                 <small class="chat-scheduled"><span>Scheduled</span>
-                                    <time datetime="@UtcIso(starts.UtcDateTime)" data-chat-time data-no-translate>@starts.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                                    <time datetime="@UtcIso(starts.UtcDateTime)" data-chat-time data-no-translate>@JordanTime.Local(starts).ToString("yyyy-MM-dd HH:mm")</time>
                                 </small>
                             }
                             <div class="conversation-bottom">
@@ -51,7 +51,7 @@
                             </div>
                             <time class="conversation-time" datetime="@(conversation.LastAt is DateTime last ? UtcIso(last) : null)"
                                   hidden="@(!conversation.LastAt.HasValue)" data-chat-time data-no-translate>
-                                @if (conversation.LastAt is DateTime utc) { @utc.ToString("yyyy-MM-dd HH:mm") <text> UTC</text> }
+                                @if (conversation.LastAt is DateTime utc) { @JordanTime.Local(utc).ToString("yyyy-MM-dd HH:mm") }
                             </time>
                         </div>
                     </a>
@@ -76,7 +76,7 @@
                         @if (selected.SessionStartsAt is DateTimeOffset starts)
                         {
                             <small class="chat-scheduled"><span>Scheduled</span>
-                                <time datetime="@UtcIso(starts.UtcDateTime)" data-chat-time data-no-translate>@starts.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                                <time datetime="@UtcIso(starts.UtcDateTime)" data-chat-time data-no-translate>@JordanTime.Local(starts).ToString("yyyy-MM-dd HH:mm")</time>
                             </small>
                         }
                     </div>

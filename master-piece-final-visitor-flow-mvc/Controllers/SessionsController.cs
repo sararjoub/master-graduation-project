@@ -68,7 +68,7 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
         var schedule = await availability.ReadAsync(Actor, input.WindowId, ct);
         if (schedule is null) return NotFound();
         if (input.Version != schedule.Version) return AvailabilityRedirect(AvailabilityResult.Stale);
-        ModelState.AddModelError(string.Empty, "Choose a valid time zone and a start time before the end. Periods cannot overlap.");
+        ModelState.AddModelError(string.Empty, "Enter valid Jordan times with the start before the end. Periods cannot overlap.");
         ViewData["ExpertEarnings"] = await settlement.ForExpertAsync(Actor, ct);
         return View(nameof(ExpertWorkspace), workspace with { Availability = schedule with { Input = input } });
     }

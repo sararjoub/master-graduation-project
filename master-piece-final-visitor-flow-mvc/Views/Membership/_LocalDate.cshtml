@@ -2,4 +2,4 @@
 @{
     var utc = DateTime.SpecifyKind(Model, DateTimeKind.Utc);
 }
-<time datetime="@utc.ToString("O")" data-membership-date data-no-translate><bdi>@utc.ToString("yyyy-MM-dd HH:mm") UTC</bdi></time>
+<time datetime="@utc.ToString("O")" data-membership-date data-no-translate><bdi>@JordanTime.Local(utc).ToString("yyyy-MM-dd HH:mm")</bdi></time>
