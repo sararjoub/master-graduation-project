@@ -1,4 +1,12 @@
 @model CheckoutPage
+@{
+    var payPal = ViewData["PayPalAvailable"] is true;
+    bool ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var yearly = Model.Period == BillingPeriod.Yearly;
+    var period = yearly ? T("Yearly", "سنوي") : T("Monthly", "شهري");
+    var price = yearly ? Model.Plan.YearlyPrice : Model.Plan.MonthlyPrice;
+}
 @section Head {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plus checkout - Skills Swap</title>
@@ -8,37 +16,73 @@
 <link rel="stylesheet" href="/css/brand.css">
 <link rel="stylesheet" href="/css/interface-polish.css">
 <link rel="stylesheet" href="/css/membership.css" asp-append-version="true">
+@if (payPal)
+{
+    <link rel="stylesheet" href="/css/paypal-checkout.css" asp-append-version="true">
+}
 <script src="/js/site-preferences-init.js"></script>
 }
 @await Html.PartialAsync("_Navigation")
-<main class="membership-page">
+<main class="membership-page @(payPal ? "paypal-checkout-page" : null)" data-paypal-flow="@(payPal ? "" : null)">
 <header class="membership-intro"><h1>Plus checkout</h1><p>Review your membership and payment total.</p></header>
+@if (payPal)
+{
+    <partial name="_PayPalSteps" model="1" />
+}
 <div class="membership-grid">
     <section class="membership-card">
         <h2>Membership details</h2>
         <dl class="membership-summary">
-            <dt>Plan</dt><dd>Plus</dd>
-            <dt>Billing period</dt><dd>@Model.Period</dd>
+            <dt>Plan</dt><dd>@Model.Plan.Name</dd>
+            <dt>Billing period</dt><dd>@period</dd>
             <dt>Duration</dt><dd>@(Model.Period == BillingPeriod.Yearly ? "One calendar year" : "One calendar month")</dd>
             <dt>Estimated start</dt><dd>@await Html.PartialAsync("_LocalDate", Model.StartsAt)</dd>
             <dt>Estimated expiration</dt><dd>@await Html.PartialAsync("_LocalDate", Model.EndsAt)</dd>
         </dl>
         <h3>Included benefits</h3>
-        <ul><li>Advanced skills</li><li>Peer learning, video meetings and chat</li><li>@Model.Plan.MonthlyExpertCredits <span>credits per month for future bookings</span></li></ul>
+        <ul>
+            <li>Advanced skills</li>
+            <li>Peer learning, video meetings and chat</li>
+            <li>@Model.Plan.MonthlyExpertCredits <span>credits per month for future bookings</span></li>
+            @if (payPal)
+            {
+                <li>@T($"Expert sessions of {Model.Plan.ExpertSessionMinutes} minutes each", $"مدة جلسة الخبير {Model.Plan.ExpertSessionMinutes} دقيقة")</li>
+            }
+        </ul>
     </section>
     <section class="membership-card membership-plus">
-        <h2>Order summary</h2>
+        <div class="paypal-card-heading">
+            <h2>Order summary</h2>
+            @if (payPal)
+            {
+                <partial name="_PayPalMark" />
+            }
+        </div>
         <p>Total payment</p>
-        <p class="membership-price"><bdi>@((Model.Period == BillingPeriod.Yearly ? Model.Plan.YearlyPrice : Model.Plan.MonthlyPrice).ToString("0.00")) USD</bdi></p>
-        <p class="membership-demo-note">Simulated payment. No money will be charged.</p>
-        @if (Model.DemoEnabled)
+        <p class="membership-price"><bdi>@price.ToString("0.00") @SubscriptionTerms.Currency</bdi></p>
+        @if (payPal)
         {
+            <p class="paypal-checkout-instruction">@T("One payment for this billing period. Renewals are manual.", "دفعة واحدة لهذه الفترة. التجديد يدوي.")</p>
+            <hr class="paypal-checkout-divider">
+            <p class="membership-demo-note">@T("Sandbox checkout. No real money will be charged.", "دفع تجريبي عبر Sandbox. لن يُخصم مبلغ حقيقي.")</p>
+            <form class="membership-actions" method="post" action="/subscription-payment/paypal/start?lang=@(ar ? "ar" : "en")&amp;theme=@Context.Request.Query["theme"]"
+                  data-paypal-busy="@T("Preparing your PayPal payment…", "جارٍ تجهيز دفعتك عبر PayPal…")">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@Model.Period">
+                <button class="btn btn-primary paypal-checkout-button" type="submit">@(ar ? "الدفع عبر PayPal" : "Pay with PayPal")</button>
+            </form>
+            <p class="paypal-busy" data-paypal-feedback role="status" hidden><span class="paypal-spinner" aria-hidden="true"></span><span></span></p>
+            <p class="paypal-checkout-instruction">@T("Approve in PayPal, then return here to confirm.", "وافق على الدفع في PayPal ثم ارجع لتأكيده هنا.")</p>
+        }
+        else if (Model.DemoEnabled)
+        {
+            <p class="membership-demo-note">Simulated payment. No money will be charged.</p>
             <form class="membership-actions" method="post" action="/subscription-checkout/quote">@Html.AntiForgeryToken()
                 <input type="hidden" name="period" value="@Model.Period">
                 <button class="btn btn-primary" type="submit">Continue to simulation</button>
             </form>
         }
-        else { <p>Simulated payments are disabled.</p> }
+        else { <p>@(ar ? "الدفع غير متاح حالياً." : "Payment is currently unavailable.")</p> }
         <a href="/pricing.html?period=@Model.Period">Back to pricing</a>
     </section>
 </div>
@@ -50,3 +94,8 @@
 <script src="/js/animations.js"></script>
 <script src="/js/icon-tones.js"></script>
 <script src="/js/membership-dates.js" asp-append-version="true"></script>
+
+@if (payPal)
+{
+    <script src="/js/paypal-progress.js" asp-append-version="true" defer></script>
+}

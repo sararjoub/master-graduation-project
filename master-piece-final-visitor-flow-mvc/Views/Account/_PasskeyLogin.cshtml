@@ -1,0 +1,17 @@
+@model LoginViewModel
+@inject Microsoft.Extensions.Options.IOptions<SkillsSwap.Security.MemberPasskeyOptions> Passkeys
+@if (Passkeys.Value.IsAvailable(Context.Request) && User.Identity?.IsAuthenticated != true)
+{
+    bool ar = Context.Request.Query["lang"] == "ar";
+    <form method="post" action="/account/passkeys/sign-in" data-passkey-options="/account/passkeys/sign-in-options"
+          data-unsupported="@(ar ? "مفاتيح المرور غير مدعومة في هذا المتصفح. استخدم كلمة المرور." : "Passkeys are unavailable in this browser. Use your password.")"
+          data-cancelled="@(ar ? "أُلغي الطلب أو انتهت مهلته. يمكنك استخدام كلمة المرور." : "The request was cancelled or timed out. You can use your password.")"
+          data-failed="@(ar ? "تعذّر تسجيل الدخول بمفتاح المرور. استخدم كلمة المرور أو حاول مجدداً." : "Passkey sign-in failed. Use your password or try again.")">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
+        <button type="submit" class="btn btn-outline">@(ar ? "تسجيل الدخول بمفتاح مرور" : "Sign in with Passkey")</button>
+        <p>@(ar ? "استخدم وجهك أو بصمتك أو رمز PIN الخاص بجهازك." : "Use your face, fingerprint, or device PIN.")</p>
+        <p role="status"></p>
+    </form>
+    <script src="~/js/member-passkeys.js" asp-append-version="true" defer></script>
+}

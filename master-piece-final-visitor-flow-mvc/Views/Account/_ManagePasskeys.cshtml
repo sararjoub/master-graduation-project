@@ -1,0 +1,49 @@
+@inject Microsoft.Extensions.Options.IOptions<SkillsSwap.Security.MemberPasskeyOptions> Passkeys
+@inject Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> Users
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authorization
+@if (Passkeys.Value.IsAvailable(Context.Request) && !User.IsInRole("Admin") &&
+     (await Authorization.AuthorizeAsync(User, null, SkillsSwap.Security.SecurityPolicies.CompleteProfile)).Succeeded &&
+     await Users.GetUserAsync(User) is { } member)
+{
+    bool ar = Context.Request.Query["lang"] == "ar";
+    var keys = await Users.GetPasskeysAsync(member);
+    <section class="wf-card" aria-labelledby="passkeys-heading">
+        <h2 id="passkeys-heading">@(ar ? "مفاتيح المرور" : "Passkeys")</h2>
+        @if (keys.Count == 0)
+        {
+            <p>@(ar ? "ما عندك مفاتيح مرور مسجّلة." : "You have no registered passkeys.")</p>
+        }
+        else
+        {
+            <ul>
+            @foreach (var key in keys.OrderBy(x => x.CreatedAt))
+            {
+                <li>
+                    <form method="post" action="/account/passkeys/remove?lang=@(ar ? "ar" : "en")">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="key" value="@Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(key.CredentialId)">
+                        <span>@(ar ? "أُضيف في" : "Added on") @SkillsSwap.Services.JordanTime.Format(key.CreatedAt)</span>
+                        <button class="btn btn-outline" type="submit">@(ar ? "إزالة" : "Remove")</button>
+                    </form>
+                </li>
+            }
+            </ul>
+        }
+        @if (keys.Count < 5)
+        {
+            <form method="post" action="/account/passkeys/enroll" data-passkey-options="/account/passkeys/enroll-options" data-passkey-enroll
+                  data-unsupported="@(ar ? "مفاتيح المرور غير مدعومة في هذا المتصفح." : "Passkeys are unavailable in this browser.")"
+                  data-cancelled="@(ar ? "أُلغي الطلب أو انتهت مهلته." : "The request was cancelled or timed out.")"
+                  data-failed="@(ar ? "تعذّرت إضافة المفتاح. تحقق من كلمة مرورك وحاول مجدداً." : "Could not add the passkey. Check your password and try again.")">
+                @Html.AntiForgeryToken()
+                <div class="form-group">
+                    <label class="form-label" for="passkey-password">@(ar ? "أكّد كلمة المرور لإضافة مفتاح" : "Confirm your password to add a passkey")</label>
+                    <input class="form-input" id="passkey-password" name="password" type="password" autocomplete="current-password" required>
+                </div>
+                <button class="btn btn-outline" type="submit">@(ar ? "إضافة مفتاح مرور" : "Add passkey")</button>
+                <p role="status"></p>
+            </form>
+        }
+    </section>
+    <script src="~/js/member-passkeys.js" asp-append-version="true" defer></script>
+}

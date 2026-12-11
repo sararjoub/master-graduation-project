@@ -61,6 +61,15 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     {
         base.OnModelCreating(b);
 
+        // Keep the deployed Identity column definitions when enabling the v3 passkey store.
+        var login = b.Entity<IdentityUserLogin<Guid>>();
+        login.Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
+        login.Property(x => x.ProviderKey).Metadata.SetMaxLength(null);
+        var token = b.Entity<IdentityUserToken<Guid>>();
+        token.Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
+        token.Property(x => x.Name).Metadata.SetMaxLength(null);
+        b.Entity<ApplicationUser>().Property(x => x.PhoneNumber).Metadata.SetMaxLength(null);
+
         var history = b.Entity<MemberAccountStatusHistory>();
         history.ToTable("MemberAccountStatusHistory", table =>
         {
@@ -92,6 +101,28 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             "[StartsAtUtc] < [EndsAtUtc] AND [Allocated] >= 0 AND [Remaining] BETWEEN 0 AND [Allocated]"));
         b.Entity<Payment>().Property(x => x.Amount).HasPrecision(10, 2);
         b.Entity<Payment>().HasIndex(x => new { x.Provider, x.ProviderReference }).IsUnique();
+
+        var paypal = b.Entity<PayPalCheckoutAttempt>();
+        paypal.ToTable("PayPalCheckoutAttempts", table =>
+        {
+            table.HasCheckConstraint("CK_PayPalCheckoutAttempts_State",
+                "[State] BETWEEN 0 AND 3 AND [Evidence] BETWEEN 0 AND 4 AND " +
+                "(([State] = 3 AND [ResolvedAtUtc] IS NOT NULL) OR ([State] <> 3 AND [ResolvedAtUtc] IS NULL)) AND " +
+                "([State] NOT IN (1, 2) OR ([OrderId] IS NOT NULL AND [CaptureAuthorizedAtUtc] IS NOT NULL)) AND " +
+                "([CaptureId] IS NULL OR [CaptureAuthorizedAtUtc] IS NOT NULL)");
+            table.HasCheckConstraint("CK_PayPalCheckoutAttempts_RequestIds", "[CreateRequestId] <> [CaptureRequestId]");
+        });
+        paypal.HasKey(x => x.PaymentId);
+        paypal.HasOne(x => x.Payment).WithOne().HasForeignKey<PayPalCheckoutAttempt>(x => x.PaymentId);
+        paypal.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId);
+        paypal.Property(x => x.OrderId).HasMaxLength(64).IsUnicode(false).UseCollation("Latin1_General_100_BIN2");
+        paypal.Property(x => x.CaptureId).HasMaxLength(64).IsUnicode(false).UseCollation("Latin1_General_100_BIN2");
+        paypal.Property(x => x.ApprovalUrl).HasMaxLength(2048);
+        paypal.HasIndex(x => x.OrderId).IsUnique().HasFilter("[OrderId] IS NOT NULL");
+        paypal.HasIndex(x => x.CaptureId).IsUnique().HasFilter("[CaptureId] IS NOT NULL");
+        paypal.HasIndex(x => x.UserId).IsUnique().HasFilter("[ResolvedAtUtc] IS NULL");
+        paypal.HasIndex(x => x.CreateRequestId).IsUnique();
+        paypal.HasIndex(x => x.CaptureRequestId).IsUnique();
 
         b.Entity<LearningRequest>().HasOne(x => x.Learner).WithMany().HasForeignKey(x => x.LearnerId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<LearningRequest>().HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
@@ -126,7 +157,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
         // Prevent cascade cycles and accidental loss of audit-worthy decisions.
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
-            if (fk.PrincipalEntityType.ClrType == typeof(ApplicationUser)) fk.DeleteBehavior = DeleteBehavior.Restrict;
+            if (fk.PrincipalEntityType.ClrType == typeof(ApplicationUser) &&
+                fk.DeclaringEntityType.ClrType != typeof(IdentityUserPasskey<Guid>))
+                fk.DeleteBehavior = DeleteBehavior.Restrict;
+
+        if (b.Model.FindEntityType(typeof(IdentityUserPasskey<Guid>)) is not null)
+            b.Entity<IdentityUserPasskey<Guid>>().HasKey(x => x.CredentialId).IsClustered(false);
 
         b.Entity<Plan>().HasData(
             new Plan { Id = 1, Code = "FREE", Name = "Free", MonthlyPrice = 0, YearlyPrice = 0, MonthlyExpertCredits = 0 },

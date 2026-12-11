@@ -1,0 +1,19 @@
+@model int
+@{
+    bool ar = Context.Request.Query["lang"] == "ar";
+    var steps = ar ? new[] { "مراجعة الطلب", "الدفع والتحقق", "الإيصال" }
+                   : new[] { "Review order", "Payment and verification", "Receipt" };
+}
+<nav class="paypal-progress" aria-label="@(ar ? "مراحل الدفع" : "Checkout progress")">
+    <ol>
+        @for (var i = 0; i < steps.Length; i++)
+        {
+            int step = i + 1;
+            <li aria-current="@(step == Model ? "step" : null)" class="@(step < Model ? "paypal-step-done" : null)">
+                <span class="paypal-step-number" aria-hidden="true">@(step < Model ? "✓" : step.ToString())</span>
+                <span>@steps[i]</span>
+            </li>
+        }
+    </ol>
+</nav>
+

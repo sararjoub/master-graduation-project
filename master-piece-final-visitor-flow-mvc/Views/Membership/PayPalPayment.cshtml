@@ -1,0 +1,175 @@
+@model PayPalCheckoutAttempt
+@{
+    bool ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    string preferences = $"?lang={(ar ? "ar" : "en")}&theme={(Context.Request.Query["theme"] == "dark" ? "dark" : "light")}";
+    var payment = Model.Payment;
+    var subscription = payment.Subscription;
+    var period = subscription.BillingPeriod == BillingPeriod.Yearly ? T("Yearly", "سنوي") : T("Monthly", "شهري");
+    var receipt = payment.Status == PaymentStatus.Paid && Model.State == PayPalCheckoutState.Resolved &&
+        Model.Evidence == PayPalEvidence.Completed && Model.CaptureId is not null &&
+        Model.ResolvedAtUtc.HasValue && subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Expired;
+    var cancelled = payment.Status == PaymentStatus.Cancelled;
+    var declined = payment.Status == PaymentStatus.Failed;
+    var stateClass = receipt ? "paid" : declined ? "failed" : cancelled ? "cancelled" : "pending";
+    var stateLabel = receipt ? T("Verified payment", "تم التحقق من الدفع") :
+        declined ? T("Declined", "مرفوضة") : cancelled ? T("Cancelled", "ملغاة") : T("Awaiting confirmation", "بانتظار التأكيد");
+    var expired = ViewData["Expired"] is true;
+    var message = (payment.Status, Model.State) switch
+    {
+        _ when receipt => T("Payment confirmed", "تم تأكيد الدفع"),
+        (PaymentStatus.Cancelled, _) => T("Payment cancelled", "أُلغي الدفع"),
+        (PaymentStatus.Failed, _) => T("Payment declined", "رُفض الدفع"),
+        (_, PayPalCheckoutState.ManualReview) => T("Pending manual review", "بانتظار المراجعة اليدوية"),
+        _ when Model.Evidence == PayPalEvidence.Unverified => T("Pending manual review", "بانتظار المراجعة اليدوية"),
+        (_, PayPalCheckoutState.CaptureAuthorized) => T("Waiting for payment confirmation", "بانتظار التحقق من الدفع"),
+        _ when ViewData["BuyerCancelled"] is true => T("You returned without completing payment", "رجعت دون إكمال الدفع"),
+        _ when expired => T("Quote expired", "انتهت صلاحية العرض"),
+        _ => T("Review your PayPal payment", "راجع عملية الدفع عبر PayPal")
+    };
+}
+@section Head {
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@T("Pay with PayPal - Skills Swap", "الدفع عبر PayPal - Skills Swap")</title>
+<link rel="stylesheet" href="/css/shared.css">
+<link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="stylesheet" href="/css/interface-polish.css">
+<link rel="stylesheet" href="/css/membership.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/paypal-checkout.css" asp-append-version="true">
+<script src="/js/site-preferences-init.js"></script>
+}
+@await Html.PartialAsync("_Navigation")
+<main class="membership-page paypal-checkout-page" data-paypal-flow>
+<header class="membership-intro">
+    <h1>@message</h1>
+    <p>@T("Sandbox checkout. No real money is charged.", "دفع تجريبي عبر Sandbox. لا تُخصم أموال حقيقية.")</p>
+</header>
+<partial name="~/Views/Membership/_PayPalSteps.cshtml" model="@(receipt ? 3 : 2)" />
+<section class="membership-card membership-narrow paypal-state-card @(receipt ? "paypal-receipt" : null)">
+    <div class="paypal-card-heading">
+        <h2>@(receipt ? T("Payment receipt", "إيصال الدفع") : T("Payment summary", "ملخص الدفع"))</h2>
+        <partial name="~/Views/Membership/_PayPalMark.cshtml" />
+    </div>
+    <span class="membership-badge membership-status-@stateClass">@stateLabel</span>
+    <div class="paypal-receipt-total">
+        <span>@(receipt ? T("Total paid", "المبلغ المدفوع") : T("Order total", "إجمالي الطلب"))</span>
+        <p class="membership-price"><bdi>@payment.Amount.ToString("0.00") @payment.Currency</bdi></p>
+    </div>
+    <hr class="paypal-checkout-divider">
+    <dl class="membership-summary">
+        <dt>@T("Plan", "الخطة")</dt><dd>@subscription.Plan.Name · @period</dd>
+        @if (receipt)
+        {
+            <dt>@T("Confirmed on", "تاريخ التأكيد")</dt><dd>@await Html.PartialAsync("~/Views/Membership/_LocalDate.cshtml", Model.ResolvedAtUtc!.Value)</dd>
+            <dt>@T("Receipt reference", "مرجع الإيصال")</dt><dd><bdi>@payment.ProviderReference</bdi></dd>
+            <dt>@T("PayPal capture", "مرجع الالتقاط لدى PayPal")</dt><dd><bdi>@Model.CaptureId</bdi></dd>
+            <dt>@T("Expert credits allocated so far", "أرصدة الخبراء المخصّصة حتى الآن")</dt>
+            <dd data-paypal-allocated>@subscription.CreditAllocations.Sum(allocation => allocation.Allocated)</dd>
+            <dt>@T("Access period", "مدة الوصول")</dt>
+            <dd>@await Html.PartialAsync("~/Views/Membership/_LocalDate.cshtml", payment.Subscription.StartsAtUtc) – @await Html.PartialAsync("~/Views/Membership/_LocalDate.cshtml", payment.Subscription.EndsAtUtc)</dd>
+        }
+        @if (Model.Evidence == PayPalEvidence.Unverified || Model.State == PayPalCheckoutState.ManualReview || Model.State == PayPalCheckoutState.CaptureAuthorized)
+        {
+            <dt>@T("Payment reference", "مرجع الدفع")</dt><dd><bdi>@payment.ProviderReference</bdi></dd>
+            <dt>@T("PayPal order", "طلب PayPal")</dt><dd><bdi>@Model.OrderId</bdi></dd>
+            @if (Model.CaptureId is not null)
+            {
+                <dt>@T("PayPal capture", "مرجع الالتقاط")</dt><dd><bdi>@Model.CaptureId</bdi></dd>
+            }
+        }
+    </dl>
+    @if (receipt && subscription.CreditAllocations.Count == 0)
+    {
+        <p class="paypal-checkout-instruction">@T("No credits have been allocated to this membership period yet.", "لم تُخصّص أرصدة لهذه الفترة من العضوية بعد.")</p>
+    }
+    @if (cancelled)
+    {
+        <p>@T("This checkout was cancelled. You can start a new one from pricing.", "أُلغيت عملية الدفع هذه. يمكنك بدء عملية جديدة من صفحة الأسعار.")</p>
+    }
+    else if (declined)
+    {
+        <p>@T("PayPal declined the payment. You can start a new checkout and choose another funding source in PayPal.", "رفض PayPal الدفعة. يمكنك بدء عملية جديدة واختيار وسيلة تمويل أخرى داخل PayPal.")</p>
+    }
+    @if (Model.State == PayPalCheckoutState.AwaitingApproval && Model.Evidence == PayPalEvidence.Unverified)
+    {
+        <p role="status">@T("Contact support with the payment reference. This order cannot be completed or cancelled here.", "تواصل مع الدعم بهذا المرجع. لا يمكن إكمال هذه الدفعة أو إلغاؤها من هنا.")</p>
+    }
+    else if (Model.State == PayPalCheckoutState.AwaitingApproval)
+    {
+        @if (!expired && Model.OrderId is null)
+        {
+            <p>@T("PayPal has not confirmed an order yet. Resume this checkout to try again.", "لم يؤكد PayPal إنشاء الطلب بعد. استأنف هذه المحاولة لإعادة المحاولة.")</p>
+            <form class="membership-actions" method="post" action="@($"/subscription-payment/paypal/start{preferences}")" data-paypal-busy="@T("Preparing your PayPal payment…", "جارٍ تجهيز دفعتك عبر PayPal…")">@Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@payment.Subscription.BillingPeriod">
+                <button class="btn btn-primary paypal-checkout-button" type="submit">@T("Resume PayPal checkout", "استأنف الدفع عبر PayPal")</button>
+            </form>
+        }
+        else if (!expired && SkillsSwap.Services.PayPalSandboxClient.IsApprovalUrl(Model.ApprovalUrl))
+        {
+            <p>@T("Approve the order in PayPal, then complete the payment here.", "وافق على الطلب في PayPal، ثم أكمل الدفع هنا.")</p>
+            @if (ViewData["CheckedStatus"] is true)
+            {
+                <p role="status">@T("Payment is still awaiting approval or confirmation. You can check the order in PayPal.", "الدفع بانتظار الموافقة أو التأكيد. يمكنك مراجعة الطلب في PayPal.")</p>
+            }
+            <div class="membership-actions paypal-checkout-actions">
+                @if (ViewData["BuyerReturned"] is not true)
+                {
+                    <a class="btn btn-outline" href="@Model.ApprovalUrl">@T("Continue to PayPal", "متابعة إلى PayPal")</a>
+                }
+                <form method="post" action="@($"/subscription-payment/paypal/capture{preferences}")" data-paypal-busy="@T("Verifying your payment with PayPal…", "جارٍ التحقق من دفعتك مع PayPal…")">@Html.AntiForgeryToken()
+                    <input type="hidden" name="reference" value="@payment.ProviderReference">
+                    <button class="btn btn-primary paypal-checkout-button" type="submit">@T("Complete payment", "إكمال الدفع")</button>
+                </form>
+            </div>
+        }
+        else if (!expired)
+        {
+            <p role="status">@T("A safe approval link was unavailable. Cancel this checkout before starting another.", "تعذّر الحصول على رابط موافقة صالح. ألغِ هذه المحاولة قبل البدء من جديد.")</p>
+        }
+        @if (Model.OrderId is not null || Model.Evidence != PayPalEvidence.Pending)
+        {
+            <form class="membership-actions" method="post" action="@($"/subscription-payment/paypal/cancel{preferences}")" data-paypal-busy="@T("Cancelling checkout…", "جارٍ إلغاء عملية الدفع…")">@Html.AntiForgeryToken()
+                <input type="hidden" name="reference" value="@payment.ProviderReference">
+                <button class="btn btn-outline" type="submit">@T("Cancel checkout", "إلغاء عملية الدفع")</button>
+            </form>
+        }
+        else if (expired)
+        {
+            <p role="status">@T("The order is still unconfirmed. Contact support with this payment reference before starting another payment.", "لم يُحسم إنشاء الطلب. تواصل مع الدعم بهذا المرجع قبل بدء دفعة أخرى.")</p>
+            <p><bdi>@payment.ProviderReference</bdi></p>
+        }
+    }
+    @if (Model.State == PayPalCheckoutState.CaptureAuthorized || Model.State == PayPalCheckoutState.ManualReview)
+    {
+        <p role="status">@T("Please check this payment again. A new payment is blocked until this one is resolved.", "تحقق من حالة هذه الدفعة مجدداً. تتوقف الدفعات الجديدة حتى تُحسم هذه المحاولة.")</p>
+        <form class="membership-actions" method="post" action="@($"/subscription-payment/paypal/check{preferences}")" data-paypal-busy="@T("Checking payment status…", "جارٍ التحقق من حالة الدفع…")">@Html.AntiForgeryToken()
+            <input type="hidden" name="reference" value="@payment.ProviderReference">
+            <button class="btn btn-primary paypal-checkout-button" type="submit">@T("Check PayPal status", "التحقق من حالة PayPal")</button>
+        </form>
+    }
+    <p class="paypal-busy" data-paypal-feedback role="status" hidden><span class="paypal-spinner" aria-hidden="true"></span><span></span></p>
+    <div class="membership-actions">
+        <a class="btn @(receipt ? "btn-primary" : "btn-outline")" href="@($"/subscription.html{preferences}")">@T("My subscription", "اشتراكي")</a>
+        @if (receipt)
+        {
+            <a class="btn btn-outline" href="@($"/skill-partners.html{preferences}")">@T("Find an expert", "ابحث عن خبير")</a>
+            <a class="btn btn-outline" href="@($"/categories.html{preferences}")">@T("Browse skills", "تصفّح المهارات")</a>
+        }
+        else if (cancelled || declined)
+        {
+            <a class="btn btn-primary" href="@($"/pricing.html{preferences}")">@T("Back to pricing", "العودة للأسعار")</a>
+        }
+    </div>
+</section>
+</main>
+@await Html.PartialAsync("_Footer2")
+<script src="/js/site-ar.js"></script>
+<script src="/js/membership-ar.js" asp-append-version="true"></script>
+<script src="/js/site-preferences.js"></script>
+<script src="/js/animations.js"></script>
+<script src="/js/membership-dates.js" asp-append-version="true"></script>
+
+
+<script src="/js/paypal-progress.js" asp-append-version="true" defer></script>

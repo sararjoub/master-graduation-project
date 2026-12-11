@@ -32,15 +32,16 @@ public sealed class SimulatedPaymentGateway(IHostEnvironment environment, IConfi
 }
 
 public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider clock,
-    IPaymentGateway gateway, PeerSessionService locks)
+    IPaymentGateway gateway, PeerSessionService locks,
+    Microsoft.Extensions.Options.IOptions<PayPalSandboxOptions>? paypal = null)
 {
-    public bool Enabled => gateway.Enabled;
+    public bool Enabled => gateway.Enabled && paypal?.Value.Enabled != true;
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public Task<Plan?> PlusAsync(CancellationToken ct) => db.Plans.AsNoTracking()
         .SingleOrDefaultAsync(p => p.Code == SubscriptionTerms.Plus && p.IsActive, ct);
 
-    private Task<DateTime?> TailAsync(Guid user, DateTime now, CancellationToken ct) =>
+    internal Task<DateTime?> TailAsync(Guid user, DateTime now, CancellationToken ct) =>
         PlusEntitlement.Verified(db).Where(s => s.UserId == user && s.Status == SubscriptionStatus.Active && s.EndsAtUtc > now)
             .MaxAsync(s => (DateTime?)s.EndsAtUtc, ct);
 
@@ -56,7 +57,16 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
 
     public async Task<Payment?> QuoteAsync(Guid user, BillingPeriod period, CancellationToken ct)
     {
-        if (!Enabled) return null;
+        if (!Enabled || await HasUnresolvedPayPalAsync(user, ct)) return null;
+        var payment = await BuildQuoteAsync(user, period, gateway.Provider, ct);
+        if (payment is null) return null;
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync(ct);
+        return payment;
+    }
+
+    internal async Task<Payment?> BuildQuoteAsync(Guid user, BillingPeriod period, string provider, CancellationToken ct)
+    {
         var checkout = await CheckoutAsync(user, period, ct);
         if (checkout is null) return null;
         var plan = checkout.Plan;
@@ -69,15 +79,12 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
                 PurchasedMonthlyCredits = plan.MonthlyExpertCredits,
                 PurchasedExpertSessionMinutes = plan.ExpertSessionMinutes
             },
-            Provider = gateway.Provider,
+            Provider = provider,
             ProviderReference = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)),
             Amount = period == BillingPeriod.Yearly ? plan.YearlyPrice : plan.MonthlyPrice,
             Currency = SubscriptionTerms.Currency, Status = PaymentStatus.Pending, CreatedAtUtc = Now
         };
-        if (payment.Amount <= 0) return null;
-        db.Payments.Add(payment);
-        await db.SaveChangesAsync(ct);
-        return payment;
+        return payment.Amount > 0 ? payment : null;
     }
 
     public Task<Payment?> FindAsync(Guid user, string reference, CancellationToken ct) =>
@@ -95,27 +102,42 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
                 p.ProviderReference == reference, ct);
         if (payment is null) return false;
         if (payment.Status != PaymentStatus.Pending) return true;
+        if (choice == SimulatedOutcome.Success && await HasUnresolvedPayPalAsync(user, ct)) return false;
         var now = Now;
         var sub = payment.Subscription;
         if (sub.Status != SubscriptionStatus.Pending || sub.BillingPeriod is null ||
             !Enum.IsDefined(sub.BillingPeriod.Value) || payment.Amount <= 0 ||
             payment.Currency != SubscriptionTerms.Currency) return false;
         var tail = await TailAsync(user, now, ct);
-        var stale = now >= payment.CreatedAtUtc.AddMinutes(15) ||
-            (tail is { } end && end != sub.StartsAtUtc) ||
-            (tail is null && sub.StartsAtUtc > now);
-        payment.Status = stale ? PaymentStatus.Cancelled : gateway.Process(choice);
-        if (payment.Status == PaymentStatus.Paid)
-        {
-            sub.StartsAtUtc = tail ?? now;
-            sub.EndsAtUtc = SubscriptionTerms.End(sub.StartsAtUtc, sub.BillingPeriod!.Value);
-            sub.Status = SubscriptionStatus.Active;
-            Allocate(sub, now);
-        }
+        payment.Status = QuoteStale(payment, now, tail) ? PaymentStatus.Cancelled : gateway.Process(choice);
+        if (payment.Status == PaymentStatus.Paid) Activate(sub, tail ?? now, now);
         else sub.Status = SubscriptionStatus.Cancelled;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    internal static bool QuoteExpired(Payment payment, DateTime now) => now >= payment.CreatedAtUtc.AddMinutes(15);
+
+    internal static bool QuoteStale(Payment payment, DateTime now, DateTime? tail) =>
+        QuoteExpired(payment, now) || (tail is { } end && end != payment.Subscription.StartsAtUtc) ||
+        (tail is null && payment.Subscription.StartsAtUtc > now);
+
+    // Simulation must still work on databases where the optional integration has not been deployed.
+    private async Task<bool> HasUnresolvedPayPalAsync(Guid user, CancellationToken ct)
+    {
+        var installed = await db.Database.SqlQueryRaw<int>(
+            "SELECT CASE WHEN OBJECT_ID(N'dbo.PayPalCheckoutAttempts', N'U') IS NULL THEN 0 ELSE 1 END AS [Value]")
+            .SingleAsync(ct) == 1;
+        return installed && await db.Set<PayPalCheckoutAttempt>().AnyAsync(a => a.UserId == user && a.ResolvedAtUtc == null, ct);
+    }
+
+    internal void Activate(Subscription sub, DateTime start, DateTime now)
+    {
+        sub.StartsAtUtc = start;
+        sub.EndsAtUtc = SubscriptionTerms.End(start, sub.BillingPeriod!.Value);
+        sub.Status = SubscriptionStatus.Active;
+        Allocate(sub, now);
     }
 
     private void Allocate(Subscription sub, DateTime now)

@@ -52,49 +52,157 @@ public class AccountController(
         }
 
         var result = await signInManager.PasswordSignInAsync(user, model.Password, model.RememberMe, lockoutOnFailure: true);
-        if (result.Succeeded)
-        {
-            // إذا كان الرابط المطلوب داخلياً وآمناً نرجع إليه.
-            if (!user.IsProfileComplete && await userManager.IsInRoleAsync(user, "Member"))
-            {
-                foreach (var period in Enum.GetValues<BillingPeriod>())
-                {
-                    if (model.ReturnUrl != $"/subscription-checkout.html?period={period}") continue;
-                    TempData["MembershipPeriod"] = (int)period;
-                    return RedirectToAction(nameof(ProfileSetup));
-                }
-            }
-
-            if (Url.IsLocalUrl(model.ReturnUrl))
-            {
-                return LocalRedirect(model.ReturnUrl!);
-            }
-
-            // نفس صفحة الدخول، لكن الأدمن ينتقل إلى لوحة تحكم الأدمن.
-            if (await userManager.IsInRoleAsync(user, "Admin"))
-            {
-                return Redirect("/Admin/admin-html/dashboard.html");
-            }
-
-            // المستخدم العادي يجب أن يكمل ملفه أولاً.
-            if (!user.IsProfileComplete)
-            {
-                return RedirectToAction(
-                    actionName: "ProfileSetup",
-                    controllerName: "Account"
-                );
-            }
-
-            return RedirectToAction(
-                actionName: "Dashboard",
-                controllerName: "Account"
-            );
-        }
+        if (result.Succeeded) return await LoginDestinationAsync(user, model.ReturnUrl);
 
         ModelState.AddModelError(string.Empty, result.IsLockedOut
             ? "Account temporarily locked after repeated failed attempts."
             : "Invalid email or password.");
         return View(model);
+    }
+
+    private async Task<IActionResult> LoginDestinationAsync(ApplicationUser user, string? returnUrl)
+    {
+        // إذا كان الرابط المطلوب داخلياً وآمناً نرجع إليه.
+        if (!user.IsProfileComplete && await userManager.IsInRoleAsync(user, "Member"))
+        {
+            foreach (var period in Enum.GetValues<BillingPeriod>())
+            {
+                if (returnUrl != $"/subscription-checkout.html?period={period}") continue;
+                TempData["MembershipPeriod"] = (int)period;
+                return RedirectToAction(nameof(ProfileSetup));
+            }
+        }
+
+        if (Url.IsLocalUrl(returnUrl))
+        {
+            return LocalRedirect(returnUrl!);
+        }
+
+        // نفس صفحة الدخول، لكن الأدمن ينتقل إلى لوحة تحكم الأدمن.
+        if (await userManager.IsInRoleAsync(user, "Admin"))
+        {
+            return Redirect("/Admin/admin-html/dashboard.html");
+        }
+
+        // المستخدم العادي يجب أن يكمل ملفه أولاً.
+        if (!user.IsProfileComplete)
+        {
+            return RedirectToAction(
+                actionName: "ProfileSetup",
+                controllerName: "Account"
+            );
+        }
+
+        return RedirectToAction(
+            actionName: "Dashboard",
+            controllerName: "Account"
+        );
+    }
+
+    private bool PasskeysAvailable => HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<MemberPasskeyOptions>>()
+        .Value.IsAvailable(Request);
+
+    private async Task<bool> IsPasskeyMemberAsync(ApplicationUser user) =>
+        user.Status == AccountStatus.Active && await userManager.IsEmailConfirmedAsync(user) &&
+        await userManager.IsInRoleAsync(user, "Member") && !await userManager.IsInRoleAsync(user, "Admin");
+
+    [HttpPost("/account/passkeys/sign-in-options"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting("account-sensitive")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PasskeySignInOptions()
+    {
+        if (!PasskeysAvailable) return NotFound();
+        if (User.Identity?.IsAuthenticated == true) return BadRequest();
+        return Content(await signInManager.MakePasskeyRequestOptionsAsync(null), "application/json");
+    }
+
+    [HttpPost("/account/passkeys/sign-in"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting("account-sensitive")]
+    [RequestSizeLimit(64 * 1024)]
+    public async Task<IActionResult> PasskeySignIn(string? credential, string? returnUrl, [FromServices] PeerSessionService locks,
+        CancellationToken ct)
+    {
+        if (!PasskeysAvailable) return NotFound();
+        if (User.Identity?.IsAuthenticated == true || string.IsNullOrWhiteSpace(credential)) return BadRequest();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!await locks.LockAsync("SkillSwap:Passkeys", ct)) return StatusCode(503);
+
+        PasskeyAssertionResult<ApplicationUser> assertion;
+        try { assertion = await signInManager.PerformPasskeyAssertionAsync(credential); }
+        catch (InvalidOperationException) { return BadRequest(); }
+
+        if (!assertion.Succeeded || !await IsPasskeyMemberAsync(assertion.User) ||
+            !await signInManager.CanSignInAsync(assertion.User) ||
+            (userManager.SupportsUserLockout && await userManager.IsLockedOutAsync(assertion.User)))
+            return BadRequest();
+
+        if (!(await userManager.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey)).Succeeded)
+            return BadRequest();
+
+        await transaction.CommitAsync(ct);
+        await signInManager.SignInAsync(assertion.User, isPersistent: false, authenticationMethod: "Passkey");
+        return await LoginDestinationAsync(assertion.User, returnUrl);
+    }
+
+    [HttpPost("/account/passkeys/enroll-options"), Authorize(Policy = SecurityPolicies.CompleteProfile)]
+    [ValidateAntiForgeryToken, EnableRateLimiting("account-sensitive"), RequestSizeLimit(16 * 1024)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PasskeyEnrollmentOptions(string? password)
+    {
+        if (!PasskeysAvailable) return NotFound();
+        if (await userManager.GetUserAsync(User) is not { } user || !await IsPasskeyMemberAsync(user)) return Forbid();
+        if (string.IsNullOrEmpty(password) || !(await signInManager.CheckPasswordSignInAsync(user, password, true)).Succeeded)
+            return BadRequest();
+
+        return Content(await signInManager.MakePasskeyCreationOptionsAsync(new PasskeyUserEntity
+        {
+            Id = user.Id.ToString(),
+            Name = user.UserName ?? user.Id.ToString(),
+            DisplayName = user.UserName ?? user.Id.ToString()
+        }), "application/json");
+    }
+
+    [HttpPost("/account/passkeys/enroll"), Authorize(Policy = SecurityPolicies.CompleteProfile)]
+    [ValidateAntiForgeryToken, EnableRateLimiting("account-sensitive"), RequestSizeLimit(64 * 1024)]
+    public async Task<IActionResult> PasskeyEnroll(string? credential, [FromServices] PeerSessionService locks, CancellationToken ct)
+    {
+        if (!PasskeysAvailable) return NotFound();
+        if (string.IsNullOrWhiteSpace(credential)) return BadRequest();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!await locks.LockAsync("SkillSwap:Passkeys", ct)) return StatusCode(503);
+        if (await userManager.GetUserAsync(User) is not { } user || !await IsPasskeyMemberAsync(user)) return Forbid();
+
+        PasskeyAttestationResult attestation;
+        try { attestation = await signInManager.PerformPasskeyAttestationAsync(credential); }
+        catch (InvalidOperationException) { return BadRequest(); }
+
+        if (!attestation.Succeeded || attestation.UserEntity.Id != user.Id.ToString() ||
+            (await userManager.GetPasskeysAsync(user)).Count >= 5)
+            return BadRequest();
+
+        if (!(await userManager.AddOrUpdatePasskeyAsync(user, attestation.Passkey)).Succeeded) return BadRequest();
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
+    [HttpPost("/account/passkeys/remove"), Authorize(Policy = SecurityPolicies.CompleteProfile)]
+    [ValidateAntiForgeryToken, EnableRateLimiting("account-sensitive"), RequestSizeLimit(16 * 1024)]
+    public async Task<IActionResult> PasskeyRemove(string? key, [FromServices] PeerSessionService locks, CancellationToken ct)
+    {
+        if (!PasskeysAvailable) return NotFound();
+        if (await userManager.GetUserAsync(User) is not { } user || !await IsPasskeyMemberAsync(user)) return Forbid();
+        if (string.IsNullOrEmpty(key) || key.Length > 1400) return BadRequest();
+
+        byte[] id;
+        try { id = WebEncoders.Base64UrlDecode(key); }
+        catch (FormatException) { return BadRequest(); }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!await locks.LockAsync("SkillSwap:Passkeys", ct)) return StatusCode(503);
+        if (await userManager.GetPasskeyAsync(user, id) is null) return NotFound();
+        if (!(await userManager.RemovePasskeyAsync(user, id)).Succeeded) return BadRequest();
+        await transaction.CommitAsync(ct);
+        return RedirectToAction(nameof(ChangePassword), new { lang = AccountEmailLinks.Language(Request.Query["lang"].ToString()) });
     }
 
     [HttpGet("/signup.html")]

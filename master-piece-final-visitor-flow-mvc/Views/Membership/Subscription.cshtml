@@ -32,7 +32,7 @@
             @if (Model.Latest?.EndsAtUtc <= Model.Now) { <p>Plus has expired.</p> }
         }
         <div class="membership-actions">
-            @if (Model.DemoEnabled && Model.Plus is not null)
+            @if ((Model.DemoEnabled || ViewData["PayPalAvailable"] is true) && Model.Plus is not null)
             {
                 <a href="/pricing.html?period=@(Model.Current?.BillingPeriod ?? Model.Latest?.BillingPeriod ?? Model.Period)" class="btn btn-primary">@(Model.Latest is null ? "Upgrade to Plus" : "Renew subscription")</a>
             }
@@ -84,7 +84,18 @@
                         <dt>Access period</dt><dd>@await Html.PartialAsync("_LocalDate", payment.Subscription.StartsAtUtc) – @await Html.PartialAsync("_LocalDate", payment.Subscription.EndsAtUtc)</dd>
                     }
                 </dl>
-                @if (payment.Provider == SkillsSwap.Services.SimulatedPaymentGateway.ProviderName)
+                @if (payment.Provider == SkillsSwap.Services.PayPalSandboxOptions.ProviderName)
+                {
+                    bool ar = Context.Request.Query["lang"] == "ar";
+                    <span>PayPal</span>
+                    if (ViewData["PayPalAvailable"] is true)
+                    {
+                        <a href="/subscription-payment/paypal?reference=@payment.ProviderReference">@(payment.Status == PaymentStatus.Pending
+                            ? (ar ? "متابعة دفعة PayPal" : "Resume PayPal payment")
+                            : (ar ? "عرض دفعة PayPal" : "View PayPal payment"))</a>
+                    }
+                }
+                else if (payment.Provider == SkillsSwap.Services.SimulatedPaymentGateway.ProviderName)
                 {
                     <a href="/subscription-payment.html?reference=@payment.ProviderReference">View simulated transaction</a>
                 }

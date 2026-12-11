@@ -119,6 +119,24 @@ namespace SkillsSwap.Migrations
                     b.ToTable("AspNetUserLogins", (string)null);
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserPasskey<System.Guid>", b =>
+                {
+                    b.Property<byte[]>("CredentialId")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varbinary(1024)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CredentialId");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("CredentialId"), false);
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserPasskeys", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1322,6 +1340,76 @@ namespace SkillsSwap.Migrations
                     b.ToTable("Messages");
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.PayPalCheckoutAttempt", b =>
+                {
+                    b.Property<long>("PaymentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ApprovalUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<DateTime?>("CaptureAuthorizedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CaptureId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("CaptureRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CreateRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Evidence")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OrderId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PaymentId");
+
+                    b.HasIndex("CaptureId")
+                        .IsUnique()
+                        .HasFilter("[CaptureId] IS NOT NULL");
+
+                    b.HasIndex("CaptureRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("CreateRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasFilter("[OrderId] IS NOT NULL");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[ResolvedAtUtc] IS NULL");
+
+                    b.ToTable("PayPalCheckoutAttempts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PayPalCheckoutAttempts_RequestIds", "[CreateRequestId] <> [CaptureRequestId]");
+
+                            t.HasCheckConstraint("CK_PayPalCheckoutAttempts_State", "[State] BETWEEN 0 AND 3 AND [Evidence] BETWEEN 0 AND 4 AND (([State] = 3 AND [ResolvedAtUtc] IS NOT NULL) OR ([State] <> 3 AND [ResolvedAtUtc] IS NULL)) AND ([State] NOT IN (1, 2) OR ([OrderId] IS NOT NULL AND [CaptureAuthorizedAtUtc] IS NOT NULL)) AND ([CaptureId] IS NULL OR [CaptureAuthorizedAtUtc] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.Payment", b =>
                 {
                     b.Property<long>("Id")
@@ -2482,6 +2570,57 @@ namespace SkillsSwap.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserPasskey<System.Guid>", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsOne("Microsoft.AspNetCore.Identity.IdentityPasskeyData", "Data", b1 =>
+                        {
+                            b1.Property<byte[]>("IdentityUserPasskeyCredentialId");
+
+                            b1.Property<byte[]>("AttestationObject")
+                                .IsRequired();
+
+                            b1.Property<byte[]>("ClientDataJson")
+                                .IsRequired();
+
+                            b1.Property<DateTimeOffset>("CreatedAt");
+
+                            b1.Property<bool>("IsBackedUp");
+
+                            b1.Property<bool>("IsBackupEligible");
+
+                            b1.Property<bool>("IsUserVerified");
+
+                            b1.Property<string>("Name");
+
+                            b1.Property<byte[]>("PublicKey")
+                                .IsRequired();
+
+                            b1.Property<long>("SignCount");
+
+                            b1.PrimitiveCollection<string>("Transports");
+
+                            b1.HasKey("IdentityUserPasskeyCredentialId");
+
+                            b1.ToTable("AspNetUserPasskeys");
+
+                            b1
+                                .ToJson("Data")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("IdentityUserPasskeyCredentialId");
+                        });
+
+                    b.Navigation("Data")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -2868,6 +3007,23 @@ namespace SkillsSwap.Migrations
                     b.Navigation("LearningRequest");
 
                     b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.PayPalCheckoutAttempt", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.Payment", "Payment")
+                        .WithOne()
+                        .HasForeignKey("SkillsSwap.Models.PayPalCheckoutAttempt", "PaymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.Payment", b =>

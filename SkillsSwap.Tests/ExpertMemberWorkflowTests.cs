@@ -50,7 +50,7 @@ public sealed class AcademicAcceptanceSqlFactAttribute : FactAttribute
 }
 
 [Collection("SQL Server integration serial")]
-public sealed class ExpertMemberWorkflowTests
+public sealed partial class ExpertMemberWorkflowTests
 {
     private const string Connection = "Server=localhost;Database=SkillsSwap_Phase07B_Integration;Integrated Security=True;TrustServerCertificate=True";
 

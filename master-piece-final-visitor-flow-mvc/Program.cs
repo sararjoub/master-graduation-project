@@ -74,6 +74,14 @@ builder.Services.AddScoped<ExpertAdminQueries>();
 builder.Services.AddScoped<IAuthorizationHandler, ExpertReviewAuthorization>();
 builder.Services.AddScoped<IAuthorizationHandler, AdminAccountAuthorization>();
 builder.Services.AddScoped<SubscriptionPayments>();
+builder.Services.AddOptions<PayPalSandboxOptions>().BindConfiguration("Payments:PayPalSandbox")
+    .PostConfigure(o => { if (defenseDemo.Enabled || !builder.Environment.IsDevelopment()) o.Enabled = false; });
+builder.Services.AddHttpClient<PayPalSandboxClient>(client =>
+{
+    client.BaseAddress = PayPalSandboxOptions.Api;
+    client.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+builder.Services.AddScoped<PayPalCheckoutService>();
 builder.Services.AddSingleton<IPaymentGateway, SimulatedPaymentGateway>();
 builder.Services.AddHostedService<ExpertCreditWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -158,6 +166,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
     {
+        options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
         options.SignIn.RequireConfirmedEmail = true;
         options.Tokens.EmailConfirmationTokenProvider = "SkillsSwapConfirmation";
         options.Tokens.PasswordResetTokenProvider = "SkillsSwapReset";
@@ -169,6 +178,18 @@ builder.Services
     .AddDefaultTokenProviders()
     .AddTokenProvider<ConfirmationTokenProvider>("SkillsSwapConfirmation")
     .AddTokenProvider<ResetTokenProvider>("SkillsSwapReset");
+
+builder.Services.AddOptions<MemberPasskeyOptions>().BindConfiguration("Passkeys")
+    .PostConfigure(options => { if (defenseDemo.Enabled) options.Enabled = false; });
+builder.Services.Configure<IdentityPasskeyOptions>(options =>
+{
+    options.ServerDomain = "localhost";
+    options.UserVerificationRequirement = "required";
+    options.ResidentKeyRequirement = "required";
+    options.AuthenticatorTimeout = TimeSpan.FromMinutes(2);
+    options.ValidateOrigin = context => ValueTask.FromResult(!context.CrossOrigin &&
+        string.Equals(context.Origin, MemberPasskeyOptions.Origin, StringComparison.Ordinal));
+});
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
