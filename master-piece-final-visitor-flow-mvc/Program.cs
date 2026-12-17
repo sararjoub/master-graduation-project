@@ -1,8 +1,12 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
+using SkillsSwap;
 using SkillsSwap.Data;
 using SkillsSwap.Models;
 using SkillsSwap.Security;
@@ -92,6 +96,7 @@ builder.Services.AddHostedService<SessionCompletionWorker>();
 builder.Services.AddSingleton<IAuthorizationHandler, RequestAuthorization>();
 builder.Services.AddScoped<AdminPeopleService>();
 builder.Services.AddScoped<AdminOperationsService>();
+builder.Services.AddScoped<ContactMessagesService>();
 builder.Services.Configure<AccountEmailOptions>(builder.Configuration.GetSection(AccountEmailOptions.SectionName));
 builder.Services.AddSingleton<AccountEmailLinks>();
 builder.Services.AddMemoryCache();
@@ -129,9 +134,33 @@ builder.Services.AddOptions<SkillsSwap.Models.VideoMeetingOptions>().BindConfigu
     .Validate(o => o.Domain == "meet.jit.si" && o.OpeningMinutes is >= 0 and <= 120,
         "Invalid video meeting domain or opening margin.")
     .ValidateOnStart();
+if (!defenseDemo.Enabled)
+{
+    builder.Services.AddOptions<GeminiChatbotOptions>().BindConfiguration("Gemini");
+    builder.Services.AddSingleton<GeminiChatbotService>();
+    builder.Services.AddOptions<GeminiLiveOptions>().BindConfiguration("GeminiLive");
+    builder.Services.AddSingleton<GeminiLiveService>();
+    builder.Services.AddHttpClient(GeminiChatbotService.ClientName, client =>
+    {
+        client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+        client.Timeout = TimeSpan.FromSeconds(12);
+        client.MaxResponseContentBufferSize = 64 * 1024;
+    }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+      .RemoveAllLoggers();
+}
+
 var rateLimits = builder.Configuration.GetSection(AccountRateLimitOptions.SectionName).Get<AccountRateLimitOptions>() ?? new();
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("gemini-live", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 6, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy(SkillsSwap.Controllers.ContactController.RatePolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    options.AddPolicy("gemini-chatbot", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 4, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("academic-path-generation", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -146,6 +175,14 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName ==
+            SkillsSwap.Controllers.ContactController.RatePolicy)
+        {
+            await context.HttpContext.Response.WriteAsync(context.HttpContext.Request.Query["lang"] == "ar"
+                ? "تم إرسال محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
+                : "Too many contact submissions. Please wait and try again.", cancellationToken);
+            return;
+        }
         await context.HttpContext.Response.WriteAsync("Too many requests. Please wait and try again.", cancellationToken);
     };
     options.AddPolicy("subscription-payment", context => RateLimitPartition.GetFixedWindowLimiter(
@@ -178,6 +215,30 @@ builder.Services
     .AddDefaultTokenProviders()
     .AddTokenProvider<ConfirmationTokenProvider>("SkillsSwapConfirmation")
     .AddTokenProvider<ResetTokenProvider>("SkillsSwapReset");
+
+var google = builder.Configuration.GetSection("Authentication:Google");
+if (!defenseDemo.Enabled && !string.IsNullOrWhiteSpace(google["ClientId"]) &&
+    !string.IsNullOrWhiteSpace(google["ClientSecret"]))
+{
+    builder.Services.AddAuthentication().AddGoogle(options =>
+    {
+        options.ClientId = google["ClientId"]!;
+        options.ClientSecret = google["ClientSecret"]!;
+        options.SignInScheme = IdentityConstants.ExternalScheme;
+        options.UsePkce = true;
+        options.UserInformationEndpoint = "https://openidconnect.googleapis.com/v1/userinfo";
+        options.ClaimActions.Remove(ClaimTypes.NameIdentifier);
+        options.ClaimActions.MapJsonKey(ClaimTypes.NameIdentifier, "sub");
+        options.ClaimActions.MapJsonKey("google:email_verified", "email_verified");
+        options.ClaimActions.MapJsonKey("google:hosted_domain", "hd");
+        options.Events.OnRemoteFailure = context =>
+        {
+            context.Response.Redirect("/login.html?google=failed");
+            context.HandleResponse();
+            return Task.CompletedTask;
+        };
+    });
+}
 
 builder.Services.AddOptions<MemberPasskeyOptions>().BindConfiguration("Passkeys")
     .PostConfigure(options => { if (defenseDemo.Enabled) options.Enabled = false; });
@@ -237,10 +298,16 @@ if (defenseDemo.Enabled)
 }
 
 app.UseStaticFiles();
+app.UseCleanPageUrls();
 app.UseRouting();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
+if (app.Environment.IsDevelopment() && !defenseDemo.Enabled)
+{
+    app.UseWhen(context => context.Request.Path == "/ai-chatbot/live/socket",
+        branch => branch.UseWebSockets());
+}
 app.MapControllerRoute("areas", "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
 app.MapControllerRoute("default", "{controller}/{action}/{id?}");
 

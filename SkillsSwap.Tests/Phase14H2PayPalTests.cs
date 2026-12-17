@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SkillsSwap.Data;
 using SkillsSwap.Models;
@@ -42,14 +44,25 @@ public sealed partial class ExpertMemberWorkflowTests
         using var member = PayPalBrowser(fixture.Other);
         using var stranger = PayPalBrowser(fixture.OwnerId);
         using var visitor = PayPalBrowser();
-        using var adminIdentity = fixture.AdminClient();
-        using var admin = PayPalBrowser(adminIdentity.DefaultRequestHeaders.GetValues("X-Synthetic-Admin").Select(Guid.Parse).Single(), admin: true);
+        using var admin = PayPalBrowser(fixture.ReviewerId, admin: true);
 
         var page = await member.GetStringAsync(PayPalCheckout);
         Assert.Contains("Pay with PayPal", page);
         Assert.Contains("Checkout progress", page);
         Assert.Contains("data-paypal-busy", page);
         Assert.Contains("Sandbox checkout.", page);
+        Assert.Contains("PayPal account", page);
+        Assert.Contains("Debit or credit card", page);
+        Assert.Contains("Illustrative test card", page);
+        Assert.Contains("https://developer.paypal.com/credit-card-number-generator", page);
+        Assert.Contains("/images/payments/visa.svg", page);
+        Assert.Contains("/images/payments/mastercard.svg", page);
+        Assert.Equal(1, page.Split("action=\"/subscription-payment/paypal/start?", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("name=\"cardNumber\"", page);
+        Assert.DoesNotContain("name=\"cvv\"", page);
+        var yearlyCheckout = await member.GetStringAsync(PayPalCheckout + "?period=Yearly&lang=ar&theme=dark");
+        Assert.Contains("value=\"Yearly\"", yearlyCheckout);
+        Assert.Contains("الدفع عبر PayPal", WebUtility.HtmlDecode(yearlyCheckout));
         Assert.DoesNotContain("Continue to simulation", page);
         Assert.DoesNotContain("Are payments simulated?", await member.GetStringAsync("/pricing.html"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PostAsync(PayPalRoute + "/start", new FormUrlEncodedContent([]))).StatusCode);
@@ -109,6 +122,9 @@ public sealed partial class ExpertMemberWorkflowTests
             Assert.Contains("Payment receipt", receipt);
             Assert.Contains("data-paypal-allocated>4</dd>", receipt);
             Assert.Contains(paid.CaptureId!, receipt);
+            Assert.Contains("PayPal Sandbox", receipt);
+            Assert.DoesNotContain("paypal-card-art", receipt);
+            Assert.DoesNotContain("/images/payments/visa.svg", receipt);
             if (Environment.GetEnvironmentVariable("SKILLSWAP_14H2_BROWSER_SCRIPT") is { Length: > 0 })
                 await CaptureExpertAsync(member, receiptRoute, "", "PayPalReceipt", "SKILLSWAP_14H2_BROWSER_SCRIPT");
             Assert.True(await scope.ServiceProvider.GetRequiredService<PlusEntitlement>().HasAccessAsync(fixture.Other));
@@ -201,9 +217,15 @@ public sealed partial class ExpertMemberWorkflowTests
             Assert.Equal(0, wire.Captures);
             using var cancelledGet = await member.GetAsync(PayPalRoute + "/cancel?reference=" + expired.Payment.ProviderReference);
             Assert.Equal(HttpStatusCode.OK, cancelledGet.StatusCode);
+            var expiredPage = await cancelledGet.Content.ReadAsStringAsync();
+            Assert.Contains("Quote expired", expiredPage);
+            Assert.DoesNotContain("/subscription-payment/paypal/capture?", expiredPage);
             Assert.Equal(PaymentStatus.Pending, (await PayPalAttempt(db, fixture.Other)).Payment.Status);
             await Update("cancel", expired);
             Assert.Equal(PaymentStatus.Cancelled, (await PayPalAttempt(db, fixture.Other)).Payment.Status);
+            var cancelledPage = await member.GetStringAsync(PayPalRoute + "?reference=" + expired.Payment.ProviderReference);
+            Assert.Contains("Checkout cancelled", cancelledPage);
+            Assert.DoesNotContain("Payment receipt", cancelledPage);
 
             foreach (var field in new[] { "merchant", "currency", "amount", "reference" })
             {
@@ -220,6 +242,9 @@ public sealed partial class ExpertMemberWorkflowTests
             wire.Orders[decline.OrderId!].CaptureStatus = "DECLINED";
             await Update("capture", decline);
             Assert.Equal(PaymentStatus.Failed, (await PayPalAttempt(db, fixture.Other)).Payment.Status);
+            var declinedPage = await member.GetStringAsync(PayPalRoute + "?reference=" + decline.Payment.ProviderReference);
+            Assert.Contains("Payment declined", declinedPage);
+            Assert.DoesNotContain("Payment receipt", declinedPage);
 
             var instrument = await NewAttempt();
             wire.Orders[instrument.OrderId!].DeclineRequest = true;
@@ -274,12 +299,20 @@ public sealed partial class ExpertMemberWorkflowTests
             var pendingPage = await member.GetStringAsync(PayPalRoute + "?reference=" + late.Payment.ProviderReference);
             Assert.Contains("Waiting for payment confirmation", pendingPage);
             Assert.DoesNotContain("Payment receipt", pendingPage);
+            Assert.Contains("Check PayPal status", pendingPage);
+            if (Environment.GetEnvironmentVariable("SKILLSWAP_14H4C_VISUAL_DIR") is { Length: > 0 })
+                await CaptureExpertAsync(member, PayPalRoute + "?reference=" + late.Payment.ProviderReference,
+                    "", "PayPalPending", "SKILLSWAP_14H2_BROWSER_SCRIPT");
 
             lateOrder.CaptureStatus = "COMPLETED";
             lateOrder.BadCaptureAmount = true;
             await Update("check", late);
             Assert.Equal(PayPalCheckoutState.ManualReview, (await PayPalAttempt(db, fixture.Other)).State);
             lateOrder.BadCaptureAmount = false;
+            var manualReviewPage = await member.GetStringAsync(PayPalRoute + "?reference=" + late.Payment.ProviderReference);
+            Assert.Contains("Pending manual review", manualReviewPage);
+            Assert.Contains("Check PayPal status", manualReviewPage);
+            Assert.DoesNotContain("Payment receipt", manualReviewPage);
             clock.Now = clock.Now.AddMinutes(16);
             failure.Enabled = true;
             await Update("check", late);
@@ -339,6 +372,8 @@ public sealed partial class ExpertMemberWorkflowTests
             }));
             builder.ConfigureTestServices(services =>
             {
+                // The controlled payment clock must not drive background jobs for other isolated fixtures.
+                services.RemoveAll<IHostedService>();
                 services.AddScoped(sp => new PayPalSandboxClient(new HttpClient(wire, disposeHandler: false)
                     { BaseAddress = PayPalSandboxOptions.Api }, sp.GetRequiredService<IOptions<PayPalSandboxOptions>>()));
                 if (failure is not null)

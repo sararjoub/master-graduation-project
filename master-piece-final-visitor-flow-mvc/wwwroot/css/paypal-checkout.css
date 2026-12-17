@@ -1,174 +1,476 @@
-.paypal-checkout-page .membership-intro {
-    margin-block-end: 1.5rem;
+/* Checkout uses the shared brand tokens and normal document flow. */
+body.paypal-journey > .navbar {
+    position: relative;
+    inset-block-start: auto;
+}
+
+@media (768px < width <= 1100px) {
+    .paypal-journey > .navbar .navbar-container {
+        gap: clamp(.55rem, 1.3vw, 1rem);
+        padding-inline: clamp(.85rem, 2vw, 1.4rem);
+    }
+
+    .paypal-journey > .navbar .navbar-links {
+        gap: clamp(.65rem, 1.5vw, 1.1rem);
+    }
+
+    .paypal-journey > .navbar .navbar-link {
+        font-size: .88rem;
+        white-space: nowrap;
+    }
+
+    .paypal-journey > .navbar .navbar-actions {
+        gap: .6rem;
+    }
+}
+
+.paypal-checkout-page {
+    --checkout-line: color-mix(in srgb, var(--primary) 23%, var(--border-light));
+    --checkout-tint: color-mix(in srgb, var(--primary) 7%, var(--bg-white));
+    width: min(calc(100% - 2.5rem), 71rem);
+    padding-block: clamp(1.5rem, 4vw, 3.3rem) clamp(2.8rem, 6vw, 5rem);
+    color: var(--text-dark);
+}
+
+.paypal-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .85rem 1.5rem;
+    margin-block-end: 1.45rem;
+}
+
+.paypal-heading h1 {
+    margin-block: .38rem .4rem;
+    font-size: clamp(1.9rem, 3.8vw, 3rem);
+    line-height: 1.16;
+    color: var(--text-dark);
+}
+
+.paypal-heading p,
+.paypal-panel .paypal-panel-intro {
+    margin: 0;
+    max-inline-size: 68ch;
+    color: var(--text-medium);
+    line-height: 1.6;
+}
+
+.paypal-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-block-size: 32px;
+    color: var(--text-medium);
+    font-size: .86rem;
+    font-weight: 600;
+}
+
+.paypal-back-link:hover { text-decoration: underline; }
+
+.paypal-sandbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .46rem;
+    padding: .44rem .72rem;
+    border: 1px solid var(--checkout-line);
+    border-radius: var(--radius-full);
+    background: var(--checkout-tint);
+    color: var(--text-dark);
+    font-size: .76rem;
+    font-weight: 600;
+}
+
+.paypal-sandbox-label i {
+    inline-size: .45rem;
+    block-size: .45rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--primary);
 }
 
 .paypal-progress {
-    max-width: 45rem;
-    margin: 0 auto clamp(1.5rem, 4vw, 2.5rem);
+    margin-block-end: clamp(1rem, 3vw, 1.65rem);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    background: var(--bg-white);
 }
 
 .paypal-progress ol {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .4rem;
-    list-style: none;
     margin: 0;
     padding: 0;
+    list-style: none;
 }
 
 .paypal-progress li {
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: .45rem;
-    position: relative;
-    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    padding: .75rem .45rem;
+    min-inline-size: 0;
     color: var(--text-medium);
-    font-size: clamp(.75rem, 2.5vw, .9rem);
+    font-size: clamp(.72rem, 1.6vw, .87rem);
+    line-height: 1.3;
     text-align: center;
 }
 
-.paypal-progress li:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset-inline-start: 50%;
-    inset-block-start: 1rem;
-    width: calc(100% + .4rem);
-    height: 1px;
-    background: var(--border-light);
-}
-
-.paypal-progress li.paypal-step-done::after {
-    background: var(--primary);
-}
+.paypal-progress li + li { border-inline-start: 1px solid var(--border-light); }
 
 .paypal-step-number {
     display: grid;
     place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-full);
-    background: var(--bg-white);
-    color: var(--text-dark);
+    flex: none;
+    inline-size: 1.8rem;
+    block-size: 1.8rem;
+    border: 1px solid var(--checkout-line);
+    border-radius: 50%;
     font-weight: 600;
 }
 
 .paypal-progress li[aria-current="step"] {
+    background: var(--checkout-tint);
+    box-shadow: inset 0 -2px var(--primary);
     color: var(--text-dark);
     font-weight: 700;
 }
 
+.paypal-progress li:first-child { border-start-start-radius: var(--radius-md); border-end-start-radius: var(--radius-md); }
+.paypal-progress li:last-child { border-start-end-radius: var(--radius-md); border-end-end-radius: var(--radius-md); }
+
 .paypal-progress li[aria-current="step"] .paypal-step-number,
 .paypal-step-done .paypal-step-number {
-    border-color: var(--primary);
+    color: var(--text-dark);
     background: var(--primary-bg);
+    border-color: var(--primary);
 }
 
-.paypal-checkout-page .membership-plus {
-    border-block-start: 3px solid var(--primary);
+.paypal-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-template-areas: "methods summary";
+    align-items: start;
+    gap: clamp(.9rem, 2.5vw, 1.55rem);
 }
 
-.paypal-checkout-page .membership-price {
-    margin-block: .35rem 1.1rem;
-    font-size: clamp(2rem, 6vw, 3rem);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
+.paypal-order-summary { grid-area: summary; }
+.paypal-methods { grid-area: methods; }
+.paypal-result-layout { grid-template-areas: "result aside"; }
+.paypal-receipt, .paypal-state-card { grid-area: result; }
+.paypal-result-aside { grid-area: aside; }
+.paypal-panel { padding: clamp(1.05rem, 3vw, 1.6rem); box-shadow: var(--shadow-sm); }
+
+.paypal-panel h2 {
+    margin: 0;
+    color: var(--text-dark);
+    font-size: clamp(1.17rem, 2.35vw, 1.48rem);
+    line-height: 1.25;
 }
 
-.paypal-card-heading {
+.paypal-panel h3 { font-size: 1rem; line-height: 1.4; }
+.paypal-panel .paypal-panel-intro { margin-block-start: .4rem; font-size: .91rem; }
+
+.paypal-plan {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .8rem;
+    margin-block: 1rem;
+    border: 1px solid var(--checkout-line);
+    border-radius: var(--radius-md);
+    background: var(--checkout-tint);
+}
+
+.paypal-plan strong { font-size: 1.07rem; }
+.paypal-plan p { margin: 0; color: var(--text-medium); font-size: .8rem; }
+.paypal-plan-symbol {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 2.45rem;
+    block-size: 2.45rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-dark);
+    background: var(--primary-bg);
+    font-size: 1.2rem;
+}
+
+.paypal-period {
+    margin-inline-start: auto;
+    padding: .26rem .55rem;
+    border: 1px solid var(--checkout-line);
+    border-radius: var(--radius-full);
+    background: var(--bg-white);
+    color: var(--text-dark);
+    font-size: .76rem;
+    font-weight: 600;
+}
+
+.paypal-details {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    align-items: baseline;
+    gap: .48rem .65rem;
+    margin-block: 1rem;
+    font-size: .88rem;
+    line-height: 1.5;
+}
+
+.paypal-details dt { color: var(--text-medium); }
+.paypal-details dd { margin: 0; font-weight: 600; }
+.paypal-reference-details bdi { overflow-wrap: anywhere; }
+
+.paypal-total {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: .7rem;
+    gap: .5rem;
     flex-wrap: wrap;
+    padding-block: .8rem;
+    margin-block: .8rem 1rem;
+    border-block: 1px solid var(--border-light);
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.paypal-total strong,
+.paypal-receipt-total strong {
+    font-size: clamp(1.65rem, 4vw, 2.25rem);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.paypal-total small, .paypal-receipt-total small { font-size: .5em; }
+
+.paypal-panel .paypal-benefits {
+    display: grid;
+    gap: .42rem;
+    padding: 0;
+    margin: .56rem 0 0;
+    list-style: none;
+    color: var(--text-medium);
+    font-size: .88rem;
+}
+
+.paypal-benefits li { display: flex; gap: .52rem; }
+.paypal-benefits li::before { content: "✓"; color: var(--text-dark); font-weight: 700; }
+
+.paypal-panel .paypal-method-list {
+    display: grid;
+    gap: .6rem;
+    list-style: none;
+    padding: 0;
+    margin-block: .95rem;
+}
+
+.paypal-method-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    padding: .73rem .9rem;
+    border: 1px solid var(--checkout-line);
+    border-radius: var(--radius-md);
+    background: var(--checkout-tint);
+}
+
+.paypal-method-option h3, .paypal-method-option p { margin: 0; }
+.paypal-method-option p { margin-block-start: .24rem; color: var(--text-medium); font-size: .84rem; }
+
+.paypal-brand-mark, .paypal-card-brands {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    flex: none;
 }
 
 .paypal-brand-mark {
-    display: inline-flex;
-    padding: .3rem .55rem;
-    background: white;
-    border: 1px solid var(--border-light);
+    padding: .34rem .46rem;
+    border: 1px solid #e6e5ec;
     border-radius: var(--radius-sm);
-}
-
-.paypal-brand-mark img {
-    display: block;
-    width: 100px;
-    height: 26px;
+    background: #fff;
     color: #003087;
 }
 
-.paypal-checkout-divider {
-    border: 0;
-    border-block-start: 1px solid var(--border-light);
-    margin-block: .75rem;
+.paypal-brand-mark img { display: block; inline-size: 5.25rem; block-size: auto; }
+.paypal-card-brands img { display: block; border-radius: .2rem; background: #fff; }
+
+.paypal-card-preview {
+    display: grid;
+    justify-items: center;
+    gap: .55rem;
+    margin-block: 1.05rem;
 }
+
+.paypal-card-art {
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    align-items: center;
+    gap: .55rem;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    inline-size: min(100%, 19.8rem);
+    aspect-ratio: 1.586;
+    padding: clamp(.8rem, 2vw, 1.12rem);
+    border: 1px solid #896fc2;
+    border-radius: 1rem;
+    color: #fff;
+    background:
+        radial-gradient(ellipse at 115% 0%, #966ae2 0%, transparent 57%),
+        linear-gradient(138deg, #2f2054 5%, #4d3284 54%, #6343a4 100%);
+    box-shadow: 0 .75rem 1.35rem #27184838, inset 0 1px 0 #fff4;
+}
+
+.paypal-card-art::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inline-size: 75%;
+    aspect-ratio: 1;
+    inset: -68% -26% auto auto;
+    border: 1px solid #fff4;
+    box-shadow: 0 0 0 1rem #fff1, 0 0 0 2rem #fff1, 0 0 0 3rem #fff1;
+    border-radius: 50%;
+}
+
+.paypal-card-top, .paypal-card-meta { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.paypal-card-tag { font-size: .62rem; font-weight: 600; padding: .22rem .48rem; border: 1px solid #fff6; border-radius: var(--radius-full); }
+.paypal-card-top img { border-radius: .27rem; background: #fff; }
+
+.paypal-card-chip {
+    inline-size: 2rem;
+    block-size: 1.45rem;
+    position: relative;
+    border: 1px solid #f2ddb0;
+    border-radius: .32rem;
+    background: linear-gradient(135deg, #f9ebc7, #b2935e 85%);
+}
+
+.paypal-card-chip::before {
+    content: "";
+    position: absolute;
+    inset: .28rem .55rem;
+    border: 1px solid #796644;
+    border-radius: .2rem;
+    box-shadow: -.46rem 0 0 -.1rem #f4dca0, .46rem 0 0 -.1rem #a98752;
+}
+
+.paypal-card-number {
+    white-space: nowrap;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: clamp(.78rem, 3.3vw, 1.02rem);
+    letter-spacing: .08em;
+}
+
+.paypal-card-meta { font-size: .72rem; font-weight: 600; }
+.paypal-card-meta small { display: block; color: #efe4ff; font-size: .59rem; font-weight: 400; }
+.paypal-card-preview figcaption { text-align: center; color: var(--text-medium); font-size: .76rem; line-height: 1.55; }
+.paypal-card-preview a { display: inline-block; margin-inline-start: .2rem; color: var(--text-dark); }
+.paypal-card-preview a:hover { text-decoration-thickness: 2px; }
 
 .paypal-checkout-page .paypal-checkout-button.btn {
-    width: 100%;
-    min-height: 48px;
+    inline-size: 100%;
+    min-block-size: 46px;
+    padding: .65rem 1rem;
+    justify-content: center;
+    text-align: center;
 }
 
-.paypal-checkout-page .paypal-checkout-instruction {
-    font-size: .9rem;
-    line-height: 1.6;
+.paypal-primary-action { margin-block-start: .85rem; }
+.paypal-panel .paypal-handoff { margin-block: .55rem 0; color: var(--text-medium); font-size: .8rem; line-height: 1.5; text-align: center; }
+
+.paypal-card-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.paypal-state-card .paypal-card-heading { margin-block-end: .7rem; }
+.paypal-state-note { padding: .7rem; border-inline-start: 3px solid var(--primary); border-radius: var(--radius-sm); background: var(--checkout-tint); color: var(--text-medium); font-size: .87rem; }
+
+.paypal-state-actions, .paypal-followup { display: grid; gap: .65rem; margin-block-start: .85rem; }
+.paypal-cancel-action { margin-block-start: .65rem; }
+.paypal-cancel-action button { min-block-size: 44px; }
+.paypal-result-aside .paypal-total { margin-block-end: 0; }
+
+.paypal-receipt { padding: 0; overflow: hidden; }
+.paypal-receipt-banner {
+    padding: clamp(1.05rem, 3vw, 1.6rem);
+    background: radial-gradient(ellipse at top right, #7c54c0, transparent 70%), linear-gradient(135deg, #35255a, #493078);
+    color: #fff;
+}
+
+.paypal-receipt-banner h2 { color: #fff; margin-block: .72rem .5rem; }
+.paypal-receipt-body { padding: clamp(1.05rem, 3vw, 1.6rem); }
+.paypal-receipt-body .paypal-details { margin-block-end: 0; }
+.paypal-receipt-total { display: grid; gap: .42rem; margin-block-start: .9rem; }
+.paypal-receipt-total > span { color: #f2eaff; font-size: .83rem; }
+.paypal-receipt-total strong { font-size: clamp(2rem, 5vw, 3.25rem); }
+
+.paypal-state-symbol {
+    display: grid;
+    place-items: center;
+    inline-size: 2.65rem;
+    block-size: 2.65rem;
+    flex: none;
+    border: 1px solid var(--checkout-line);
+    border-radius: 50%;
+    color: var(--text-dark);
+    background: var(--primary-bg);
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.paypal-receipt-banner .paypal-state-symbol { background: #fff2; border-color: #fff5; color: #fff; }
+.paypal-status {
+    display: inline-block;
+    padding: .24rem .58rem;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-full);
     color: var(--text-medium);
+    font-size: .77rem;
+    font-weight: 600;
 }
 
-.paypal-checkout-actions > form {
-    flex: 1 1 14rem;
-}
-
-.paypal-receipt .membership-summary {
-    margin-block: .9rem;
-}
-
-.paypal-state-card {
-    box-shadow: var(--shadow-sm);
-}
-
-.paypal-state-card > .membership-badge {
-    margin-block-end: .55rem;
-}
+.paypal-receipt-banner .paypal-status-paid { background: #182f28; border-color: #a9edcb; color: #c1f5dc; }
+.paypal-status-failed, .paypal-symbol-failed { color: #a32940; }
+[data-theme="dark"] :is(.paypal-status-failed, .paypal-symbol-failed) { color: #ffa5b4; }
 
 .paypal-busy {
     display: flex;
     align-items: center;
-    gap: .6rem;
-    padding: .75rem;
-    border-radius: var(--radius-md);
+    gap: .55rem;
+    padding: .68rem;
+    border-radius: var(--radius-sm);
     background: var(--primary-bg);
     color: var(--text-dark);
-    font-size: .9rem;
+    font-size: .85rem;
 }
 
-.paypal-busy[hidden] {
-    display: none;
-}
-
+.paypal-busy[hidden] { display: none; }
 .paypal-spinner {
     inline-size: 1rem;
     block-size: 1rem;
     flex: none;
     border: 2px solid var(--primary);
     border-inline-end-color: transparent;
-    border-radius: var(--radius-full);
+    border-radius: 50%;
     animation: paypal-spin .85s linear infinite;
 }
 
-@keyframes paypal-spin {
-    to { transform: rotate(360deg); }
+@keyframes paypal-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 780px) {
+    .paypal-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "summary" "methods"; }
+    .paypal-result-layout { grid-template-areas: "result" "aside"; }
+    .paypal-checkout-page { width: min(calc(100% - 1.5rem), 35rem); }
 }
 
-.paypal-checkout-page bdi {
-    overflow-wrap: anywhere;
+@media (max-width: 480px) {
+    .paypal-progress li { flex-direction: column; gap: .35rem; min-block-size: 4rem; }
+    .paypal-progress .paypal-step-number { inline-size: 1.52rem; block-size: 1.52rem; }
+    .paypal-method-option { padding: .68rem .72rem; }
+    .paypal-details { grid-template-columns: minmax(0, .77fr) minmax(0, 1.23fr); font-size: .82rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .paypal-spinner {
-        animation: none;
-    }
+    .paypal-spinner { animation: none; }
 }
-

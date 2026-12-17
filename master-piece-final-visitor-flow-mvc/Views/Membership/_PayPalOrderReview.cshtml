@@ -1,0 +1,102 @@
+@model CheckoutPage
+@{
+    bool ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var yearly = Model.Period == BillingPeriod.Yearly;
+    var period = yearly ? T("Yearly", "سنوي") : T("Monthly", "شهري");
+    var price = yearly ? Model.Plan.YearlyPrice : Model.Plan.MonthlyPrice;
+    var preferences = $"lang={(ar ? "ar" : "en")}&theme={(Context.Request.Query["theme"] == "dark" ? "dark" : "light")}";
+}
+<main class="membership-page paypal-checkout-page" data-paypal-flow>
+    <header class="paypal-heading">
+        <div>
+            <a class="paypal-back-link" href="@($"/pricing.html?period={Model.Period}&{preferences}")">
+                <span aria-hidden="true">@(ar ? "→" : "←")</span> @T("Back to pricing", "العودة للأسعار")
+            </a>
+            <h1>@T("Review your Plus order", "راجع طلب اشتراك Plus")</h1>
+            <p>@T("Confirm your subscription details, then choose how to pay on PayPal.", "راجع تفاصيل الاشتراك، ثم اختر طريقة الدفع على PayPal.")</p>
+        </div>
+        <span class="paypal-sandbox-label"><i aria-hidden="true"></i>@T("Sandbox checkout. No real money.", "دفع تجريبي · بلا أموال حقيقية")</span>
+    </header>
+    <partial name="_PayPalSteps" model="1" />
+
+    <div class="paypal-layout">
+        <section class="membership-card paypal-panel paypal-order-summary" aria-labelledby="paypal-order-heading">
+            <h2 id="paypal-order-heading">@T("Order summary", "ملخص الطلب")</h2>
+            <div class="paypal-plan">
+                <span class="paypal-plan-symbol" aria-hidden="true">✦</span>
+                <div><strong>@Model.Plan.Name</strong><p>@T("Skills Swap membership", "عضوية Skills Swap")</p></div>
+                <span class="paypal-period">@period</span>
+            </div>
+            <dl class="paypal-details">
+                <dt>@T("Billing period", "دورة الدفع")</dt><dd>@(yearly ? T("One calendar year", "سنة تقويمية") : T("One calendar month", "شهر تقويمي"))</dd>
+                <dt>@T("Estimated start", "البداية المقدّرة")</dt><dd>@await Html.PartialAsync("_LocalDate", Model.StartsAt)</dd>
+                <dt>@T("Estimated expiration", "الانتهاء المقدّر")</dt><dd>@await Html.PartialAsync("_LocalDate", Model.EndsAt)</dd>
+                <dt>@T("Renewal", "التجديد")</dt><dd>@T("Manual", "يدوي")</dd>
+            </dl>
+            <div class="paypal-total">
+                <span>@T("Order total", "إجمالي الطلب")</span>
+                <strong><bdi>@price.ToString("0.00") <small>@SubscriptionTerms.Currency</small></bdi></strong>
+            </div>
+            <h3>@T("Included with Plus", "المزايا المشمولة مع Plus")</h3>
+            <ul class="paypal-benefits">
+                <li>@T("Access to advanced skills", "الوصول إلى المهارات المتقدمة")</li>
+                <li>@T($"{Model.Plan.MonthlyExpertCredits} expert credits per month", $"{Model.Plan.MonthlyExpertCredits} أرصدة خبراء شهريًا")</li>
+                <li>@T($"{Model.Plan.ExpertSessionMinutes}-minute expert sessions", $"جلسات خبراء مدتها {Model.Plan.ExpertSessionMinutes} دقيقة")</li>
+                <li>@T("Peer learning, video meetings and chat", "التعلّم بين الأعضاء والاجتماعات المرئية والمحادثة")</li>
+            </ul>
+        </section>
+
+        <section class="membership-card paypal-panel paypal-methods" aria-labelledby="paypal-method-heading">
+            <h2 id="paypal-method-heading">@T("Payment methods", "طرق الدفع")</h2>
+            <p class="paypal-panel-intro">@T("Both options are handled securely on PayPal.", "يُعالج الخياران بأمان على PayPal.")</p>
+            <ul class="paypal-method-list">
+                <li class="paypal-method-option">
+                    <div>
+                        <h3>@T("PayPal account", "حساب PayPal")</h3>
+                        <p>@T("Sign in on PayPal and pay using your account.", "سجّل الدخول عبر PayPal وادفع باستخدام حسابك.")</p>
+                    </div>
+                    <partial name="_PayPalMark" />
+                </li>
+                <li class="paypal-method-option">
+                    <div>
+                        <h3>@T("Debit or credit card", "بطاقة خصم أو ائتمان")</h3>
+                        <p>@T("Choose guest card checkout on PayPal when offered.", "اختر الدفع بالبطاقة كضيف على PayPal عند توفره.")</p>
+                    </div>
+                    <div class="paypal-card-brands" dir="ltr">
+                        <img src="/images/payments/visa.svg" alt="Visa" width="40" height="26">
+                        <img src="/images/payments/mastercard.svg" alt="Mastercard" width="40" height="26">
+                    </div>
+                </li>
+            </ul>
+            <figure class="paypal-card-preview">
+                <div class="paypal-card-art" aria-hidden="true" dir="ltr">
+                    <div class="paypal-card-top">
+                        <span class="paypal-card-tag" dir="auto">@T("Sandbox sample", "نموذج تجريبي")</span>
+                        <img src="/images/payments/visa.svg" alt="" width="50" height="33">
+                    </div>
+                    <span class="paypal-card-chip"></span>
+                    <div class="paypal-card-number">•••• &nbsp; •••• &nbsp; •••• &nbsp; ••••</div>
+                    <div class="paypal-card-meta">
+                        <span><small>@T("Cardholder", "حامل البطاقة")</small>@T("SAMPLE NAME", "اسم تجريبي")</span>
+                        <span><small>@T("Expires", "الانتهاء")</small>MM/YY</span>
+                    </div>
+                </div>
+                <figcaption>
+                    @T("Illustrative test card. Enter test details only on PayPal.", "بطاقة تجريبية توضيحية. أدخل بيانات الاختبار على PayPal فقط.")
+                    <a href="https://developer.paypal.com/credit-card-number-generator" target="_blank" rel="noopener noreferrer">
+                        @T("Get an official Sandbox test card (opens in a new tab)", "أنشئ بطاقة اختبار رسمية (تفتح في تبويب جديد)")
+                    </a>
+                </figcaption>
+            </figure>
+            <form class="paypal-primary-action" method="post" action="@($"/subscription-payment/paypal/start?{preferences}")"
+                  data-paypal-busy="@T("Opening PayPal Sandbox…", "جارٍ فتح PayPal Sandbox…")" aria-describedby="paypal-handoff">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="period" value="@Model.Period">
+                <button class="btn btn-primary paypal-checkout-button" type="submit">@T("Pay with PayPal", "الدفع عبر PayPal")</button>
+            </form>
+            <p class="paypal-handoff" id="paypal-handoff">@T("Choose either method on PayPal. After approval, return here to complete verification.", "اختر إحدى الطريقتين على PayPal. بعد الموافقة، ارجع إلى هنا لإكمال التحقق.")</p>
+            <p class="paypal-busy" data-paypal-feedback role="status" hidden><span class="paypal-spinner" aria-hidden="true"></span><span></span></p>
+        </section>
+    </div>
+</main>

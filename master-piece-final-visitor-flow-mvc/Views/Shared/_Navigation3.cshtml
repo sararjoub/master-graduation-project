@@ -1,13 +1,19 @@
+@inject SkillsSwap.Services.DefenseDemoMode ContactNavigationDemo
+@inject SkillsSwap.Services.ContactMessagesService ContactNavigationMessages
 @{
     var ar = Context.Request.Query["lang"] == "ar";
     string T(string en, string arabic) => ar ? arabic : en;
+    var unreadContactCount = !ContactNavigationDemo.Enabled && User.IsInRole("Admin")
+        ? await ContactNavigationMessages.TryGetUnreadCountAsync(Context.RequestAborted)
+        : null;
     var current = Context.Request.Path.Value?.Split('/').Last();
     var groups = new[]
     {
         ("Overview", "نظرة عامة", new[] {
             ("dashboard", "Dashboard", "لوحة التحكم", "dashboard", "dashboard"),
             ("reports", "Reports", "التقارير", "chart", "reports"),
-            ("operations", "Operations", "العمليات", "swap", "operations")
+            ("operations", "Operations", "العمليات", "swap", "operations"),
+            ("contact-messages", "Contact Messages", "رسائل التواصل", "messages", "contact-messages,contact-message")
         }),
         ("People & catalogue", "الأعضاء والكتالوج", new[] {
             ("manage-users", "Members", "الأعضاء", "users", "manage-users,user-details,edit-user"),
@@ -31,9 +37,14 @@
             <span class="admin-nav-group-label">@T(enGroup, arGroup)</span>
             @foreach (var (slug, en, arabic, icon, paths) in items)
             {
+                if (ContactNavigationDemo.Enabled && slug == "contact-messages") continue;
                 var active = paths.Split(',').Any(path => current == path + ".html");
                 <a class="admin-sidebar-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" href="/Admin/admin-html/@(slug).html">
                     <span class="admin-nav-icon"><partial name="_AdminIcon" model="icon" /></span><span class="admin-sidebar-text">@T(en, arabic)</span>
+                    @if (slug == "contact-messages" && unreadContactCount is int unread)
+                    {
+                        <span class="admin-badge admin-badge-warning" data-contact-unread aria-label="@T("Unread contact messages", "رسائل التواصل غير المقروءة") @unread">@unread</span>
+                    }
                 </a>
             }
         </div>

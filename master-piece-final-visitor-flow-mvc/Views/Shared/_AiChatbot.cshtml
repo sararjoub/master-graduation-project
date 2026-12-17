@@ -1,0 +1,109 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService VoiceAuthorization
+@{
+    var showLiveVoice = !User.IsInRole("Admin") && User.IsInRole("Member") &&
+        Context.RequestServices.GetService<SkillsSwap.Services.GeminiLiveService>()?.Available == true &&
+        (await VoiceAuthorization.AuthorizeAsync(User, null, SkillsSwap.Security.SecurityPolicies.ActiveMember)).Succeeded;
+}
+
+<div class="ss-ai-chatbot" data-ss-ai data-no-translate>
+    <svg class="ss-ai-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="ss-ai-shell" x2="1" y2="1" gradientUnits="objectBoundingBox">
+                <stop stop-color="var(--primary-lighter, #c4b5fd)"/>
+                <stop offset="1" stop-color="var(--primary, #8b7cf6)"/>
+            </linearGradient>
+            <symbol id="ss-ai-robot" viewBox="0 0 80 80">
+                <path d="M40 16V10m-3-3a3 3 0 1 0 6 0 3 3 0 1 0-6 0" fill="none" stroke="var(--primary-lighter, #c4b5fd)" stroke-width="3" stroke-linecap="round"/>
+                <rect x="6" y="29" width="13" height="23" rx="6" fill="var(--primary-light, #a78bfa)"/>
+                <rect x="61" y="29" width="13" height="23" rx="6" fill="var(--primary-light, #a78bfa)"/>
+                <rect x="12" y="16" width="56" height="49" rx="20" fill="url(#ss-ai-shell)"/>
+                <path d="M24 25c5-4 11-5 16-5" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="2" stroke-linecap="round"/>
+                <rect x="18" y="27" width="44" height="28" rx="12" fill="#251b49"/>
+                <g class="ss-ai-eyes" fill="#f2edff">
+                    <g class="ss-ai-gaze">
+                    <rect x="27" y="34" width="7" height="10" rx="3.5"/>
+                    <rect x="46" y="34" width="7" height="10" rx="3.5"/>
+                    </g>
+                </g>
+                <path d="M36 46q4 5 8 0M37 64l-3 3 3 3m-3-3h8m1 2 3 3-3 3m3-3h-8" fill="none" stroke="#f2edff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <aside class="ss-ai-hint" data-ai-hint hidden>
+        <div><strong data-ai-text="hintTitle">Need a little help?</strong><p data-ai-text="hintText">Ask Skills Swap AI</p></div>
+        <button type="button" data-ai-action="dismiss-hint" data-ai-label="dismissHint">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+    </aside>
+    <button class="ss-ai-launch" type="button" data-ai-action="open" data-ai-label="open" aria-controls="ss-ai-dialog" aria-expanded="false" hidden>
+        <svg viewBox="0 0 80 80" aria-hidden="true"><use href="#ss-ai-robot"/></svg>
+    </button>
+
+    <dialog class="ss-ai-panel @(showLiveVoice ? "ss-ai-with-voice" : null)" id="ss-ai-dialog" aria-labelledby="ss-ai-title">
+        <header class="ss-ai-header">
+            <svg class="ss-ai-avatar" viewBox="0 0 80 80" aria-hidden="true"><use href="#ss-ai-robot"/></svg>
+            <div class="ss-ai-heading">
+                <h2 id="ss-ai-title" data-ai-text="title">Skills Swap AI Assistant</h2>
+                <p data-ai-text="subtitle">Your intelligent learning companion</p>
+            </div>
+            <div class="ss-ai-controls">
+                <button type="button" data-ai-action="reset" data-ai-label="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                <button type="button" data-ai-action="minimize" data-ai-label="minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                <button type="button" data-ai-action="close" data-ai-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </div>
+        </header>
+        @if (showLiveVoice)
+        {
+            <div class="ss-ai-mode-switch" role="group">
+                <button type="button" data-live-text-mode data-live-label="text" aria-pressed="true">Text chat</button>
+                <button type="button" data-live-voice-mode data-live-label="voice" aria-controls="ss-ai-live" aria-pressed="false">Live voice</button>
+            </div>
+            <section class="ss-ai-voice" id="ss-ai-live" data-live-panel data-worklet-url="/js/ai-live-audio.js" hidden>
+                <div class="ss-ai-voice-mascot"><svg viewBox="0 0 80 80" aria-hidden="true"><use href="#ss-ai-robot"/></svg></div>
+                <p class="ss-ai-voice-status" data-live-status role="status"></p>
+                <span class="ss-ai-voice-timer" data-live-timer dir="ltr">0:00</span>
+                <p class="ss-ai-voice-privacy" data-live-privacy data-live-label="privacy"></p>
+                <label class="ss-ai-voice-captions">
+                    <input type="checkbox" data-live-captions>
+                    <span data-live-label="captions">Show live transcript</span>
+                </label>
+                <div class="ss-ai-voice-actions">
+                    <button type="button" data-live-start data-live-label="start">Agree and start</button>
+                    <button type="button" data-live-mute aria-pressed="false" hidden>Mute mic</button>
+                    <button type="button" data-live-stop data-live-label="stop" hidden>End session</button>
+                </div>
+                <div class="ss-ai-voice-transcript" data-live-transcript tabindex="0" hidden></div>
+            </section>
+            <script type="module" src="/js/ai-live.js" asp-append-version="true"></script>
+        }
+        <div class="ss-ai-transcript" data-ai-scroll>
+            <div class="ss-ai-welcome" data-ai-welcome>
+                <div class="ss-ai-mascot"><svg viewBox="0 0 80 80" aria-hidden="true"><use href="#ss-ai-robot"/></svg></div>
+                <h3 data-ai-text="welcome">Hello, learner!</h3>
+                <p data-ai-text="intro">Explore Skills Swap, find people to learn with, and choose your next skill.</p>
+            </div>
+            <div class="ss-ai-suggestions" data-ai-suggestions>
+                <h4 data-ai-text="suggestions">How can I help you today?</h4>
+                <div class="ss-ai-choices">
+                    <button type="button" data-ai-question="work" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-4 4 4 4M4 9h15m-3 2 4 4-4 4m4-4H5"/></svg><span data-ai-text="work"></span></button>
+                    <button type="button" data-ai-question="skill" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg><span data-ai-text="skill"></span></button>
+                    <button type="button" data-ai-question="expert" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 3 2 4 .7.7 4 2 2.3-2 3-.7 3.3-4 .7-3 2-3-2-4-.7-.7-3.3-2-3 2-2.3.7-4 4-.7zM8.5 12l2.3 2.3 4.7-4.6"/></svg><span data-ai-text="expert"></span></button>
+                    <button type="button" data-ai-question="plus" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10z"/></svg><span data-ai-text="plus"></span></button>
+                </div>
+            </div>
+            <div class="ss-ai-log" role="log" aria-live="polite" aria-relevant="additions" data-ai-log></div>
+            <div class="ss-ai-typing" data-ai-typing hidden aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
+        <div class="ss-ai-bottom">
+            <form class="ss-ai-form" method="post" action="/ai-chatbot/reply" data-ai-form>
+                @Html.AntiForgeryToken()
+                <textarea rows="1" maxlength="1000" data-ai-input data-ai-label="inputLabel" data-ai-placeholder="placeholder"></textarea>
+                <button type="submit" data-ai-send data-ai-label="send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 18 8-18 8 4-8zm4 8h14"/></svg></button>
+            </form>
+            <p class="ss-ai-preview" data-ai-text="preview">Messages are sent to Google Gemini. Do not enter personal information or passwords.</p>
+        </div>
+    </dialog>
+</div>
+

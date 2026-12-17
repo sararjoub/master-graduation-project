@@ -9,6 +9,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<MemberAccountStatusHistory> MemberAccountStatusHistory => Set<MemberAccountStatusHistory>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<SubCategory> SubCategories => Set<SubCategory>();
     public DbSet<Skill> Skills => Set<Skill>();
@@ -60,6 +61,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+        b.ApplyConfiguration(new ContactMessageConfiguration());
 
         // Keep the deployed Identity column definitions when enabling the v3 passkey store.
         var login = b.Entity<IdentityUserLogin<Guid>>();

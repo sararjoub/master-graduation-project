@@ -1,5 +1,6 @@
 @model SignupViewModel
 @section Head {
+    <link rel="stylesheet" href="/css/google-signin.css" asp-append-version="true">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign Up - Skills Swap</title>
@@ -135,7 +136,8 @@
                         Already have an account? <a href="login.html">Login</a>
                     </p>
 
-                </form><script src="/js/account-email-language.js" asp-append-version="true" defer></script>
+                </form>
+                <partial name="_GoogleSignIn" model="@(new LoginViewModel { ReturnUrl = Model.MembershipPeriod is { } period ? $"/subscription-checkout.html?period={period}" : null })" /><script src="/js/account-email-language.js" asp-append-version="true" defer></script>
             </div>
 
             <!--  الحهة اليمين الصوره -->

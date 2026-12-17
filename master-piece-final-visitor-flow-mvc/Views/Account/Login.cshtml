@@ -4,13 +4,14 @@
         Model.ReturnUrl == $"/subscription-checkout.html?period={period}");
 }
 @section Head {
+    <link rel="stylesheet" href="/css/google-signin.css" asp-append-version="true">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Skills Swap</title>
     
     <!-- الملفات المشتركة -->
     <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="/css/login.css" asp-append-version="true">
 <script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
 <link rel="stylesheet" href="css/responsive-refinements.css">
 <link rel="stylesheet" href="css/brand.css">
@@ -130,19 +131,22 @@
                         Login →
                     </button>
 
-                    <!-- فاصل -->
-                    
-
-                    <!-- أزرار التواصل الاجتماعي -->
-                    
-
-                    <!-- رابط التسجيل -->
-                    <p class="auth-switch animate-fade-rise-delay-3">
-                        Don't have an account? <a href="@(membershipPeriod == default ? "/signup.html" : $"/signup.html?membershipPeriod={membershipPeriod}")">Sign Up</a>
-                    </p>
-
                 </form>
-                <partial name="_PasskeyLogin" model="Model" />
+
+                <div class="login-alternatives">
+                    <p class="divider login-alternative-divider" data-no-translate>
+                        <span class="login-copy-en" lang="en">Or sign in with</span>
+                        <span class="login-copy-ar" lang="ar">أو سجّل الدخول باستخدام</span>
+                    </p>
+                    <div class="login-alternative-options">
+                        <partial name="_GoogleSignIn" model="Model" />
+                        <partial name="_PasskeyLogin" model="Model" />
+                    </div>
+                </div>
+
+                <p class="auth-switch login-signup">
+                    Don't have an account? <a href="@(membershipPeriod == default ? "/signup.html" : $"/signup.html?membershipPeriod={membershipPeriod}")">Sign Up</a>
+                </p>
 
                 
             </div>

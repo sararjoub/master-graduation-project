@@ -1,3 +1,4 @@
+@inject SkillsSwap.Services.DefenseDemoMode ContactFooterDemo
 <footer>
     <div class="footer-container">
 
@@ -24,6 +25,10 @@
             <ul>
                 <li><a href="/home.html#work">How It Works</a></li>
                 <li><a href="/home.html#about">About</a></li>
+                @if (!ContactFooterDemo.Enabled)
+                {
+                    <partial name="_FooterContactLink" />
+                }
                 <li><a href="/pricing.html">Pricing</a></li>
                 <li><a href="/dashboard.html">Dashboard</a></li>
             </ul>
@@ -34,7 +39,10 @@
             <h4>Support</h4>
             <ul>
                 <li><a href="/help.html">Help Center</a></li>
-                <li><a href="/help.html">Contact</a></li>
+                @if (ContactFooterDemo.Enabled)
+                {
+                    <li><a href="/help.html">Contact</a></li>
+                }
                 <li><a href="/privacy.html">Privacy Policy</a></li>
                 <li><a href="/terms.html">Terms of Service</a></li>
             </ul>

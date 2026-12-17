@@ -1,0 +1,28 @@
+@model LoginViewModel
+@inject Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider AuthenticationSchemes
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var message = Context.Request.Query["google"].ToString() switch
+    {
+        "existing" => ar ? "هذا البريد مرتبط بحساب قائم. سجّل الدخول بالطريقة المعتادة." : "This email belongs to an existing account. Sign in using your usual method.",
+        "email" => ar ? "لإنشاء حساب عبر Google، استخدم بريد Gmail أو Google Workspace مؤكّدًا." : "Use a verified Gmail or Google Workspace address to create an account with Google.",
+        "failed" => ar ? "تعذّر تسجيل الدخول عبر Google. حاول مرة أخرى." : "Google sign-in could not be completed. Try again.",
+        _ => null
+    };
+}
+@if (message is not null)
+{
+    <p class="notification notification-error show" role="alert">@message</p>
+}
+@if (Context.Request.IsHttps && User.Identity?.IsAuthenticated != true && await AuthenticationSchemes.GetSchemeAsync("Google") is not null)
+{
+    <form method="post" action="/account/google" class="google-signin-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
+        <input type="hidden" name="EmailLanguage" value="@(ar ? "ar" : "en")">
+        <button type="submit" class="google-signin-button" data-no-translate>
+            <img src="/images/auth/google.svg" width="18" height="18" alt="">
+            <span>@(ar ? "المتابعة باستخدام Google" : "Continue with Google")</span>
+        </button>
+    </form>
+}

@@ -1,0 +1,45 @@
+.google-signin-form {
+    margin-block: 1rem;
+}
+
+.google-signin-button {
+    display: inline-flex;
+    gap: .7rem;
+    justify-content: center;
+    align-items: center;
+    min-block-size: 44px;
+    padding: .55rem 1rem;
+    border: 1px solid #747775;
+    border-radius: var(--radius-full, 999px);
+    background: #fff;
+    color: #1f1f1f;
+    font: 500 .875rem/1.4 Roboto, "Segoe UI", sans-serif;
+    cursor: pointer;
+}
+
+.google-signin-form .google-signin-button {
+    inline-size: 100%;
+}
+
+.google-signin-button img {
+    flex: none;
+}
+
+.google-signin-button:hover {
+    background: #f1f5fb;
+}
+
+.google-signin-button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+[data-theme="dark"] .google-signin-button {
+    background: #131314;
+    color: #e3e3e3;
+    border-color: #8e918f;
+}
+
+[data-theme="dark"] .google-signin-button:hover {
+    background: #28292a;
+}

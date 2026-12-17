@@ -10,6 +10,9 @@ public class HomeController : Controller
     [HttpGet("/home.html")]
     public IActionResult Index() => View();
 
+    [HttpGet("/about.html")]
+    public IActionResult About() => View();
+
     [HttpGet("/help.html")]
     public IActionResult Help() => View();
 

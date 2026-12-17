@@ -171,7 +171,11 @@
                 <div class="step-arrow">→</div>
                 <div class="step-card">
                     <div class="step-number">3</div>
-                    <div class="step-icon">🔄</div>
+                    <div class="step-icon" aria-hidden="true">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/>
+                        </svg>
+                    </div>
                     <h3>Exchange Skills</h3>
                     <p>Share skills and learn together.</p>
                 </div>
@@ -202,7 +206,7 @@
                 <span class="about-tag">About Skills Swap</span>
                 <h2>A community where knowledge is shared, not sold.</h2>
                 <p>Skills Swap is a platform that connects people who want to teach and learn from each other. Instead of paying for every skill you want to learn, you can share what you know and learn something new in return.</p>
-                <a href="#" class="btn btn-outline">Learn More &rarr;</a>
+                <a asp-controller="Home" asp-action="About" class="btn btn-outline">Learn More &rarr;</a>
             </div>
             <div class="about-image">
          <img src="assests/Idea Sharing.svg" alt="People sharing skills" class="about-illustration">

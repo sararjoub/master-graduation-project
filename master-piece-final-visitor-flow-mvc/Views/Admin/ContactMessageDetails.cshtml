@@ -1,0 +1,77 @@
+@model ContactMessageDetails
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var lang = Context.Request.Query["lang"].ToString();
+    var theme = Context.Request.Query["theme"].ToString();
+    var wave = Context.Request.Query["wave"].ToString();
+    var row = Model.Summary;
+    string T(string en, string arabic) => ar ? arabic : en;
+}
+@section Head {
+    <title data-title-ar="تفاصيل رسالة التواصل · Skills Swap">Contact Message · Skills Swap</title>
+    <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
+    <link rel="stylesheet" href="/Admin/admin-css/admin-contact.css" asp-append-version="true">
+}
+<div class="admin-layout">
+    <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+    <main class="admin-main">
+        <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+        <div class="wf-admin-content admin-workspace admin-contact" data-no-translate>
+            <header class="admin-page-intro">
+                <a class="admin-btn admin-btn-outline" asp-action="Index" asp-route-lang="@lang" asp-route-theme="@theme"
+                   asp-route-wave="@wave">@T("Back to Contact Messages", "العودة إلى رسائل التواصل")</a>
+                <h1 dir="auto">@row.Subject</h1>
+                <span class="admin-badge">@ContactDisplay.Status(row.Status, ar)</span>
+                @if (row.IsUnread) { <span class="admin-badge admin-badge-warning">@T("Unread", "غير مقروءة")</span> }
+            </header>
+
+            @if (TempData["ContactAdminResult"] is string result)
+            {
+                <p class="admin-surface" role="status">@(result switch
+                {
+                    "saved" => T("Message updated.", "تم تحديث الرسالة."),
+                    "conflict" => T("The message changed in another session. Review the current details and try again.",
+                                    "تم تحديث الرسالة من جلسة أخرى. راجع البيانات الحالية وحاول مرة أخرى."),
+                    _ => T("The update was invalid. Check the status and notes and try again.", "تعذّر التحديث. تحقّق من الحالة والملاحظات وحاول مرة أخرى.")
+                })</p>
+            }
+
+            <section class="admin-surface">
+                <h2>@T("Message details", "تفاصيل الرسالة")</h2>
+                <dl class="admin-contact-meta">
+                    <dt>@T("Sender", "المرسل")</dt><dd dir="auto">@row.FullName</dd>
+                    <dt>@T("Email", "البريد الإلكتروني")</dt><dd><bdi>@row.Email</bdi></dd>
+                    <dt>@T("Type", "النوع")</dt><dd>@(row.IsMemberSubmission ? T("Member", "عضو") : T("Visitor · email unverified", "زائر · بريد غير مؤكّد"))</dd>
+                    <dt>@T("Category", "الفئة")</dt><dd>@ContactDisplay.Category(row.Category, ar)</dd>
+                    <dt>@T("Received (Jordan)", "الاستلام (بتوقيت الأردن)")</dt><dd><bdi>@JordanTime.Format(row.CreatedAtUtc)</bdi></dd>
+                    @if (Model.ReadAtUtc is { } read) { <dt>@T("Read", "المقروءة")</dt><dd><bdi>@JordanTime.Format(read)</bdi></dd> }
+                    @if (Model.UpdatedAtUtc is { } updated) { <dt>@T("Last updated", "آخر تحديث")</dt><dd><bdi>@JordanTime.Format(updated)</bdi></dd> }
+                    @if (Model.ResolvedAtUtc is { } resolved) { <dt>@T("Resolved", "تم الحل")</dt><dd><bdi>@JordanTime.Format(resolved)</bdi></dd> }
+                </dl>
+                <h3>@T("Message", "الرسالة")</h3>
+                <p class="admin-contact-body" dir="auto">@Model.Message</p>
+            </section>
+
+            <section class="admin-surface">
+                <h2>@T("Follow-up", "المتابعة")</h2>
+                <p>@T("Choose Read to mark a message as read, or Archived to remove it from the inbox while keeping it available in the archive filter. Internal notes are visible only to administrators.",
+                    "اختر «مقروءة» لتسجيل القراءة، أو «مؤرشفة» لإخراجها من صندوق الوارد مع بقائها متاحة في فلتر الأرشيف. الملاحظات الداخلية مرئية للإدارة فقط.")</p>
+                <form asp-action="Update" asp-route-id="@row.Id" asp-route-lang="@lang" asp-route-theme="@theme" asp-route-wave="@wave"
+                      method="post" class="admin-contact-update">
+                    <input name="Version" type="hidden" value="@Model.Version">
+                    <label for="contact-admin-status">@T("Status", "الحالة")</label>
+                    <select class="form-input" name="Status" id="contact-admin-status" required>
+                        @foreach (var item in Enum.GetValues<ContactStatus>())
+                        {
+                            <option value="@item" selected="@(row.Status == item)">@ContactDisplay.Status(item, ar)</option>
+                        }
+                    </select>
+                    <label for="contact-admin-notes">@T("Internal notes", "ملاحظات داخلية")</label>
+                    <textarea class="form-input" name="Notes" id="contact-admin-notes" rows="4" maxlength="2000" dir="auto">@Model.InternalAdminNotes</textarea>
+                    <button type="submit" class="admin-btn admin-btn-primary">@T("Save update", "حفظ التحديث")</button>
+                </form>
+            </section>
+        </div>
+    </main>
+</div>
+<script src="/Admin/admin-js/admin-shared.js" asp-append-version="true"></script>

@@ -1,0 +1,132 @@
+@model ContactInbox
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    var lang = Context.Request.Query["lang"].ToString();
+    var theme = Context.Request.Query["theme"].ToString();
+    var wave = Context.Request.Query["wave"].ToString();
+    string T(string en, string arabic) => ar ? arabic : en;
+}
+@section Head {
+    <title data-title-ar="رسائل التواصل · Skills Swap">Contact Messages · Skills Swap</title>
+    <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
+    <link rel="stylesheet" href="/Admin/admin-css/admin-contact.css" asp-append-version="true">
+}
+<div class="admin-layout">
+    <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+    <main class="admin-main">
+        <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+        <div class="wf-admin-content admin-workspace admin-contact" data-no-translate>
+            <header class="admin-page-intro">
+                <h1>@T("Contact Messages", "رسائل التواصل")</h1>
+                <p>@T("Review inquiries, feedback, and support requests from visitors and members.",
+                     "راجع الاستفسارات والملاحظات وطلبات الدعم الواردة من الزوّار والأعضاء.")</p>
+            </header>
+            @if (Model is null)
+            {
+                <section class="admin-surface" role="alert">
+                    <p>@T("Contact messages are temporarily unavailable. Please try again later.",
+                           "رسائل التواصل غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.")</p>
+                </section>
+            }
+            else
+            {
+                var stats = new[] {
+                    (T("Total messages", "إجمالي الرسائل"), Model.Counts.Total),
+                    (T("Unread", "غير مقروءة"), Model.Counts.Unread),
+                    (T("In progress", "قيد المتابعة"), Model.Counts.InProgress),
+                    (T("Resolved", "تم حلّها"), Model.Counts.Resolved)
+                };
+                <div class="admin-kpi-grid">
+                    @foreach (var (label, count) in stats)
+                    {
+                        <div class="admin-kpi"><strong>@count</strong><span>@label</span></div>
+                    }
+                </div>
+                <section class="admin-surface">
+                    <h2>@T("Inbox", "صندوق الرسائل")</h2>
+                    <form class="admin-filter-grid" asp-action="Index" method="get">
+                        <input type="hidden" name="lang" value="@lang">
+                        <input type="hidden" name="theme" value="@theme">
+                        <input type="hidden" name="wave" value="@wave">
+                        <label>@T("Search name, email or subject", "ابحث بالاسم أو البريد الإلكتروني أو الموضوع")
+                            <input class="form-input" name="search" maxlength="120" type="search" value="@Model.Filters.Search" />
+                        </label>
+                        <label>@T("Category", "الفئة")
+                            <select class="form-input" name="category">
+                                <option value="">@T("All categories", "كل الفئات")</option>
+                                @foreach (var item in Enum.GetValues<ContactCategory>())
+                                {
+                                    <option value="@item" selected="@(Model.Filters.Category == item)">@ContactDisplay.Category(item, ar)</option>
+                                }
+                            </select>
+                        </label>
+                        <label>@T("Status", "الحالة")
+                            <select class="form-input" name="status">
+                                <option value="">@T("Inbox (excluding archived)", "صندوق الوارد (دون المؤرشفة)")</option>
+                                @foreach (var item in Enum.GetValues<ContactStatus>())
+                                {
+                                    <option value="@item" selected="@(Model.Filters.Status == item)">@ContactDisplay.Status(item, ar)</option>
+                                }
+                            </select>
+                        </label>
+                        <label>@T("Date (Jordan)", "التاريخ (بتوقيت الأردن)")
+                            <input class="form-input" name="date" type="date" value="@Model.Filters.Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">
+                        </label>
+                        <label>@T("Order", "الترتيب")
+                            <select class="form-input" name="oldest">
+                                <option value="false" selected="@(!Model.Filters.Oldest)">@T("Newest first", "الأحدث أولًا")</option>
+                                <option value="true" selected="@Model.Filters.Oldest">@T("Oldest first", "الأقدم أولًا")</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="admin-btn admin-btn-primary">@T("Filter", "تصفية")</button>
+                        <a class="admin-btn admin-btn-outline" asp-action="Index" asp-route-lang="@lang"
+                           asp-route-theme="@theme" asp-route-wave="@wave">@T("Clear filters", "مسح الفلاتر")</a>
+                    </form>
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <p class="admin-empty-copy">@(Model.Counts.Total == 0
+                            ? T("There are no contact messages yet.", "لم تصل أي رسائل تواصل بعد.")
+                            : T("No contact messages match these filters.", "لا توجد رسائل مطابقة لهذه الفلاتر."))</p>
+                    }
+                    else
+                    {
+                        <div class="admin-table-wrapper" tabindex="0" role="region" aria-label="@T("Contact message results", "نتائج رسائل التواصل")">
+                            <table class="admin-table">
+                                <thead><tr>
+                                    <th scope="col">@T("Sender", "المرسل")</th>
+                                    <th scope="col">@T("Email", "البريد الإلكتروني")</th>
+                                    <th scope="col">@T("Type", "النوع")</th>
+                                    <th scope="col">@T("Category", "الفئة")</th>
+                                    <th scope="col">@T("Subject", "الموضوع")</th>
+                                    <th scope="col">@T("Date (Jordan)", "التاريخ (الأردن)")</th>
+                                    <th scope="col">@T("Status", "الحالة")</th>
+                                    <th scope="col">@T("Action", "الإجراء")</th>
+                                </tr></thead>
+                                <tbody>
+                                    @foreach (var row in Model.Rows)
+                                    {
+                                        <tr>
+                                            <td dir="auto">@row.FullName</td>
+                                            <td dir="ltr">@row.Email</td>
+                                            <td>@(row.IsMemberSubmission ? T("Member", "عضو") : T("Visitor · email unverified", "زائر · بريد غير مؤكّد"))</td>
+                                            <td>@ContactDisplay.Category(row.Category, ar)</td>
+                                            <th scope="row"><bdi>@row.Subject</bdi>
+                                                @if (row.IsUnread) { <span class="admin-badge admin-badge-warning">@T("Unread", "غير مقروءة")</span> }
+                                            </th>
+                                            <td dir="ltr"><time datetime="@(row.CreatedAtUtc.ToString("s", System.Globalization.CultureInfo.InvariantCulture) + "Z")">@JordanTime.Format(row.CreatedAtUtc)</time></td>
+                                            <td><span class="admin-badge">@ContactDisplay.Status(row.Status, ar)</span></td>
+                                            <td><a class="admin-btn admin-btn-outline" asp-action="Details" asp-route-id="@row.Id" asp-route-lang="@lang"
+                                                   asp-route-theme="@theme" asp-route-wave="@wave">@T("View", "عرض")</a></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    <partial name="_AdminPagination" model="Model.Page" />
+                </section>
+            }
+        </div>
+    </main>
+</div>
+<script src="/Admin/admin-js/admin-shared.js" asp-append-version="true"></script>

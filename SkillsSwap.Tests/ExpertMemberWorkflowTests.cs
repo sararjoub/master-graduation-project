@@ -3589,6 +3589,7 @@ public sealed partial class ExpertMemberWorkflowTests
     {
         private readonly Guid owner = Guid.NewGuid();
         public Guid OwnerId => owner;
+        public Guid ReviewerId => reviewer;
         private readonly List<Guid> discoveryMembers = [];
         private readonly Guid reviewer = Guid.NewGuid();
         private readonly Guid secondReviewerId = Guid.NewGuid();

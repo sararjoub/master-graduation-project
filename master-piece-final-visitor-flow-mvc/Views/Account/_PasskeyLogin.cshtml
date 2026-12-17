@@ -9,8 +9,14 @@
           data-failed="@(ar ? "تعذّر تسجيل الدخول بمفتاح المرور. استخدم كلمة المرور أو حاول مجدداً." : "Passkey sign-in failed. Use your password or try again.")">
         @Html.AntiForgeryToken()
         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
-        <button type="submit" class="btn btn-outline">@(ar ? "تسجيل الدخول بمفتاح مرور" : "Sign in with Passkey")</button>
-        <p>@(ar ? "استخدم وجهك أو بصمتك أو رمز PIN الخاص بجهازك." : "Use your face, fingerprint, or device PIN.")</p>
+        <button type="submit" class="btn btn-outline login-passkey-button" data-no-translate>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 7a5 5 0 1 1-3.8 8.25L7.5 18H4v-3.5l4.75-4.75A5 5 0 0 1 14 7Z"/>
+                <circle cx="15" cy="11" r="1"/>
+            </svg>
+            <span class="login-copy-en" lang="en">Sign in with Passkey</span>
+            <span class="login-copy-ar" lang="ar">تسجيل الدخول بمفتاح مرور</span>
+        </button>
         <p role="status"></p>
     </form>
     <script src="~/js/member-passkeys.js" asp-append-version="true" defer></script>

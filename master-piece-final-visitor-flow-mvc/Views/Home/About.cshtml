@@ -1,0 +1,173 @@
+@{
+    ViewData["BodyClass"] = "about-page";
+
+    void Say(string english, string arabic)
+    {
+        <span class="about-en" lang="en">@english</span><span class="about-ar" lang="ar">@arabic</span>
+    }
+
+    var steps = new[]
+    {
+        (Title: "Choose a skill", TitleAr: "اختر مهارة",
+         Text: "Browse the catalogue or use the AI learning guide to plan a sequence of skills from the catalogue.",
+         TextAr: "تصفّح دليل المهارات أو استعِن بمرشد التعلّم الذكي لترتيب مهارات من الدليل في مسار يناسبك."),
+        (Title: "Find someone to learn with", TitleAr: "اختر من تتعلّم معه",
+         Text: "Send a learning request to a peer who teaches the skill, or use Plus to book an available verified expert.",
+         TextAr: "أرسل طلب تعلّم إلى شريك يعلّم المهارة، أو استخدم عضوية Plus لحجز موعد متاح مع خبير معتمد."),
+        (Title: "Set a time and practise", TitleAr: "حدّد موعدًا وابدأ التطبيق",
+         Text: "Meet by video, stay in touch through private chat, and share PDFs in eligible learning conversations.",
+         TextAr: "التقِ عبر الفيديو، وتواصل في المحادثة الخاصة، وشارك ملفات PDF ضمن محادثات التعلّم التي تتيح المشاركة.")
+    };
+    var values = new[]
+    {
+        (Title: "Collaboration", TitleAr: "التعاون",
+         Text: "Work through an exercise together and learn from each other’s approach.",
+         TextAr: "طبّق تمرينًا مع شريكك وتعلّم من طريقته في التعامل معه."),
+        (Title: "Trust", TitleAr: "الثقة",
+         Text: "Expert approval is specific to the skill. Private conversations are for their participants.",
+         TextAr: "يُعتمد الخبير لكل مهارة على حدة، وتبقى المحادثات الخاصة متاحة للمشاركين فيها."),
+        (Title: "Accessibility", TitleAr: "سهولة الوصول",
+         Text: "Start with free skills and choose whether to teach something yourself.",
+         TextAr: "ابدأ بالمهارات المجانية، واختر إن كنت ترغب في تعليم مهارة تتقنها."),
+        (Title: "Continuous learning", TitleAr: "التعلّم المستمر",
+         Text: "Set a goal you can practise now and build on it as you progress.",
+         TextAr: "حدّد هدفًا يمكنك تطبيقه الآن، وابنِ عليه كلما تقدّمت.")
+    };
+}
+
+@section Head {
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Learn how Skills Swap connects learners with teaching partners, verified experts, and guided learning paths.">
+    <title data-title-ar="عن Skills Swap">About Us · Skills Swap</title>
+    <script src="/js/site-preferences-init.js" asp-append-version="true"></script>
+    <link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+    <link rel="stylesheet" href="/css/shared.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/site-preferences.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/responsive-refinements.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/brand.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/interface-polish.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/about.css" asp-append-version="true">
+}
+
+<partial name="_Navigation" />
+
+<main class="about-main" data-no-translate>
+    <section class="about-hero" aria-labelledby="about-title">
+        <div class="about-shell about-hero-layout">
+            <div class="about-hero-copy">
+                <p class="about-kicker">@{ Say("About Skills Swap", "عن Skills Swap"); }</p>
+                <h1 id="about-title">
+                    @{ Say("Everyone has something to teach. Everyone has something to learn.", "لكلّ منّا ما يعلّمه، ولكلّ منّا ما يتعلّمه."); }
+                </h1>
+                <p>@{ Say(
+                    "Skills Swap connects people who want to build practical skills with peers who can teach them and verified experts who can offer focused sessions.",
+                    "تربط Skills Swap بين من يرغبون في تعلّم مهارات عملية وشركاء يستطيعون تعليمها، وخبراء معتمدين يقدّمون جلسات مركّزة."); }</p>
+                <a class="btn btn-primary" href="/categories.html">@{ Say("Browse Skills", "تصفّح المهارات"); }</a>
+            </div>
+            <div class="about-hero-art" aria-hidden="true">
+                <img src="/assests/Idea%20Sharing.svg" width="512" height="512" alt="">
+            </div>
+        </div>
+    </section>
+
+    <section class="about-section about-shell about-story" id="our-story" aria-labelledby="about-story-title">
+        <h2 id="about-story-title">@{ Say("Our Story", "قصّتنا"); }</h2>
+        <div class="about-story-copy">
+            <p class="about-lead">@{ Say(
+                "Skills Swap began as a graduation project built around a practical question: how can someone learning a skill find the right person to learn with?",
+                "بدأت Skills Swap كمشروع تخرّج ينطلق من سؤال عملي: كيف يجد من يريد تعلّم مهارة الشخص المناسب ليتعلّم معه؟"); }</p>
+            <p>@{ Say(
+                "We brought skill discovery, learning requests, scheduling, and communication into one place. A learner can go from browsing a skill to arranging a session with someone who teaches it.",
+                "جمعنا اكتشاف المهارات وطلبات التعلّم وجدولة الجلسات والتواصل في مكان واحد، ليتمكّن المتعلّم من الانتقال من تصفّح المهارة إلى ترتيب جلسة مع من يعلّمها."); }</p>
+        </div>
+
+        <div class="about-purpose">
+            <article>
+                <h3>@{ Say("Our Mission", "رسالتنا"); }</h3>
+                <p>@{ Say("Make it easier to learn practical skills with others and give members a place to share what they know.",
+                    "تسهيل تعلّم المهارات العملية مع الآخرين، وإتاحة مساحة للأعضاء لمشاركة ما يتقنونه."); }</p>
+            </article>
+            <article>
+                <h3>@{ Say("Our Vision", "رؤيتنا"); }</h3>
+                <p>@{ Say("Build a community where people can continue learning from one another as their interests and goals change.",
+                    "بناء مجتمع يواصل أفراده التعلّم من بعضهم مع تغيّر اهتماماتهم وأهدافهم."); }</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="about-section about-journey" id="how-it-works" aria-labelledby="about-journey-title">
+        <div class="about-shell">
+            <h2 id="about-journey-title">@{ Say("How It Works", "كيف تعمل المنصّة؟"); }</h2>
+            <ol class="about-steps" role="list">
+                @for (var index = 0; index < steps.Length; index++)
+                {
+                    var step = steps[index];
+                    <li>
+                        <span class="about-step-number" aria-hidden="true">@(index + 1)</span>
+                        <h3>@{ Say(step.Title, step.TitleAr); }</h3>
+                        <p>@{ Say(step.Text, step.TextAr); }</p>
+                    </li>
+                }
+            </ol>
+        </div>
+    </section>
+
+    <section class="about-section about-shell about-benefits" id="why-skills-swap" aria-labelledby="about-benefits-title">
+        <div class="about-benefits-intro">
+            <h2 id="about-benefits-title">@{ Say("Why Skills Swap?", "لماذا Skills Swap؟"); }</h2>
+            <p class="about-lead">@{ Say("Choose the kind of support that fits what you want to learn.",
+                "اختر طريقة الدعم التي تناسب ما تريد تعلّمه."); }</p>
+        </div>
+        <div class="about-benefit-list">
+            <article>
+                <h3>@{ Say("Learn with a peer", "تعلّم مع شريك"); }</h3>
+                <p>@{ Say("Basic members can practise free skills with peers. You can ask for help even if you’re not offering to teach a skill yourself.",
+                    "يستطيع أعضاء Basic ممارسة المهارات المجانية مع شركاء. ويمكنك طلب المساعدة سواء اخترت تعليم مهارة أو اكتفيت بالتعلّم."); }</p>
+            </article>
+            <article>
+                <h3>@{ Say("Plan what to learn next", "خطّط لما ستتعلّمه لاحقًا"); }</h3>
+                <p>@{ Say("Basic and Plus members can use the AI guide to organize a path using published skills. You can save the path, find people to learn with, and track your progress.",
+                    "يمكن لأعضاء Basic وPlus استخدام المرشد الذكي لترتيب مسار من المهارات المنشورة، ثم حفظ المسار والبحث عن شركاء ومتابعة التقدّم."); }</p>
+            </article>
+            <article>
+                <h3>@{ Say("Book a verified expert with Plus", "احجز مع خبير معتمد عبر Plus"); }</h3>
+                <p>@{ Say("Plus offers access to advanced skills and a monthly allowance of expert credits. Choose an expert verified for the skill and book an available session.",
+                    "تتيح عضوية Plus الوصول إلى المهارات المتقدّمة وتوفّر رصيدًا شهريًا لجلسات الخبراء. اختر خبيرًا معتمدًا للمهارة واحجز موعدًا متاحًا."); }</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="about-section about-shell about-values" aria-labelledby="about-values-title">
+        <h2 id="about-values-title">@{ Say("Our Core Values", "قيمنا"); }</h2>
+        <dl>
+            @foreach (var value in values)
+            {
+                <div>
+                    <dt>@{ Say(value.Title, value.TitleAr); }</dt>
+                    <dd>@{ Say(value.Text, value.TextAr); }</dd>
+                </div>
+            }
+        </dl>
+    </section>
+
+    <section class="about-shell about-cta" aria-labelledby="about-cta-title">
+        <h2 id="about-cta-title">@{ Say("Start with a skill you want to learn.", "ابدأ بمهارة ترغب في تعلّمها."); }</h2>
+        <div class="about-actions">
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn-primary" href="/signup.html">@{ Say("Create an Account", "أنشئ حسابًا"); }</a>
+                <a class="btn btn-outline" href="/login.html">@{ Say("Log In", "سجّل الدخول"); }</a>
+            }
+            else
+            {
+                <a class="btn btn-primary" href="/categories.html">@{ Say("Browse Skills", "تصفّح المهارات"); }</a>
+            }
+        </div>
+    </section>
+</main>
+
+<partial name="_Footer2" />
+<script src="/js/site-ar.js" asp-append-version="true"></script>
+<script src="/js/site-preferences.js" asp-append-version="true"></script>
+

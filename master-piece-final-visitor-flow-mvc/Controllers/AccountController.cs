@@ -14,7 +14,7 @@ using SkillsSwap.Services;
 
 namespace SkillsSwap.Controllers;
 
-public class AccountController(
+public partial class AccountController(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     ApplicationDbContext db,

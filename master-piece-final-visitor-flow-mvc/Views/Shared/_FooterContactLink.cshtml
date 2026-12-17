@@ -1,0 +1,8 @@
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+}
+<li>
+    <a asp-area="" asp-controller="Contact" asp-action="Index"
+       asp-route-lang="@(ar ? "ar" : "en")" asp-route-theme="@Context.Request.Query["theme"]"
+       asp-route-wave="@Context.Request.Query["wave"]" data-footer-contact data-no-translate>@(ar ? "تواصل معنا" : "Contact Us")</a>
+</li>

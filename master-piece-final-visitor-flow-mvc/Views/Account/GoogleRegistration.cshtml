@@ -1,0 +1,42 @@
+@model GoogleRegistrationViewModel
+@{
+    ViewData["BodyClass"] = "compact-auth wf-page";
+    var ar = Context.Request.Query["lang"] == "ar";
+}
+@section Head {
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(ar ? "إنشاء عضوية Skills Swap" : "Create your Skills Swap membership")</title>
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/workflow-ui.css">
+    <link rel="stylesheet" href="/css/site-preferences.css">
+    <link rel="stylesheet" href="/css/brand.css">
+    <script src="/js/site-preferences-init.js"></script>
+}
+@await Html.PartialAsync("_Navigation")
+<main class="wf-section">
+    <div class="wf-container">
+        <div class="wf-header"><h1>@(ar ? "أنشئ عضويتك" : "Create your membership")</h1></div>
+        <section class="wf-card">
+            <p>@(ar ? "تم التحقّق من بريدك عبر Google. وافق على الشروط ثم أكمل ملفك الشخصي." : "Google verified your email. Accept the terms to continue to profile setup.")</p>
+            <form method="post" action="@($"/account/google/register?lang={(ar ? "ar" : "en")}&theme={(Context.Request.Query["theme"] == "dark" ? "dark" : "light")}")">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
+                <input type="hidden" name="EmailLanguage" value="@(ar ? "ar" : "en")">
+                <div asp-validation-summary="ModelOnly" class="wf-errors" role="alert"></div>
+                <label class="form-group">
+                    <input type="checkbox" name="acceptTerms" value="true" required>
+                    @(ar ? "أوافق على شروط الخدمة وسياسة الخصوصية." : "I agree to the Terms of Service and Privacy Policy.")
+                </label>
+                <p>
+                    <a href="/terms.html" target="_blank" rel="noopener">@(ar ? "شروط الخدمة" : "Terms of Service")</a>
+                    · <a href="/privacy.html" target="_blank" rel="noopener">@(ar ? "سياسة الخصوصية" : "Privacy Policy")</a>
+                </p>
+                <button type="submit" class="btn btn-primary">@(ar ? "إنشاء الحساب" : "Create account")</button>
+                <a class="btn btn-outline" href="/login.html">@(ar ? "العودة لتسجيل الدخول" : "Back to login")</a>
+            </form>
+        </section>
+    </div>
+</main>
+@await Html.PartialAsync("_Footer2")
+<script src="/js/site-ar.js"></script>
+<script src="/js/site-preferences.js"></script>

@@ -1,4 +1,11 @@
 @inject SkillsSwap.Services.DefenseDemoMode DefenseDemo
+@{
+    var showAiChatbot = !DefenseDemo.Enabled &&
+        !Context.Request.Path.StartsWithSegments("/Admin") &&
+        !string.Equals(ViewContext.RouteData.Values["area"] as string, "Admin", StringComparison.OrdinalIgnoreCase) &&
+        !User.IsInRole("Admin") &&
+        (User.Identity?.IsAuthenticated != true || User.IsInRole("Member"));
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,6 +24,10 @@
             <script src="/Admin/admin-js/admin-ar.js" asp-append-version="true"></script>
         }
         <style>.admin-account-link{display:flex!important;flex-direction:column;align-items:flex-start!important;gap:2px}.admin-account-email{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:#c7b9e3;font-size:10px;font-weight:400}.admin-sidebar-footer~.admin-sidebar-footer{display:none!important}</style>
+    }
+    @if (showAiChatbot)
+    {
+        <link rel="stylesheet" href="/css/ai-chatbot.css" asp-append-version="true">
     }
 </head>
 <body class="@ViewData["BodyClass"]">
@@ -42,6 +53,11 @@
     @if (Context.Items.ContainsKey("LearningChatNavigation"))
     {
         <script src="/js/chat-unread.js" asp-append-version="true" defer></script>
+    }
+    @if (showAiChatbot)
+    {
+        <partial name="_AiChatbot" />
+        <script type="module" src="/js/ai-chatbot.js" asp-append-version="true"></script>
     }
 </body>
 </html>

@@ -389,3 +389,76 @@
         gap: 10px;
     }
 }
+.auth-form-wrapper .login-alternative-divider {
+    margin: .2rem 0 .85rem;
+}
+
+.auth-form-wrapper .login-alternatives:not(:has(form)) .login-alternative-divider {
+    display: none;
+}
+
+.auth-form-wrapper .login-alternative-options {
+    display: grid;
+    gap: .55rem;
+    width: min(100%, 20rem);
+    margin-inline: auto;
+}
+
+.auth-form-wrapper .login-alternative-options > form {
+    min-width: 0;
+    margin: 0;
+}
+
+.auth-form-wrapper .login-alternative-options > [role="alert"] {
+    margin: 0;
+}
+
+/* The shared action-button theme uses !important. Keep these two secondary buttons neutral. */
+.auth-form-wrapper .login-alternative-options button:is(.google-signin-button, .login-passkey-button) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: .55rem .75rem;
+    border: 1px solid var(--border-medium) !important;
+    border-radius: var(--radius-md) !important;
+    background: var(--bg-white) !important;
+    color: var(--text-dark) !important;
+    box-shadow: none;
+    font-family: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.auth-form-wrapper .login-alternative-options button:is(.google-signin-button, .login-passkey-button):hover:not(:disabled) {
+    border-color: var(--primary) !important;
+    background: var(--primary-bg-light) !important;
+    color: var(--text-dark) !important;
+}
+
+.auth-form-wrapper .login-passkey-button svg {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--ui-focus-ring, var(--text-dark));
+}
+
+.auth-form-wrapper .login-alternative-options [role="status"]:not(:empty) {
+    margin: .5rem 0 0;
+    color: var(--text-medium);
+    font-size: .82rem;
+}
+
+.auth-form-wrapper .login-alternative-options [role="status"]:empty,
+html:not([lang="ar"]) .auth-form-wrapper .login-copy-ar,
+html[lang="ar"] .auth-form-wrapper .login-copy-en {
+    display: none;
+}
+
+.auth-form-wrapper .login-signup {
+    margin-block-start: 1.1rem;
+}

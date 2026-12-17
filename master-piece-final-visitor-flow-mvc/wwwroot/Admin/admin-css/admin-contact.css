@@ -1,0 +1,19 @@
+.admin-contact :is(h1, .admin-table td, .admin-table th, dd) { overflow-wrap: anywhere; }
+.admin-contact .admin-table { min-inline-size: 56rem; }
+.admin-contact .admin-table tbody th { text-align: start; white-space: normal; }
+.admin-contact .admin-table tbody th .admin-badge { margin-inline-start: .3rem; }
+.admin-contact .admin-contact-meta {
+    display: grid;
+    grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+    gap: .45rem 1rem;
+}
+.admin-contact .admin-contact-meta dt { font-weight: 600; }
+.admin-contact .admin-contact-meta dd { margin: 0; }
+.admin-contact .admin-contact-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-contact .admin-contact-update {
+    display: grid;
+    gap: .5rem;
+    max-inline-size: 40rem;
+}
+.admin-contact .admin-contact-update textarea { resize: vertical; }
+.admin-contact .admin-contact-update button { justify-self: start; margin-block-start: .35rem; }

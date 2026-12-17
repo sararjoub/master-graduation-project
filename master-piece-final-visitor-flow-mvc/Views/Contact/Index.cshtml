@@ -1,0 +1,133 @@
+@model ContactSubmissionViewModel
+@{
+    ViewData["BodyClass"] = "contact-page";
+    var ar = Context.Request.Query["lang"] == "ar";
+    var member = ViewData["ContactMember"] is true;
+    var received = ViewData["ContactReceived"] is true;
+    void Copy(string en, string arabic)
+    {
+        <span class="contact-en" lang="en">@en</span><span class="contact-ar" lang="ar">@arabic</span>
+    }
+    var topics = new[]
+    {
+        ("book", "General Inquiries", "استفسارات عامة", "Ask about learning, teaching, or using Skills Swap.", "اسألنا عن التعلّم أو التعليم أو استخدام المنصة."),
+        ("messages", "Share Your Feedback", "شاركنا ملاحظاتك", "Tell us what works well or share an idea for improvement.", "أخبرنا بما أعجبك أو شاركنا اقتراحًا للتحسين."),
+        ("layers", "Technical Support", "الدعم التقني", "Describe the issue and the steps that led to it.", "صِف المشكلة والخطوات التي أدّت إلى ظهورها."),
+        ("users", "Together We Grow", "ننمو معًا", "Help us make learning with others easier and more welcoming.", "ساعدنا في جعل التعلّم مع الآخرين أسهل وأكثر ترحيبًا.")
+    };
+}
+@section Head {
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-title-ar="تواصل معنا · Skills Swap">Contact Us · Skills Swap</title>
+    <script src="/js/site-preferences-init.js" asp-append-version="true"></script>
+    <link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+    <link rel="stylesheet" href="/css/shared.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/site-preferences.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/responsive-refinements.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/brand.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/interface-polish.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/contact.css" asp-append-version="true">
+}
+
+<partial name="_Navigation" />
+<main class="contact-main" data-no-translate>
+    <div class="contact-shell">
+        <header class="contact-hero">
+            <p class="contact-eyebrow">@{ Copy("We'd love to hear from you", "يسعدنا أن نسمع منك"); }</p>
+            <h1>@{ Copy("Let's Get in Touch.", "لنبقَ على تواصل."); }</h1>
+            <p>@{ Copy("Your ideas, questions, and feedback help us build a better learning community.",
+                "أفكارك وأسئلتك وملاحظاتك تساعدنا في بناء مجتمع تعلّم أفضل."); }</p>
+        </header>
+        <div class="contact-columns">
+            <aside class="contact-topics" aria-label="@(ar ? "كيف يمكننا مساعدتك؟" : "How we can help")">
+                @foreach (var (icon, title, titleAr, description, descriptionAr) in topics)
+                {
+                    <article class="contact-topic">
+                        <span class="contact-topic-icon"><partial name="_AdminIcon" model="icon" /></span>
+                        <div>
+                            <h2>@{ Copy(title, titleAr); }</h2>
+                            <p>@{ Copy(description, descriptionAr); }</p>
+                        </div>
+                    </article>
+                }
+            </aside>
+            <section class="contact-form-card" aria-labelledby="contact-form-title">
+                <h2 id="contact-form-title">@{ Copy("Send us a message", "أرسل لنا رسالة"); }</h2>
+                @if (received)
+                {
+                    <p class="contact-success" role="status" tabindex="-1" data-contact-feedback>@{ Copy(
+                        "Thank you for contacting Skills Swap! Your message has been received by our team.",
+                        "شكرًا لتواصلك مع Skills Swap! تم استلام رسالتك بنجاح."); }</p>
+                }
+                <p class="contact-required">@{ Copy("All fields are required.", "جميع الحقول مطلوبة."); }</p>
+                <form asp-controller="Contact" asp-action="Submit" asp-route-lang="@Context.Request.Query["lang"]"
+                      asp-route-theme="@Context.Request.Query["theme"]" asp-route-wave="@Context.Request.Query["wave"]"
+                      method="post" data-contact-form>
+                    <div asp-validation-summary="All" role="alert" tabindex="-1" data-contact-feedback></div>
+                    <input asp-for="SubmissionId" type="hidden">
+                    <div hidden>
+                        <label asp-for="Website">Website</label>
+                        <input asp-for="Website" tabindex="-1" autocomplete="off">
+                    </div>
+
+                    <div class="contact-field-pair">
+                        <div class="contact-field">
+                            <label asp-for="FullName">@{ Copy("Full name", "الاسم الكامل"); }</label>
+                            <input asp-for="FullName" maxlength="100" autocomplete="name" readonly="@member" required
+                                   placeholder="@(ar ? "اسمك الكامل" : "Your full name")" data-placeholder-en="Your full name" data-placeholder-ar="اسمك الكامل"
+                                   aria-describedby="contact-name-error">
+                            <span asp-validation-for="FullName" id="contact-name-error"></span>
+                        </div>
+                        <div class="contact-field">
+                            <label asp-for="Email">@{ Copy("Email address", "البريد الإلكتروني"); }</label>
+                            <input asp-for="Email" type="email" maxlength="254" autocomplete="email" dir="ltr" readonly="@member" required
+                                   placeholder="@(ar ? "بريدك الإلكتروني" : "Your email address")" data-placeholder-en="Your email address" data-placeholder-ar="بريدك الإلكتروني"
+                                   aria-describedby="contact-email-error">
+                            <span asp-validation-for="Email" id="contact-email-error"></span>
+                        </div>
+                    </div>
+
+                    <div class="contact-field">
+                        <label asp-for="Category">@{ Copy("Category", "الفئة"); }</label>
+                        <select asp-for="Category" required aria-describedby="contact-category-error">
+                            <option value="" data-option-en="Choose a category" data-option-ar="اختر فئة">@(ar ? "اختر فئة" : "Choose a category")</option>
+                            @foreach (var category in Enum.GetValues<ContactCategory>())
+                            {
+                                <option value="@category" data-option-en="@ContactDisplay.Category(category, false)"
+                                        data-option-ar="@ContactDisplay.Category(category, true)">@ContactDisplay.Category(category, ar)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Category" id="contact-category-error"></span>
+                    </div>
+                    <div class="contact-field">
+                        <label asp-for="Subject">@{ Copy("Subject", "الموضوع"); }</label>
+                        <input asp-for="Subject" maxlength="150" required dir="auto" aria-describedby="contact-subject-error"
+                               placeholder="@(ar ? "عنوان مختصر لرسالتك" : "A short title for your message")"
+                               data-placeholder-en="A short title for your message" data-placeholder-ar="عنوان مختصر لرسالتك">
+                        <span asp-validation-for="Subject" id="contact-subject-error"></span>
+                    </div>
+                    <div class="contact-field">
+                        <label asp-for="Message">@{ Copy("Message", "الرسالة"); }</label>
+                        <textarea asp-for="Message" rows="6" maxlength="3000" required dir="auto"
+                                  aria-describedby="contact-message-error contact-counter"
+                                  placeholder="@(ar ? "بماذا يمكننا مساعدتك؟" : "How can we help?")"
+                                  data-placeholder-en="How can we help?" data-placeholder-ar="بماذا يمكننا مساعدتك؟"></textarea>
+                        <div class="contact-message-meta">
+                            <span asp-validation-for="Message" id="contact-message-error"></span>
+                            <span id="contact-counter" dir="ltr" data-contact-count>@(Model.Message?.Length ?? 0) / 3000</span>
+                        </div>
+                    </div>
+                    <p class="contact-privacy">@{ Copy("Our support team can read your message and email address. Please leave out passwords, payment details, and sensitive personal information.",
+                        "يمكن لفريق الدعم الاطّلاع على رسالتك وبريدك الإلكتروني. يُرجى عدم مشاركة كلمات المرور أو بيانات الدفع أو المعلومات الشخصية الحساسة."); }</p>
+                    <button type="submit" class="btn btn-primary" data-contact-send>@{ Copy("Send Message", "أرسل الرسالة"); }</button>
+                    <span class="contact-sending" role="status" data-contact-sending hidden>@{ Copy("Sending your message…", "جارٍ إرسال رسالتك…"); }</span>
+                </form>
+            </section>
+        </div>
+    </div>
+</main>
+<partial name="_Footer2" />
+<script src="/js/site-ar.js" asp-append-version="true"></script>
+<script src="/js/site-preferences.js" asp-append-version="true"></script>
+<script src="/js/contact-form.js" asp-append-version="true" defer></script>
