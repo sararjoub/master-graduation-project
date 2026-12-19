@@ -38,6 +38,7 @@ function initialize(root) {
             expert: 'How can I find a verified expert?', plus: 'What are the Plus membership benefits?',
             errors: {
                 invalid: 'Enter a shorter question and try again.',
+                restricted: 'The assistant is unavailable for this account.',
                 sensitive: 'Remove any email address, password, or other sensitive information and try again.',
                 configuration: 'The assistant is unavailable. Its Gemini configuration or free-tier access needs to be checked.',
                 rate: 'Too many messages. Wait a minute and try again.',
@@ -46,7 +47,22 @@ function initialize(root) {
                 offline: 'Could not connect. Check your internet connection and try again.',
                 unavailable: 'The assistant is temporarily unavailable. Please try again later.'
             },
-            links: { home: 'Home', about: 'About', catalogue: 'Browse skills', register: 'Create an account', login: 'Sign in', help: 'Help', plans: 'Compare memberships', path: 'Academic Path' }
+            links: {
+                home: 'Home', about: 'About', catalogue: 'Browse skills', register: 'Create an account',
+                login: 'Sign in', help: 'Help', plans: 'Compare memberships', contact: 'Contact Us',
+                forgot: 'Reset password', verify: 'Verify email', setup: 'Complete profile', dashboard: 'My dashboard',
+                profile: 'My profile', 'my-skills': 'My skills', partners: 'Find partners and experts',
+                requests: 'My requests', sessions: 'My sessions', chat: 'My chats', subscription: 'My subscription',
+                path: 'Generate an Academic Path', timeline: 'My Academic Path', history: 'Saved paths',
+                'apply-expert': 'Apply for verification', 'expert-applications': 'My expert applications',
+                workspace: 'Expert workspace'
+            },
+            cards: {
+                free: 'Free', plus: 'Plus', Beginner: 'Beginner', Intermediate: 'Intermediate', Advanced: 'Advanced',
+                basic: 'Basic · Free', basicBenefits: 'Free skills and peer learning', plusTitle: 'Plus · Current offer',
+                monthly: 'Monthly', yearly: 'Yearly',
+                credits: (credits, minutes) => `${credits} expert credits per month · ${minutes} minutes per session`
+            }
         },
         ar: {
             title: 'مساعد Skills Swap الذكي', subtitle: 'رفيقك الذكي في التعلّم',
@@ -61,6 +77,7 @@ function initialize(root) {
             expert: 'كيف أجد خبيرًا معتمدًا؟', plus: 'ما مزايا عضوية Plus؟',
             errors: {
                 invalid: 'اكتب سؤالًا أقصر وحاول مرة أخرى.',
+                restricted: 'المساعد غير متاح لهذا الحساب.',
                 sensitive: 'احذف البريد الإلكتروني أو كلمة المرور أو أي معلومات حساسة وحاول مرة أخرى.',
                 configuration: 'المساعد غير متاح حاليًا. يلزم التحقق من إعداد Gemini أو إتاحة الخطة المجانية.',
                 rate: 'تم إرسال رسائل كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
@@ -69,7 +86,22 @@ function initialize(root) {
                 offline: 'تعذّر الاتصال. تحقّق من اتصال الإنترنت وحاول مرة أخرى.',
                 unavailable: 'المساعد غير متاح مؤقتًا. حاول مرة أخرى لاحقًا.'
             },
-            links: { home: 'الرئيسية', about: 'من نحن', catalogue: 'تصفّح المهارات', register: 'أنشئ حسابًا', login: 'سجّل الدخول', help: 'المساعدة', plans: 'قارن العضويات', path: 'المسار الأكاديمي' }
+            links: {
+                home: 'الرئيسية', about: 'من نحن', catalogue: 'تصفّح المهارات', register: 'أنشئ حسابًا',
+                login: 'سجّل الدخول', help: 'المساعدة', plans: 'قارن العضويات', contact: 'تواصل معنا',
+                forgot: 'استعادة كلمة المرور', verify: 'تأكيد البريد', setup: 'أكمل ملفك الشخصي',
+                dashboard: 'لوحة التحكم', profile: 'ملفي الشخصي', 'my-skills': 'مهاراتي',
+                partners: 'اعثر على شركاء وخبراء', requests: 'طلباتي', sessions: 'جلساتي', chat: 'محادثاتي',
+                subscription: 'اشتراكي', path: 'أنشئ مسارًا أكاديميًا', timeline: 'مساري الأكاديمي', history: 'المسارات المحفوظة',
+                'apply-expert': 'قدّم طلب اعتماد خبير', 'expert-applications': 'طلبات اعتماد الخبير',
+                workspace: 'مساحة عمل الخبير'
+            },
+            cards: {
+                free: 'مجانية', plus: 'Plus', Beginner: 'مبتدئ', Intermediate: 'متوسط', Advanced: 'متقدّم',
+                basic: 'Basic · مجانًا', basicBenefits: 'المهارات المجانية والتعلّم مع الشركاء', plusTitle: 'Plus · العرض الحالي',
+                monthly: 'شهريًا', yearly: 'سنويًا',
+                credits: (credits, minutes) => `${credits} رصيد جلسات خبراء شهريًا · ${minutes} دقيقة للجلسة`
+            }
         }
     };
 
@@ -77,7 +109,12 @@ function initialize(root) {
     const current = () => strings[language()];
     const routes = {
         home: '/home', about: '/about', catalogue: '/categories', register: '/signup',
-        login: '/login', help: '/help', plans: '/pricing', path: '/learning-journey'
+        login: '/login', help: '/help', plans: '/pricing', contact: '/contact', forgot: '/forgot-password',
+        verify: '/verify-email', setup: '/profile-setup', dashboard: '/dashboard', profile: '/profile',
+        'my-skills': '/my-skills', partners: '/skill-partners', requests: '/swap-requests', sessions: '/sessions',
+        chat: '/chat', subscription: '/subscription', path: '/career-path-setup', timeline: '/career-path',
+        history: '/learning-paths', 'apply-expert': '/apply-expert', 'expert-applications': '/my-expert-applications',
+        workspace: '/expert-workspace'
     };
 
     function element(tag, className, text) {
@@ -101,6 +138,25 @@ function initialize(root) {
         const paragraph = element('p', null, message.error ? (copy.errors[message.error] || copy.errors.unavailable) : message.text);
         paragraph.dir = 'auto';
         card.append(paragraph);
+        for (const skill of message.skills || []) {
+            if (typeof skill?.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(skill.slug) ||
+                typeof skill.name !== 'string') continue;
+            const item = element('div', 'ss-ai-result');
+            const title = element('a', 'ss-ai-result-title', skill.name);
+            title.dir = 'auto';
+            title.href = '/skill-details?' + new URLSearchParams({ slug: skill.slug });
+            item.append(title);
+            const details = [skill.category, copy.cards[skill.level], skill.requiresPlus ? copy.cards.plus : copy.cards.free]
+                .filter(Boolean).join(' · ');
+            item.append(element('small', 'ss-ai-result-meta', details));
+            if (skill.description) {
+                const description = element('p', null, skill.description);
+                description.dir = 'auto';
+                item.append(description);
+            }
+            card.append(item);
+        }
+        if (message.plan) card.append(planComparison(message.plan, copy.cards));
         for (const key of message.links || []) {
             if (!Object.hasOwn(routes, key)) continue;
             const link = element('a', 'ss-ai-answer-link', copy.links[key]);
@@ -109,6 +165,23 @@ function initialize(root) {
         }
         row.append(card);
         return row;
+    }
+
+    function planComparison(plan, copy) {
+        const compare = element('div', 'ss-ai-plan-comparison');
+        const basic = element('div', 'ss-ai-result');
+        basic.append(element('strong', null, copy.basic), element('small', 'ss-ai-result-meta', copy.basicBenefits));
+        const plus = element('div', 'ss-ai-result');
+        const currency = new Intl.NumberFormat(language(), { style: 'currency', currency: plan.currency });
+        const number = new Intl.NumberFormat(language());
+        plus.append(element('strong', null, copy.plusTitle));
+        for (const [amount, term] of [[plan.monthly, copy.monthly], [plan.yearly, copy.yearly]]) {
+            plus.append(element('small', 'ss-ai-result-meta', `${currency.format(amount)} · ${term}`));
+        }
+        plus.append(element('small', 'ss-ai-result-meta',
+            copy.credits(number.format(plan.monthlyCredits), number.format(plan.sessionMinutes))));
+        compare.append(basic, plus);
+        return compare;
     }
 
     function localize() {
@@ -186,8 +259,14 @@ function initialize(root) {
             }
 
             const links = Array.isArray(result.links) ? result.links.slice(0, 2) : [];
-            addMessage({ type: 'assistant', text: result.text, links });
-            history.push({ role: 'user', text: question }, { role: 'assistant', text: result.text });
+            const skills = Array.isArray(result.skills) ? result.skills.slice(0, 3) : [];
+            const plan = result.plan?.currency === 'USD' &&
+                [result.plan.monthly, result.plan.yearly, result.plan.monthlyCredits, result.plan.sessionMinutes]
+                    .every(value => Number.isFinite(value) && value >= 0) ? result.plan : null;
+            addMessage({ type: 'assistant', text: result.text, links, skills, plan });
+            const skillContext = skills.map(skill => skill.name).filter(name => typeof name === 'string').join(', ');
+            const replyContext = skillContext ? `${result.text}\n${skillContext}`.slice(0, 2400) : result.text;
+            history.push({ role: 'user', text: question }, { role: 'assistant', text: replyContext });
             if (history.length > 6) history.splice(0, 2);
         } catch {
             if (pending === request && !request.signal.aborted) addMessage({ type: 'assistant', error: 'offline' });

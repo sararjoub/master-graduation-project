@@ -45,8 +45,12 @@ public sealed class GeminiLiveController(DefenseDemoMode defenseDemo) : Controll
         }
 
         using (lease)
-        using (var socket = await HttpContext.WebSockets.AcceptWebSocketAsync("skillswap.live"))
-            await live.RunAsync(socket, captions, HttpContext.RequestAborted);
+        {
+            var knowledge = HttpContext.RequestServices.GetRequiredService<ChatbotPlatformKnowledge>();
+            var context = await knowledge.ForLiveAsync(Request, HttpContext.RequestAborted);
+            using var socket = await HttpContext.WebSockets.AcceptWebSocketAsync("skillswap.live");
+            await live.RunAsync(socket, captions, context, knowledge.SearchPublicCatalogueAsync, HttpContext.RequestAborted);
+        }
 
         return new EmptyResult();
     }

@@ -137,6 +137,7 @@ builder.Services.AddOptions<SkillsSwap.Models.VideoMeetingOptions>().BindConfigu
 if (!defenseDemo.Enabled)
 {
     builder.Services.AddOptions<GeminiChatbotOptions>().BindConfiguration("Gemini");
+    builder.Services.AddScoped<ChatbotPlatformKnowledge>();
     builder.Services.AddSingleton<GeminiChatbotService>();
     builder.Services.AddOptions<GeminiLiveOptions>().BindConfiguration("GeminiLive");
     builder.Services.AddSingleton<GeminiLiveService>();

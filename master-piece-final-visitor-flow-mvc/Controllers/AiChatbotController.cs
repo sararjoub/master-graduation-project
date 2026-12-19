@@ -18,11 +18,14 @@ public sealed class AiChatbotController(DefenseDemoMode defenseDemo) : Controlle
         if (!ModelState.IsValid) return BadRequest(new ChatbotResult(Error: "invalid"));
 
         var chatbot = HttpContext.RequestServices.GetRequiredService<GeminiChatbotService>();
-        var result = await chatbot.ReplyAsync(request, cancellationToken);
+        var knowledge = HttpContext.RequestServices.GetRequiredService<ChatbotPlatformKnowledge>();
+        var result = await chatbot.ReplyAsync(request,
+            (question, language, token) => knowledge.ForTextAsync(Request, question, language, token), cancellationToken);
         return result.Error switch
         {
             null => Ok(result),
             "invalid" or "sensitive" => BadRequest(result),
+            "restricted" => StatusCode(403, result),
             "rate" or "quota" => StatusCode(429, result),
             "timeout" => StatusCode(504, result),
             _ => StatusCode(503, result)

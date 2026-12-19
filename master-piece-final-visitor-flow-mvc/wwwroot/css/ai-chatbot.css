@@ -427,3 +427,36 @@ body:has(dialog[open]:not(.ss-ai-panel)) .ss-ai-chatbot .ss-ai-hint { visibility
     from { transform: scale(1); }
     to { transform: scale(1.065); }
 }
+
+.ss-ai-chatbot .ss-ai-result {
+    margin-block-start: .55rem;
+    padding: .55rem .65rem;
+    border: 1px solid color-mix(in srgb, var(--primary, #8b7cf6) 30%, transparent);
+    border-radius: .75rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.ss-ai-chatbot .ss-ai-result-title {
+    color: inherit;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+}
+.ss-ai-chatbot .ss-ai-result-title:focus-visible {
+    outline: 2px solid var(--primary, #8b7cf6);
+    outline-offset: 2px;
+}
+.ss-ai-chatbot .ss-ai-result-meta {
+    display: block;
+    line-height: 1.4;
+    margin-block-start: .18rem;
+}
+.ss-ai-chatbot .ss-ai-result p {
+    font-size: .8rem;
+    margin-block: .3rem 0;
+}
+.ss-ai-chatbot .ss-ai-plan-comparison {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: .4rem;
+}
