@@ -6,6 +6,8 @@
     var arabic = Context.Request.Query["lang"] == "ar";
     var ready = Model.HasPlus && Model.DocumentsAvailable && Model.Skills.Count > 0;
     var selected = Model.Skills.SingleOrDefault(s => s.Id == Model.Input.SkillId);
+    var retryUpload = !ViewData.ModelState.IsValid;
+    var fileDescription = retryUpload ? "expert-file-help expert-file-retry" : "expert-file-help";
 }
 @section Head { <partial name="_ExpertHead" /> }
 <partial name="_Navigation" />
@@ -39,11 +41,7 @@
             <li><strong>Published teaching skills</strong><span class="wf-badge">@(Model.Skills.Count > 0 ? $"{Model.Skills.Count} eligible" : "Required")</span>
                 @if (Model.Skills.Count == 0) { <a href="/my-skills.html#teach-skills">Add a Teach Skill</a> }</li>
         </ul>
-        @if (Model.TrustedLocal)
-        {
-            <p class="expert-notice" role="status">Local development only. Malware scanning is unavailable. Upload only trusted demonstration PDFs you prepared yourself.</p>
-        }
-        else if (!Model.DocumentsAvailable)
+        @if (!Model.DocumentsAvailable)
         {
             <p class="expert-notice" role="status">Document submission is temporarily unavailable while secure document processing is being prepared. You can still view existing applications and withdraw eligible requests.</p>
         }
@@ -53,10 +51,6 @@
     <form asp-action="Submit" method="post" enctype="multipart/form-data" class="expert-sections" data-expert-form
           data-resubmission="@(Model.RevisionOf.HasValue || !string.IsNullOrEmpty(Model.Input.Version) ? "yes" : "no")">
         <div asp-validation-summary="All" class="expert-validation" tabindex="-1" aria-live="polite"></div>
-        @if (!ViewData.ModelState.IsValid)
-        {
-            <p role="status">Select your PDF files again before retrying.</p>
-        }
         <input type="hidden" name="Version" value="@Model.Input.Version" />
         <section class="wf-card expert-card" aria-labelledby="expertise">
             <h2 id="expertise">Area of expertise</h2>
@@ -117,13 +111,16 @@
         <section class="wf-card expert-card" aria-labelledby="documents">
             <h2 id="documents">Supporting documents</h2>
             <p id="expert-file-help">PDF only. Up to 5 MiB per file and 20 MiB total. Your documents are private.</p>
-            <p class="expert-hint">After a failed submission, select your files again.</p>
+            @if (retryUpload)
+            {
+                <p id="expert-file-retry" class="expert-notice" role="status">Select your PDF files again before retrying.</p>
+            }
             <div class="expert-fields">
                 <div><label class="form-label" for="expert-cv">Curriculum vitae (one PDF required)</label>
-                    <input class="form-input" id="expert-cv" type="file" name="cv" accept=".pdf,application/pdf" required disabled="@(!ready)" aria-describedby="expert-file-help" />
+                    <input class="form-input" id="expert-cv" type="file" name="cv" accept=".pdf,application/pdf" required disabled="@(!ready)" aria-describedby="@fileDescription" />
                     <div data-file-list="expert-cv"></div></div>
                 <div><label class="form-label" for="expert-evidence">Qualification evidence (one to three PDFs required)</label>
-                    <input class="form-input" id="expert-evidence" type="file" name="evidence" accept=".pdf,application/pdf" multiple required disabled="@(!ready)" aria-describedby="expert-file-help" />
+                    <input class="form-input" id="expert-evidence" type="file" name="evidence" accept=".pdf,application/pdf" multiple required disabled="@(!ready)" aria-describedby="@fileDescription" />
                     <div data-file-list="expert-evidence"></div></div>
             </div>
             <p data-file-summary role="status"></p>

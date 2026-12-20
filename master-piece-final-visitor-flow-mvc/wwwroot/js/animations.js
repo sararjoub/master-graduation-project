@@ -49,20 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // زر تسجيل الخروج
-    let logoutBtn = document.getElementById('logoutBtn');
-    if (logoutBtn) {
-        logoutBtn.addEventListener('click', () => {
-            if (confirm('Are you sure you want to logout?')) {
-                // ✅ لاحقاً: سيتم مسح الجلسة
-                showNotification('Logging out...', 'info');
-                setTimeout(() => {
-                    window.SitePrefs.navigate('login.html');
-                }, 1000);
-            }
-        });
-    }
-
     // أيقونة الرسائل
     let messagesBtn = document.getElementById('messagesBtn');
     if (messagesBtn) {

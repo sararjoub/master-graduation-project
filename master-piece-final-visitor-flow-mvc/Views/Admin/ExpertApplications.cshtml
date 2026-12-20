@@ -1,48 +1,73 @@
 @model ExpertAdminList
-@{ var filter = Model.Filter; }
+@{
+    var filter = Model.Filter;
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var summaryStates = new[] {
+        (ExpertApplicationStatus.UnderReview, "calendar"), (ExpertApplicationStatus.Approved, "badge"),
+        (ExpertApplicationStatus.Rejected, "book"), (ExpertApplicationStatus.Withdrawn, "swap")
+    };
+}
 @section Head { <partial name="~/Views/Admin/_ExpertAdminHead.cshtml" /> }
 <div class="admin-layout"><partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
-<main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" /><div class="wf-admin-content expert-admin">
-<header class="wf-header"><h1>Expert applications</h1><p>Review professional qualifications by applicant and skill.</p></header>
+<main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" /><div class="wf-admin-content expert-admin admin-workspace">
+<header class="admin-page-intro"><h1>Expert applications</h1><p>Review professional qualifications by applicant and skill.</p></header>
 <section class="admin-kpi-grid expert-review-counts" aria-label="Application counts">
-@foreach (var state in Enum.GetValues<ExpertApplicationStatus>())
+@foreach (var (state, icon) in summaryStates)
 {
-    <a class="admin-kpi" asp-action="Index" asp-route-status="@state">
-        <strong>@Model.Counts.GetValueOrDefault(state)</strong><span>@ExpertStatusText.Label(state)</span>
+    <a class="admin-kpi @(filter.Status == state ? "admin-kpi-current" : null)" asp-action="Index" asp-route-status="@state">
+        <span class="admin-kpi-icon"><partial name="_AdminIcon" model="icon" /></span>
+        <span><strong>@Model.Counts.GetValueOrDefault(state)</strong><span class="admin-kpi-label">@ExpertStatusText.Label(state)</span></span>
     </a>
 }
 </section>
-<section class="wf-card expert-card"><h2>Find applications</h2>
-<form method="get" asp-action="Index" class="expert-review-filters">
-    <div><label for="review-search">Applicant or skill</label><input id="review-search" class="form-input" name="Search" value="@filter.Search" maxlength="150" /></div>
-    <div><label for="review-status">Status</label><select id="review-status" class="form-input" name="Status"><option value="">All statuses</option>
-        @foreach (var state in Enum.GetValues<ExpertApplicationStatus>())
-        { <option value="@state" selected="@(filter.Status == state)">@ExpertStatusText.Label(state)</option> }
-    </select></div>
-    @foreach (var (key, label, choices, selected) in new[] {
-        ("SkillId", "Skill", Model.Skills, filter.SkillId),
-        ("CategoryId", "Category", Model.Categories, filter.CategoryId),
-        ("SubCategoryId", "Subcategory", Model.SubCategories, filter.SubCategoryId) })
-    {
-        <div><label for="@key">@label</label><select id="@key" name="@key" class="form-input"><option value="">All</option>
-        @foreach (var choice in choices)
-        { <option value="@choice.Id" selected="@(selected == choice.Id)">@choice.Name</option> }
-        </select></div>
-    }
-    <div><label for="review-sort">Submission date</label><select id="review-sort" class="form-input" name="Oldest">
-        <option value="false" selected="@(!filter.Oldest)">Newest first</option><option value="true" selected="@filter.Oldest">Oldest first</option>
-    </select></div>
-    <button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-outline" asp-action="Index">Clear filters</a>
+<section class="admin-surface"><h2>@T("Find applications", "البحث في الطلبات")</h2>
+<form method="get" asp-action="Index" data-admin-live-filter>
+    <label class="admin-filter-field admin-filter-search">@T("Applicant or skill", "المتقدّم أو المهارة")
+        <input class="form-input" type="search" name="Search" value="@filter.Search" maxlength="150" autocomplete="off" /></label>
+    <label class="admin-filter-field">@T("Status", "الحالة")
+        <select class="form-input" name="Status"><option value="">@T("All statuses", "جميع الحالات")</option>
+            @foreach (var state in Enum.GetValues<ExpertApplicationStatus>())
+            { <option value="@state" selected="@(filter.Status == state)">@ExpertStatusText.Label(state)</option> }
+        </select></label>
+    <label class="admin-filter-field">@T("Skill", "المهارة")
+        <select class="form-input" name="SkillId"><option value="">@T("All skills", "جميع المهارات")</option>
+            @foreach (var choice in Model.Skills)
+            { <option value="@choice.Id" selected="@(filter.SkillId == choice.Id)">@choice.Name</option> }
+        </select></label>
+    <details class="admin-filter-more" open="@(filter.CategoryId.HasValue || filter.SubCategoryId.HasValue || filter.Oldest)">
+        <summary>@T("More filters", "فلاتر إضافية")</summary>
+        <div class="admin-filter-more-fields">
+            @foreach (var (key, label, choices, selected) in new[] {
+                ("CategoryId", T("Category", "التصنيف"), Model.Categories, filter.CategoryId),
+                ("SubCategoryId", T("Subcategory", "التصنيف الفرعي"), Model.SubCategories, filter.SubCategoryId) })
+            {
+                <label class="admin-filter-field">@label<select name="@key" class="form-input"><option value="">@T("All", "الكل")</option>
+                    @foreach (var choice in choices)
+                    { <option value="@choice.Id" selected="@(selected == choice.Id)">@choice.Name</option> }
+                </select></label>
+            }
+            <label class="admin-filter-field">@T("Submission date", "تاريخ التقديم")
+                <select class="form-input" name="Oldest">
+                    <option value="false" selected="@(!filter.Oldest)">@T("Newest first", "الأحدث أولًا")</option>
+                    <option value="true" selected="@filter.Oldest">@T("Oldest first", "الأقدم أولًا")</option>
+                </select></label>
+        </div>
+    </details>
+    <div class="admin-filter-actions">
+        <button class="admin-btn admin-btn-primary" type="submit" data-admin-filter-submit>@T("Filter", "تصفية")</button>
+        <a class="admin-btn admin-btn-outline" asp-action="Index">@T("Clear filters", "مسح الفلاتر")</a>
+    </div>
 </form>
 </section>
-<section class="wf-card expert-card"><h2>Applications</h2>
+<section class="admin-surface" data-admin-live-results><h2>@T("Applications", "الطلبات")</h2>
 @if (Model.Rows.Count == 0)
 {
     <p>@(Model.Counts.Values.Sum() == 0 ? "No applications have been submitted yet." : "No applications match these filters.")</p>
 }
 else
 {
-    <div class="expert-review-table" role="region" aria-label="Applications table" tabindex="0"><table>
+    <div class="expert-review-table admin-table-wrapper" role="region" aria-label="@T("Applications table", "جدول الطلبات")" tabindex="0"><table class="admin-table">
     <thead><tr><th>Applicant</th><th>Skill</th><th>Status</th><th>Revision</th><th>Submitted</th><th>Latest decision</th><th>Membership</th><th>Action</th></tr></thead>
     <tbody>
     @foreach (var row in Model.Rows)

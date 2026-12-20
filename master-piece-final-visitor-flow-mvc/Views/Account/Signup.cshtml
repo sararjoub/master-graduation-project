@@ -137,7 +137,10 @@
                     </p>
 
                 </form>
-                <partial name="_GoogleSignIn" model="@(new LoginViewModel { ReturnUrl = Model.MembershipPeriod is { } period ? $"/subscription-checkout.html?period={period}" : null })" /><script src="/js/account-email-language.js" asp-append-version="true" defer></script>
+                <div class="login-alternative-options">
+                    <partial name="_GoogleSignIn" model="@(new LoginViewModel { ReturnUrl = Model.MembershipPeriod is { } period ? $"/subscription-checkout.html?period={period}" : null })" />
+                </div>
+                <script src="/js/account-email-language.js" asp-append-version="true" defer></script>
             </div>
 
             <!--  الحهة اليمين الصوره -->

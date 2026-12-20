@@ -44,14 +44,14 @@
                 </div>
                 <section class="admin-surface">
                     <h2>@T("Inbox", "صندوق الرسائل")</h2>
-                    <form class="admin-filter-grid" asp-action="Index" method="get">
+                    <form data-admin-live-filter class="admin-filter-grid" asp-action="Index" method="get">
                         <input type="hidden" name="lang" value="@lang">
                         <input type="hidden" name="theme" value="@theme">
                         <input type="hidden" name="wave" value="@wave">
-                        <label>@T("Search name, email or subject", "ابحث بالاسم أو البريد الإلكتروني أو الموضوع")
+                        <label class="admin-filter-field admin-filter-search">@T("Search name, email or subject", "ابحث بالاسم أو البريد الإلكتروني أو الموضوع")
                             <input class="form-input" name="search" maxlength="120" type="search" value="@Model.Filters.Search" />
                         </label>
-                        <label>@T("Category", "الفئة")
+                        <label class="admin-filter-field">@T("Category", "الفئة")
                             <select class="form-input" name="category">
                                 <option value="">@T("All categories", "كل الفئات")</option>
                                 @foreach (var item in Enum.GetValues<ContactCategory>())
@@ -60,7 +60,7 @@
                                 }
                             </select>
                         </label>
-                        <label>@T("Status", "الحالة")
+                        <label class="admin-filter-field">@T("Status", "الحالة")
                             <select class="form-input" name="status">
                                 <option value="">@T("Inbox (excluding archived)", "صندوق الوارد (دون المؤرشفة)")</option>
                                 @foreach (var item in Enum.GetValues<ContactStatus>())
@@ -69,19 +69,25 @@
                                 }
                             </select>
                         </label>
-                        <label>@T("Date (Jordan)", "التاريخ (بتوقيت الأردن)")
+                        <details class="admin-filter-more" open="@(Model.Filters.Date.HasValue || Model.Filters.Oldest)">
+                            <summary>@T("More filters", "فلاتر إضافية")</summary>
+                            <div class="admin-filter-more-fields">
+                        <label class="admin-filter-field">@T("Date (Jordan)", "التاريخ (بتوقيت الأردن)")
                             <input class="form-input" name="date" type="date" value="@Model.Filters.Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">
                         </label>
-                        <label>@T("Order", "الترتيب")
+                        <label class="admin-filter-field">@T("Order", "الترتيب")
                             <select class="form-input" name="oldest">
                                 <option value="false" selected="@(!Model.Filters.Oldest)">@T("Newest first", "الأحدث أولًا")</option>
                                 <option value="true" selected="@Model.Filters.Oldest">@T("Oldest first", "الأقدم أولًا")</option>
                             </select>
                         </label>
-                        <button type="submit" class="admin-btn admin-btn-primary">@T("Filter", "تصفية")</button>
+                        </div></details>
+                        <div class="admin-filter-actions">
+                        <button type="submit" data-admin-filter-submit class="admin-btn admin-btn-primary">@T("Filter", "تصفية")</button>
                         <a class="admin-btn admin-btn-outline" asp-action="Index" asp-route-lang="@lang"
                            asp-route-theme="@theme" asp-route-wave="@wave">@T("Clear filters", "مسح الفلاتر")</a>
-                    </form>
+                        </div>
+                    </form><div data-admin-live-results>
                     @if (Model.Rows.Count == 0)
                     {
                         <p class="admin-empty-copy">@(Model.Counts.Total == 0
@@ -124,6 +130,7 @@
                         </div>
                     }
                     <partial name="_AdminPagination" model="Model.Page" />
+                    </div>
                 </section>
             }
         </div>

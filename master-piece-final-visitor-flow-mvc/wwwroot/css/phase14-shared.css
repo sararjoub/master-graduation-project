@@ -277,3 +277,31 @@ html[data-theme="dark"] {
     border: 1px solid var(--ui-danger-border) !important;
 }
 .career-block.timeline-finished h2 { font-size: var(--ui-type-section); line-height: 1.25; }
+
+.navbar-avatar:has(.navbar-plus-badge) { position: relative; overflow: visible; }
+.navbar-plus-badge {
+    position: absolute;
+    inset-block-start: -3px;
+    inset-inline-end: -3px;
+    display: grid;
+    place-items: center;
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 1px solid var(--bg-white);
+    border-radius: 50%;
+    background: #ffe49a;
+    color: #633d0a;
+    font: 700 .66rem/1 system-ui, sans-serif;
+    box-shadow: 0 1px 3px #24143740;
+}
+.navbar-plus-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+@media (max-width: 480px) {
+    .navbar-plus-badge { inline-size: .875rem; block-size: .875rem; font-size: .59rem; }
+}

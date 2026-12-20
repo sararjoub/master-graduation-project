@@ -162,37 +162,76 @@ ul {
 
 .hero {
     position: relative;
-    min-height: 100vh;
+    isolation: isolate;
+    min-height: calc(100vh - var(--hero-top, 0px));
+    min-height: calc(100dvh - var(--hero-top, 0px));
     width: 100%;
     display: flex;
-    align-items: center;
+    align-items: end;
     overflow: hidden;
-    background-color: #0a1929; 
-    padding: 80px 0;
+    background: #161126;
+    padding-block: clamp(5rem, 13svh, 9rem) 4.75rem;
 }
 
-/* الفيديو الخلفي */
-.hero-bg-video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    z-index: 0;
-}
-/*طبقة تعتيم فوق الفيديو*/
+.hero-media,
+.hero-bg-video,
 .hero-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-        to bottom,
-       rgba(10, 25, 41, 0.45) 0%,
-    rgba(10, 25, 41, 0.25) 50%,
-    rgba(10, 25, 41, 0.55) 100%
-    );
-    z-index: 1;
+}
+
+.hero-bg-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 52%;
+}
+
+.hero-overlay {
+    background:
+        linear-gradient(to top, rgb(17 12 31 / 88%), rgb(17 12 31 / 6%) 65%),
+        linear-gradient(to right, rgb(20 14 38 / 88%), rgb(20 14 38 / 63%) 31%, transparent 72%);
     pointer-events: none;
+}
+
+.hero:dir(rtl) .hero-overlay {
+    background:
+        linear-gradient(to top, rgb(17 12 31 / 88%), rgb(17 12 31 / 6%) 65%),
+        linear-gradient(to left, rgb(20 14 38 / 88%), rgb(20 14 38 / 63%) 31%, transparent 72%);
+}
+
+.hero-video-controls {
+    position: absolute;
+    z-index: 3;
+    inset-inline-end: clamp(6.25rem, 9vw, 9rem);
+    inset-block-end: 1rem;
+    display: flex;
+    gap: .5rem;
+}
+
+.hero-video-controls[hidden] {
+    display: none;
+}
+
+.hero-video-button {
+    min-height: 2.75rem;
+    padding-inline: .85rem;
+    border: 1px solid rgb(255 255 255 / 45%);
+    border-radius: .6rem;
+    background: rgb(24 17 44 / 88%);
+    color: #fff;
+    font: 600 .8rem/1.15 'Poppins', system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.hero-video-button:hover {
+    background-color: #3d2c58;
+}
+
+.hero-video-button:focus-visible {
+    outline: 2px solid #d7caff;
+    outline-offset: 2px;
 }
 
 /* - فوق الفيديو */
@@ -212,7 +251,8 @@ ul {
 }
 
 .hero-content {
-    flex: 1;
+    width: min(100%, 33rem);
+    text-align: start;
 }
 
 /* الشعار الصغير */
@@ -228,7 +268,7 @@ ul {
 
 /* العنوان الرئيسي */
 .hero h1 {
-    font-size: 52px;
+    font-size: clamp(2.4rem, 4.5vw, 3.6rem);
     font-weight: 700;
     line-height: 1.2;
     margin-bottom: 20px;
@@ -311,37 +351,51 @@ ul {
 /*  RESPONSIVE */
 @media (max-width: 768px) {
     .hero {
-        padding: 60px 0;
-        min-height: 100vh;
+        display: block;
+        padding: 0 0 2.5rem;
     }
 
-    .hero-container {
-        flex-direction: column;
-        gap: 30px;
+    .hero-media {
+        position: relative;
+        aspect-ratio: 16 / 9;
+    }
+
+    .hero-bg-video {
+        object-fit: contain;
+    }
+
+    .hero .hero-overlay {
+        background: linear-gradient(to top, rgb(17 12 31 / 45%), transparent 36%);
+    }
+
+    .hero-video-controls {
+        inset-inline-end: .75rem;
+        inset-block-end: .6rem;
+    }
+
+    .hero .hero-container {
+        justify-content: center;
+        padding-block-start: 1.75rem;
+    }
+
+    .hero-content {
         text-align: center;
     }
 
     .hero h1 {
-        font-size: 36px;
+        font-size: clamp(1.95rem, 7vw, 2.55rem);
+        margin-bottom: .9rem;
     }
 
     .hero p {
-        margin: 0 auto 30px;
-        font-size: 16px;
+        margin: 0 auto 1.3rem;
+        font-size: 1rem;
     }
 
     .hero-features {
         justify-content: center;
-        gap: 20px;
-    }
-
-    .hero-overlay {
-        background: linear-gradient(
-            to bottom,
-            rgba(10, 25, 41, 0.85) 0%,
-            rgba(10, 25, 41, 0.7) 50%,
-            rgba(10, 25, 41, 0.9) 100%
-        );
+        gap: .85rem;
+        margin-top: 1.5rem;
     }
 }
 
@@ -780,7 +834,7 @@ ul {
 
 /* --- Responsive Design --- */
 @media (max-width: 992px) {
-    .hero-container, .about-container {
+    .about-container {
         flex-direction: column;
         text-align: center;
     }

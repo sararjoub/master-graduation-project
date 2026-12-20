@@ -1,11 +1,30 @@
 @using System.Security.Claims
-@{ var adminEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? "Administrator"; }
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var adminEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? "Administrator";
+    var ar = Context.Request.Query["lang"] == "ar";
+    var dark = Context.Request.Query["theme"] == "dark";
+    string T(string en, string arabic) => ar ? arabic : en;
+    string Preference(string key, string value) => QueryHelpers.AddQueryString(Context.Request.Path.Value ?? "",
+        Context.Request.Query.Where(x => x.Key != key)
+            .Select(x => new KeyValuePair<string,string?>(x.Key, x.Value.ToString()))
+            .Append(new KeyValuePair<string,string?>(key, value)));
+}
 <div class="admin-sidebar-footer">
+    <div class="admin-sidebar-preferences" aria-label="@T("Display preferences", "تفضيلات العرض")" data-no-translate>
+        <a href="@Preference("lang", ar ? "en" : "ar")" data-admin-preference="lang"
+           aria-label="@T("Switch to Arabic", "التبديل إلى الإنجليزية")">@(ar ? "English" : "العربية")</a>
+        <a href="@Preference("theme", dark ? "light" : "dark")" data-admin-preference="theme"
+           aria-label="@(dark ? T("Switch to light mode", "التبديل إلى الوضع الفاتح") : T("Switch to dark mode", "التبديل إلى الوضع الداكن"))">
+            <span aria-hidden="true">@(dark ? "☀" : "☾")</span>
+            @(dark ? T("Light mode", "وضع فاتح") : T("Dark mode", "وضع داكن"))
+        </a>
+    </div>
     <a class="admin-sidebar-link admin-account-link" href="admin-profile.html">
-        <span class="admin-sidebar-text">Admin account</span>
-        <small class="admin-account-email">@adminEmail</small>
+        <span class="admin-sidebar-text">@T("Admin account", "حساب الإدارة")</span>
+        <small class="admin-account-email"><bdi>@adminEmail</bdi></small>
     </a>
     <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
-        <button class="admin-sidebar-logout" type="submit">Log out</button>
+        <button class="admin-sidebar-logout" type="submit">@T("Log out", "تسجيل الخروج")</button>
     </form>
 </div>

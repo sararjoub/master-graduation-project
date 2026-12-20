@@ -139,41 +139,15 @@
                autocomplete="off">
     </div>
 
-    <!-- Filters Right -->
-    <div class="admin-filters skills-filter-group">
-
-        <button type="button"
-                class="admin-filter-btn active"
-                data-filter="all">
-            All Skills
-        </button>
-
-        <button type="button"
-                class="admin-filter-btn"
-                data-filter="active">
-            Active
-        </button>
-
-        <button type="button"
-                class="admin-filter-btn"
-                data-filter="archived">
-            Archived
-        </button>
-
-        <button type="button"
-                class="admin-filter-btn"
-                data-filter="beginner">
-            Beginner
-        </button>
-
-        <button type="button"
-                class="admin-filter-btn"
-                data-filter="advanced">
-            Advanced
-        </button>
-
-    </div>
-
+    <label class="skills-toolbar-filter" for="skillsDirectoryFilter">@(Context.Request.Query["lang"] == "ar" ? "الحالة أو المستوى" : "Status or level")
+        <select class="form-input" id="skillsDirectoryFilter">
+            <option value="all">All Skills</option>
+            <option value="active">Active</option>
+            <option value="archived">Archived</option>
+            <option value="beginner">Beginner</option>
+            <option value="advanced">Advanced</option>
+        </select>
+    </label>
 </div>
 
                 <p class="wf-note">Archiving removes a skill from discovery and new learning activity. Saved paths, bookings, and historical records remain stored. Restored skills are drafts until explicitly published.</p>

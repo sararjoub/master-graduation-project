@@ -21,6 +21,7 @@
         @if (Context.Request.Path.StartsWithSegments("/Admin"))
         {
             <link rel="stylesheet" href="/Admin/admin-css/admin-management.css" asp-append-version="true">
+            <script src="/Admin/admin-js/admin-live-filters.js" asp-append-version="true" defer></script>
             <script src="/Admin/admin-js/admin-ar.js" asp-append-version="true"></script>
         }
         <style>.admin-account-link{display:flex!important;flex-direction:column;align-items:flex-start!important;gap:2px}.admin-account-email{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:#c7b9e3;font-size:10px;font-weight:400}.admin-sidebar-footer~.admin-sidebar-footer{display:none!important}</style>

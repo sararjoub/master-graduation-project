@@ -4,16 +4,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const empty = document.getElementById('skillsEmptyState');
     const table = document.getElementById('skillsTable');
     const showing = document.getElementById('skillsShowingText');
-    const filters = [...document.querySelectorAll('.admin-filter-btn')];
+    const filter = document.getElementById('skillsDirectoryFilter');
     const previous = document.getElementById('prevSkillsPage');
     const next = document.getElementById('nextSkillsPage');
     const pageInfo = document.getElementById('skillsPageInfo');
     const pageSize = 5;
-    let activeFilter = 'all';
     let currentPage = 1;
 
     function filteredRows() {
         const query = (search?.value || '').trim().toLowerCase();
+        const activeFilter = filter?.value ?? 'all';
         return rows.filter(row => {
             const matchesSearch = !query || row.textContent.toLowerCase().includes(query);
             const matchesFilter = activeFilter === 'all' ||
@@ -44,13 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     search?.addEventListener('input', () => { currentPage = 1; applyFilters(); });
-    filters.forEach(button => button.addEventListener('click', () => {
-        filters.forEach(item => item.classList.remove('active'));
-        button.classList.add('active');
-        activeFilter = button.dataset.filter;
-        currentPage = 1;
-        applyFilters();
-    }));
+    filter?.addEventListener('change', () => { currentPage = 1; applyFilters(); });
 
     previous?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; applyFilters(); } });
     next?.addEventListener('click', () => { const pages = Math.max(1, Math.ceil(filteredRows().length / pageSize)); if (currentPage < pages) { currentPage++; applyFilters(); } });

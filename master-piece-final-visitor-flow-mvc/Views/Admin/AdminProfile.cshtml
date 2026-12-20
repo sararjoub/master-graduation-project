@@ -1,22 +1,60 @@
 @model AdminProfileViewModel
-@{ var ar = Context.Request.Query["lang"] == "ar"; }
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    var name = string.IsNullOrWhiteSpace(Model.Name) ? T("Administrator", "مدير النظام") : Model.Name;
+    var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2).Select(word => char.ToUpperInvariant(word[0])));
+}
 @section Head {
-    <title>Admin account | Skills Swap</title>
+    <title data-title-ar="حساب الإدارة | Skills Swap">Admin account | Skills Swap</title>
     <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
 }
 <div class="admin-layout">
     <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
-    <main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
-
-        <div class="wf-admin-content">
-            <header class="wf-header"><h1>@(ar ? "حساب الإدارة" : "Admin account")</h1></header>
-            <section class="wf-card">
-                <h2 dir="auto">@(string.IsNullOrWhiteSpace(Model.Name) ? Model.Email : Model.Name)</h2>
-                <p><span class="wf-badge">@(ar ? "مدير النظام" : "Administrator")</span></p>
-                <p dir="auto">@Model.Email</p>
-                @if (!string.IsNullOrWhiteSpace(Model.Location)) { <p dir="auto">@Model.Location</p> }
-                @if (!string.IsNullOrWhiteSpace(Model.Bio)) { <p dir="auto">@Model.Bio</p> }
+    <main class="admin-main">
+        <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+        <div class="wf-admin-content admin-workspace admin-profile-page" data-no-translate>
+            <header class="admin-page-intro"><h1>@T("Admin account", "حساب الإدارة")</h1></header>
+            <section class="admin-surface admin-profile-identity" aria-labelledby="admin-profile-name">
+                <span class="admin-profile-avatar" aria-hidden="true">@initials</span>
+                <div>
+                    <h2 id="admin-profile-name"><bdi>@name</bdi></h2>
+                    <span class="admin-badge">@T("Administrator", "مدير النظام")</span>
+                </div>
             </section>
+            <div class="admin-content-grid">
+                <section class="admin-surface" aria-labelledby="admin-account-details">
+                    <h2 id="admin-account-details">@T("Account details", "تفاصيل الحساب")</h2>
+                    <dl class="admin-profile-details">
+                        <div><dt>@T("Email address", "البريد الإلكتروني")</dt>
+                            <dd><bdi>@(string.IsNullOrWhiteSpace(Model.Email) ? T("Not provided", "غير مضاف") : Model.Email)</bdi></dd></div>
+                        <div><dt>@T("Location", "الموقع")</dt>
+                            <dd dir="auto">@(string.IsNullOrWhiteSpace(Model.Location) ? T("Not provided", "غير مضاف") : Model.Location)</dd></div>
+                        @if (!string.IsNullOrWhiteSpace(Model.Bio))
+                        {
+                            <div><dt>@T("About", "نبذة")</dt><dd dir="auto">@Model.Bio</dd></div>
+                        }
+                    </dl>
+                </section>
+                <section class="admin-surface" aria-labelledby="admin-account-links">
+                    <h2 id="admin-account-links">@T("Workspace shortcuts", "اختصارات الإدارة")</h2>
+                    <ul class="admin-profile-links">
+                        @foreach (var (slug, icon, label) in new[] {
+                            ("dashboard", "dashboard", T("Dashboard", "لوحة التحكم")),
+                            ("manage-users", "users", T("Members", "الأعضاء")),
+                            ("expert-applications", "badge", T("Expert applications", "طلبات الخبراء")) })
+                        {
+                            <li>
+                                <a href="/Admin/admin-html/@(slug).html">
+                                    <partial name="_AdminIcon" model="icon" />
+                                    <span>@label</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            </div>
         </div>
     </main>
 </div>

@@ -460,3 +460,16 @@ body:has(dialog[open]:not(.ss-ai-panel)) .ss-ai-chatbot .ss-ai-hint { visibility
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: .4rem;
 }
+
+.ss-ai-chatbot .ss-ai-notice {
+    display: block;
+    margin-block-start: .45rem;
+    padding-inline-start: .55rem;
+    border-inline-start: 2px solid var(--ss-ai-accent);
+    font-size: .78rem;
+    line-height: 1.45;
+}
+
+.ss-ai-chatbot .ss-ai-category-results a {
+    overflow-wrap: anywhere;
+}

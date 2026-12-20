@@ -22,6 +22,8 @@ function initialize(root) {
     const messages = [];
     const history = [];
     let pending;
+    let context = null;
+    let lastLanguage;
     let selected;
     let draft = '';
     const strings = {
@@ -33,7 +35,14 @@ function initialize(root) {
             intro: 'Explore Skills Swap, find people to learn with, and choose your next skill.',
             hintTitle: 'Need a little help?', hintText: 'Ask Skills Swap AI', dismissHint: 'Dismiss assistant hint',
             suggestions: 'How can I help you today?', preview: 'Messages are sent to Google Gemini. Do not enter personal information or passwords.',
-            assistant: 'Skills Swap AI', user: 'You',
+            assistant: 'Skills Swap AI', user: 'You', loading: 'Checking your question…',
+            notices: {
+                quota: 'Gemini has reached its free quota. Showing verified information.',
+                configuration: 'Gemini is unavailable. Showing verified information.',
+                timeout: 'Gemini took too long. Showing verified information.',
+                unavailable: 'Gemini is temporarily unavailable. Showing verified information.',
+                'data-unavailable': 'Live catalogue or account information is temporarily unavailable.'
+            },
             work: 'How does Skills Swap work?', skill: 'Help me find a skill to learn.',
             expert: 'How can I find a verified expert?', plus: 'What are the Plus membership benefits?',
             errors: {
@@ -72,7 +81,14 @@ function initialize(root) {
             intro: 'تعرّف على Skills Swap، واعثر على أشخاص تتعلّم معهم، واختر مهارتك التالية.',
             hintTitle: 'بحاجة إلى بعض المساعدة؟', hintText: 'اسأل مساعد Skills Swap', dismissHint: 'إخفاء تلميح المساعد',
             suggestions: 'كيف أساعدك اليوم؟', preview: 'تُرسل الرسائل إلى Google Gemini. لا تدخل معلومات شخصية أو كلمات مرور.',
-            assistant: 'مساعد Skills Swap', user: 'أنت',
+            assistant: 'مساعد Skills Swap', user: 'أنت', loading: 'جاري التحقق من سؤالك…',
+            notices: {
+                quota: 'تم الوصول إلى حصة Gemini المجانية. نعرض لك المعلومات التي أمكن التحقق منها.',
+                configuration: 'Gemini غير متاح. نعرض لك المعلومات التي أمكن التحقق منها.',
+                timeout: 'تأخر رد Gemini. نعرض لك المعلومات التي أمكن التحقق منها.',
+                unavailable: 'Gemini غير متاح مؤقتًا. نعرض لك المعلومات التي أمكن التحقق منها.',
+                'data-unavailable': 'تعذّر جلب أحدث بيانات الدليل أو الحساب مؤقتًا.'
+            },
             work: 'كيف تعمل Skills Swap؟', skill: 'ساعدني في اختيار مهارة أتعلّمها.',
             expert: 'كيف أجد خبيرًا معتمدًا؟', plus: 'ما مزايا عضوية Plus؟',
             errors: {
@@ -107,6 +123,16 @@ function initialize(root) {
 
     const language = () => document.documentElement.lang.toLowerCase().startsWith('ar') ? 'ar' : 'en';
     const current = () => strings[language()];
+    function messageLanguage(text, fallback) {
+        const letters = Array.from(text).filter(character => /\p{L}/u.test(character));
+        const arabic = letters.filter(character => /[\u0600-\u08ff\ufb50-\ufeff]/u.test(character)).length;
+        const latin = (text.match(/[a-z]/gi) || []).length;
+        return arabic >= 2 && (/[\u0600-\u08ff\ufb50-\ufeff]/u.test(letters[0]) || arabic * 2 >= latin)
+            ? 'ar' : latin >= 2 ? 'en' : arabic > 0 ? 'ar' : fallback;
+    }
+    function safeSlug(slug) {
+        return typeof slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+    }
     const routes = {
         home: '/home', about: '/about', catalogue: '/categories', register: '/signup',
         login: '/login', help: '/help', plans: '/pricing', contact: '/contact', forgot: '/forgot-password',
@@ -125,7 +151,8 @@ function initialize(root) {
     }
 
     function bubble(message) {
-        const copy = current();
+        const locale = message.language || language();
+        const copy = strings[locale];
         const assistant = message.type === 'assistant';
         const row = element('div', assistant ? 'ss-ai-row ss-ai-row-assistant' : 'ss-ai-row ss-ai-row-user');
         if (assistant) {
@@ -134,12 +161,29 @@ function initialize(root) {
         }
 
         const card = element('div', 'ss-ai-bubble');
+        card.lang = locale;
+        card.dir = locale === 'ar' ? 'rtl' : 'ltr';
         card.append(element('span', assistant ? 'ss-ai-speaker' : 'ss-ai-sr-only', assistant ? copy.assistant : copy.user));
         const paragraph = element('p', null, message.error ? (copy.errors[message.error] || copy.errors.unavailable) : message.text);
-        paragraph.dir = 'auto';
+        paragraph.dir = locale === 'ar' ? 'rtl' : 'ltr';
         card.append(paragraph);
+        if (message.notice && Object.hasOwn(copy.notices, message.notice))
+            card.append(element('small', 'ss-ai-notice', copy.notices[message.notice]));
+        if (message.categories?.length) {
+            const list = element('ol', 'ss-ai-category-results');
+            for (const group of message.categories) {
+                if (!safeSlug(group?.slug) || typeof group.name !== 'string') continue;
+                const item = element('li');
+                const link = element('a', 'ss-ai-result-title', group.name);
+                const route = group.subcategory === true ? '/sub-category' : '/category-overview';
+                link.href = route + '?' + new URLSearchParams({ slug: group.slug });
+                item.append(link);
+                list.append(item);
+            }
+            if (list.childElementCount) card.append(list);
+        }
         for (const skill of message.skills || []) {
-            if (typeof skill?.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(skill.slug) ||
+            if (!safeSlug(skill?.slug) ||
                 typeof skill.name !== 'string') continue;
             const item = element('div', 'ss-ai-result');
             const title = element('a', 'ss-ai-result-title', skill.name);
@@ -156,7 +200,7 @@ function initialize(root) {
             }
             card.append(item);
         }
-        if (message.plan) card.append(planComparison(message.plan, copy.cards));
+        if (message.plan) card.append(planComparison(message.plan, copy.cards, locale));
         for (const key of message.links || []) {
             if (!Object.hasOwn(routes, key)) continue;
             const link = element('a', 'ss-ai-answer-link', copy.links[key]);
@@ -167,13 +211,13 @@ function initialize(root) {
         return row;
     }
 
-    function planComparison(plan, copy) {
+    function planComparison(plan, copy, locale) {
         const compare = element('div', 'ss-ai-plan-comparison');
         const basic = element('div', 'ss-ai-result');
         basic.append(element('strong', null, copy.basic), element('small', 'ss-ai-result-meta', copy.basicBenefits));
         const plus = element('div', 'ss-ai-result');
-        const currency = new Intl.NumberFormat(language(), { style: 'currency', currency: plan.currency });
-        const number = new Intl.NumberFormat(language());
+        const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: plan.currency });
+        const number = new Intl.NumberFormat(locale);
         plus.append(element('strong', null, copy.plusTitle));
         for (const [amount, term] of [[plan.monthly, copy.monthly], [plan.yearly, copy.yearly]]) {
             plus.append(element('small', 'ss-ai-result-meta', `${currency.format(amount)} · ${term}`));
@@ -226,15 +270,23 @@ function initialize(root) {
     async function submit(text, key) {
         if (pending || (!text && !key)) return;
         const question = key ? current()[key] : text;
+        const requestedLanguage = messageLanguage(question, lastLanguage || language());
+        lastLanguage = requestedLanguage;
         selected = key;
         for (const button of choices) button.setAttribute('aria-pressed', String(button.dataset.aiQuestion === selected));
         welcome.hidden = true;
         suggestions.hidden = true;
         if (key) input.focus({ preventScroll: true });
-        addMessage({ type: 'user', text: question });
+        addMessage({ type: 'user', text: question, language: requestedLanguage });
         input.value = '';
         draft = '';
         typing.hidden = false;
+        typing.lang = requestedLanguage;
+        typing.dir = requestedLanguage === 'ar' ? 'rtl' : 'ltr';
+        typing.setAttribute('aria-hidden', 'false');
+        typing.setAttribute('role', 'status');
+        typing.setAttribute('aria-label', strings[requestedLanguage].loading);
+        typing.title = strings[requestedLanguage].loading;
         const request = new AbortController();
         pending = request;
         composerState();
@@ -248,28 +300,35 @@ function initialize(root) {
                     'Content-Type': 'application/json',
                     'RequestVerificationToken': form.elements.__RequestVerificationToken.value
                 },
-                body: JSON.stringify({ message: question, language: language(), history }),
+                body: JSON.stringify({ message: question, language: requestedLanguage, history, context }),
                 signal: request.signal
             });
             const result = await response.json().catch(() => null);
             if (pending !== request) return;
+            const replyLanguage = result?.language === 'ar' || result?.language === 'en' ? result.language : requestedLanguage;
             if (!response.ok || typeof result?.text !== 'string') {
-                addMessage({ type: 'assistant', error: result?.error || (response.status === 429 ? 'rate' : 'unavailable') });
+                addMessage({ type: 'assistant', language: replyLanguage,
+                    error: result?.error || (response.status === 429 ? 'rate' : 'unavailable') });
                 return;
             }
 
             const links = Array.isArray(result.links) ? result.links.slice(0, 2) : [];
-            const skills = Array.isArray(result.skills) ? result.skills.slice(0, 3) : [];
+            const skills = Array.isArray(result.skills) ? result.skills.slice(0, 8) : [];
+            const categories = Array.isArray(result.categories) ? result.categories.slice(0, 8) : [];
             const plan = result.plan?.currency === 'USD' &&
                 [result.plan.monthly, result.plan.yearly, result.plan.monthlyCredits, result.plan.sessionMinutes]
                     .every(value => Number.isFinite(value) && value >= 0) ? result.plan : null;
-            addMessage({ type: 'assistant', text: result.text, links, skills, plan });
+            addMessage({ type: 'assistant', language: replyLanguage, text: result.text,
+                notice: result.notice, links, skills, categories, plan });
+            if (result.localOnly) return;
+            if (result.context && typeof result.context === 'object') context = result.context;
             const skillContext = skills.map(skill => skill.name).filter(name => typeof name === 'string').join(', ');
             const replyContext = skillContext ? `${result.text}\n${skillContext}`.slice(0, 2400) : result.text;
             history.push({ role: 'user', text: question }, { role: 'assistant', text: replyContext });
             if (history.length > 6) history.splice(0, 2);
         } catch {
-            if (pending === request && !request.signal.aborted) addMessage({ type: 'assistant', error: 'offline' });
+            if (pending === request && !request.signal.aborted)
+                addMessage({ type: 'assistant', error: 'offline', language: requestedLanguage });
         } finally {
             if (pending === request) {
                 pending = undefined;
@@ -335,6 +394,8 @@ function initialize(root) {
     find('[data-ai-action="reset"]').addEventListener('click', () => {
         pending?.abort();
         history.length = 0;
+        context = null;
+        lastLanguage = undefined;
         pending = undefined;
         selected = undefined;
         messages.length = 0;

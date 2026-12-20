@@ -55,6 +55,7 @@
                 <div class="navbar-user" id="userMenu">
                 <button class="navbar-avatar" id="avatarBtn">
                     <span>@navigationInitials</span>
+                    <partial name="_ProfileMembership" model='@("avatar-badge")' />
                 </button>
                 
                 <!-- القائمة المنسدلة -->
@@ -91,7 +92,7 @@
                     
                     <div class="dropdown-divider"></div>
                     
-                    <button class="dropdown-item dropdown-logout" id="logoutBtn">
+                    <button type="submit" form="siteLogoutForm" class="dropdown-item dropdown-logout" id="logoutBtn">
                         <span class="dropdown-icon">🚪</span>
                         Logout
                     </button>

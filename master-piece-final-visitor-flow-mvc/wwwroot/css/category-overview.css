@@ -1,2 +1,6 @@
 @import url("categories.css");
 @import url("workflow-ui.css");
+
+.category-overview-back {
+    margin-block-start: 1.5rem;
+}

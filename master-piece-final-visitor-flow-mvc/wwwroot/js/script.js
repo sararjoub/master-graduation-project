@@ -1,62 +1,54 @@
-/* HERO VIDEO FADE LOOP (اختياري)  */
+/* Hero playback controls */
 document.addEventListener('DOMContentLoaded', () => {
-    let video = document.querySelector('.hero-bg-video');
-    if (!video) return;
+    const hero = document.getElementById('home');
+    if (!hero) return;
 
-    let rafId = null;
-    let isFadingOut = false;
+    const fitHeroToViewport = () => {
+        const top = Math.max(0, Math.floor(hero.getBoundingClientRect().top + window.scrollY));
+        hero.style.setProperty('--hero-top', top + 'px');
+    };
+    fitHeroToViewport();
+    window.addEventListener('resize', fitHeroToViewport);
+    const navbar = document.querySelector('.navbar');
+    if (navbar && typeof ResizeObserver === 'function') {
+        new ResizeObserver(fitHeroToViewport).observe(navbar);
+    }
 
-    /**
-    / * دالة التلاشي باستخدام requestAnimationFrame*/
-     
-    let fadeTo = (targetOpacity, duration = 600) => {
-        if (rafId) cancelAnimationFrame(rafId);
 
-        let startOpacity = parseFloat(video.style.opacity || '1');
-        let startTime = performance.now();
+    const video = hero?.querySelector('.hero-bg-video');
+    const controls = hero?.querySelector('.hero-video-controls');
+    if (!video || !controls) return;
 
-        let animate = (currentTime) => {
-            let elapsed = currentTime - startTime;
-            let progress = Math.min(elapsed / duration, 1);
-            let currentOpacity = startOpacity + (targetOpacity - startOpacity) * progress;
-            
-            video.style.opacity = currentOpacity.toString();
+    const playButton = controls.querySelector('[data-hero-play]');
+    const soundButton = controls.querySelector('[data-hero-sound]');
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const root = document.documentElement;
 
-            if (progress < 1) {
-                rafId = requestAnimationFrame(animate);
-            }
-        };
-
-        rafId = requestAnimationFrame(animate);
+    const updateControls = () => {
+        const arabic = root.lang.toLowerCase().startsWith('ar');
+        playButton.textContent = video.paused ? (arabic ? 'تشغيل' : 'Play') : (arabic ? 'إيقاف مؤقت' : 'Pause');
+        soundButton.textContent = video.muted ? (arabic ? 'تشغيل الصوت' : 'Unmute') : (arabic ? 'كتم الصوت' : 'Mute');
+    };
+    const showNativeControls = () => {
+        video.controls = true;
+        controls.hidden = true;
     };
 
-    // إزالة loop لأننا سنتحكم بالتكرار يدوياً
-    video.removeAttribute('loop');
-
-    // عند اقتراب النهاية: تلاشي للاختفاء
-    video.addEventListener('timeupdate', () => {
-        if (video.duration && video.duration - video.currentTime <= 0.6 && !isFadingOut) {
-            isFadingOut = true;
-            fadeTo(0, 600);
-        }
+    video.muted = true;
+    video.controls = false;
+    controls.hidden = false;
+    playButton.addEventListener('click', () => {
+        if (video.paused) video.play().catch(showNativeControls);
+        else video.pause();
     });
-
-    // عند انتهاء الفيديو: إعادة التشغيل + تلاشي للظهور
-    video.addEventListener('ended', () => {
-        video.style.opacity = '0';
-        
-        setTimeout(() => {
-            video.currentTime = 0;
-            video.play().catch(err => console.log('Replay error:', err));
-            fadeTo(1, 600);
-            isFadingOut = false;
-        }, 150);
+    soundButton.addEventListener('click', () => { video.muted = !video.muted; });
+    for (const event of ['play', 'pause', 'volumechange']) video.addEventListener(event, updateControls);
+    motion.addEventListener('change', event => {
+        if (event.matches) video.pause();
     });
-
-    // في حال كان الفيديو جاهزاً مسبقاً
-    if (video.readyState >= 3) {
-        video.style.opacity = '1';
-    }
+    new MutationObserver(updateControls).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    updateControls();
+    if (!motion.matches) video.play().catch(updateControls);
 });
 
 /* 2. SCROLL REVEAL ANIMATIONS  */

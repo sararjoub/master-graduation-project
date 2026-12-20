@@ -46,20 +46,20 @@
             </nav>
             <section class="admin-surface">
                 <h2>@sections.Single(x => x.Item1 == Model.Kind).Item2</h2>
-                <form class="admin-filter-grid" asp-action="Index" method="get">
+                <form data-admin-live-filter class="admin-filter-grid" asp-action="Index" method="get">
                     <input type="hidden" name="kind" value="@Model.Kind">
                     <input type="hidden" name="lang" value="@Context.Request.Query["lang"]">
                     <input type="hidden" name="theme" value="@Context.Request.Query["theme"]">
-                    <label>@T("Search by ID, participant or skill", "ابحث بالرقم أو اسم المشارك أو المهارة")
+                    <label class="admin-filter-field admin-filter-search">@T("Search by ID, participant or skill", "ابحث بالرقم أو اسم المشارك أو المهارة")
                         <input class="form-input" name="search" value="@Model.Search" maxlength="120" type="search" />
                     </label>
-                    <label>@T("Status", "الحالة")
+                    <label class="admin-filter-field">@T("Status", "الحالة")
                         <select class="form-input" name="status"><option value="">@T("All statuses", "جميع الحالات")</option>
                             @foreach (var state in states) { <option value="@state" selected="@(Model.Status == state)">@Label(state)</option> }
                         </select>
                     </label>
-                    <button class="admin-btn admin-btn-primary" type="submit">@T("Filter", "تصفية")</button>
-                </form>
+                    <button class="admin-btn admin-btn-primary" type="submit" data-admin-filter-submit>@T("Filter", "تصفية")</button>
+                </form><div data-admin-live-results>
                 @if (Model.Rows.Count == 0)
                 {
                     <p class="admin-empty-copy">@T("No records match these filters.", "لا توجد سجلات مطابقة للفلاتر.")</p>
@@ -78,7 +78,7 @@
                         </table>
                     </div>
                 }
-                <partial name="_AdminPagination" model="Model.Page" />
+                <partial name="_AdminPagination" model="Model.Page" /></div>
             </section>
         </div>
     </main>

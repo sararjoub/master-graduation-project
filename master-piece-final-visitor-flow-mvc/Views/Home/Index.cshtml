@@ -3,7 +3,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Skills Swap - Exchange Skills, Learn Together</title>
     <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/home.css">
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true">
     <!-- استيراد خط Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
@@ -49,18 +49,17 @@
    <!-- Hero Section -->
 <section class="hero" id="home">
 
-    <video 
-        class="hero-bg-video"
-        autoplay 
-        loop 
-        muted 
-        playsinline
-        preload="auto"
-        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4"
-    ></video>
-
-    <!-- طبقة تعتيم فوق الفيديو -->
-    <div class="hero-overlay"></div>
+    <div class="hero-media">
+        <video class="hero-bg-video" controls loop muted playsinline preload="metadata"
+               src="@Url.Content("~/assests/hero-overview.mp4")"
+               poster="@Url.Content("~/assests/hero-overview-poster.jpg")"
+               aria-label="How It Works"></video>
+        <div class="hero-overlay" aria-hidden="true"></div>
+        <div class="hero-video-controls" hidden>
+            <button class="hero-video-button" type="button" data-hero-play></button>
+            <button class="hero-video-button" type="button" data-hero-sound></button>
+        </div>
+    </div>
 
     <div class="container hero-container">
         <div class="hero-content">
@@ -383,7 +382,7 @@
 </div>
 
 
-<script src="js/script.js"></script>
+<script src="~/js/script.js" asp-append-version="true"></script>
 
 <script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
 <script src="js/home-carousel.js"></script>

@@ -51,8 +51,8 @@ public sealed class ExpertMemberWorkflow(ApplicationDbContext db, ExpertApplicat
                 "The PDF is incomplete." or
                 "The PDF is encrypted or exceeds the supported page count." or
                 "The PDF is too complex." or
-                "The PDF contains active content." or
                 "The PDF cannot be read or is unsupported." => ex.Message,
+                "The PDF contains active content." => "This PDF contains interactive content that is not allowed. Export a static PDF and select the files again.",
                 _ => "Check that all selected files are valid PDFs."
             };
             return new(ExpertWriteStatus.Invalid, ValidationMessage: message);

@@ -15,7 +15,13 @@ public enum ChatbotViewer { Visitor, ProfileSetup, Basic, Plus, Restricted, Unkn
 
 public sealed record ChatbotGrounding(
     ChatbotViewer Viewer, string Evidence, ChatbotPlanCard? Plan, IReadOnlyDictionary<string, ChatbotSkillCard> Skills,
-    string[] Links);
+    string[] Links)
+{
+    public ChatbotResult? Direct { get; init; }
+    public ChatbotResult? Fallback { get; init; }
+    public ChatbotTextContext? Context { get; init; }
+    public bool AllowSkillCards { get; init; } = true;
+}
 
 public sealed partial class ChatbotPlatformKnowledge(
     ApplicationDbContext db, PlusEntitlement entitlement, SubscriptionPayments subscriptions,
@@ -85,36 +91,6 @@ public sealed partial class ChatbotPlatformKnowledge(
         Text and Live Voice run on Gemini separately from Academic Path. Live Voice is only visible in the local
         environment when enabled and authorized; it needs microphone permission and an explicit start.
         """;
-
-    public async Task<ChatbotGrounding> ForTextAsync(HttpRequest request, ChatbotRequest question, string language,
-        CancellationToken ct)
-    {
-        var viewer = await ViewerAsync(request.HttpContext.User, ct);
-        if (viewer == ChatbotViewer.Restricted)
-            return new(viewer, "", null, new Dictionary<string, ChatbotSkillCard>(), []);
-
-        var catalogue = await CatalogueAsync(ct);
-        var plan = await PlanAsync(ct);
-        var recent = (question.History ?? []).Reverse().Select(turn => turn?.Text).OfType<string>().ToArray();
-        var candidates = SelectSkills(catalogue.Rows, question.Message!, recent);
-        var cards = candidates.Select((row, index) => (Key: $"s{index + 1}", Card: Card(row, language)))
-            .ToDictionary(x => x.Key, x => x.Card);
-        var links = Links(viewer);
-        var evidence = JsonSerializer.Serialize(new
-        {
-            facts = Settings(request, viewer, plan),
-            catalogue = CatalogueStatus(catalogue),
-            categories = catalogue.Groups,
-            skillResultsAre = "Relevant candidates or examples only, not an exhaustive result.",
-            skills = cards.Select(pair => new
-            {
-                key = pair.Key, pair.Value.Name, pair.Value.Category, pair.Value.Description,
-                pair.Value.Level, pair.Value.RequiresPlus
-            }),
-            links
-        }, Json);
-        return new(viewer, evidence, plan, cards, links);
-    }
 
     public async Task<string> ForLiveAsync(HttpRequest request, CancellationToken ct)
     {

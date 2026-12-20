@@ -91,7 +91,12 @@ public sealed class ChatbotPlatformKnowledgeTests
     public async Task Mocked_Gemini_selects_only_server_verified_actions_cards_and_offer(
         string message, string uiLanguage, string expectedLanguage)
     {
-        using var handler = new ProviderHandler("""{"text":"Review the suggested option.","links":["https://unsafe.test","dashboard","catalogue"],"skills":["s2","s1"],"showPlan":true}""");
+        var responseText = expectedLanguage == "ar" ? "أكيد، شوف الخيار المناسب من القائمة." : "Review the suggested option.";
+        using var handler = new ProviderHandler(JsonSerializer.Serialize(new
+        {
+            text = responseText, links = new[] { "https://unsafe.test", "dashboard", "catalogue" },
+            skills = new[] { "s2", "s1" }, showPlan = true
+        }));
         using var service = Service(handler);
         var card = new ChatbotSkillCard("HTML", "Front End", null, "html", "Beginner", false);
         var plan = new ChatbotPlanCard(12, 120, "USD", 4, 40);
@@ -101,6 +106,7 @@ public sealed class ChatbotPlatformKnowledgeTests
             return Task.FromResult(new ChatbotGrounding(ChatbotViewer.Visitor, "fixture evidence", plan,
                 new Dictionary<string, ChatbotSkillCard> { ["s1"] = card }, ["catalogue"]));
         }, default);
+        Assert.Equal(expectedLanguage, result.Language);
         Assert.Equal("catalogue", Assert.Single(result.Links!));
         Assert.Equal(card, Assert.Single(result.Skills!));
         Assert.Equal(plan, result.Plan);
@@ -122,6 +128,94 @@ public sealed class ChatbotPlatformKnowledgeTests
         Assert.Equal("sensitive", rejected.Error);
         Assert.Null(handler.Payload);
         Assert.Equal(expected, (await service.ReplyAsync(new("What is Plus?", "en", []), Ground, default)).Error);
+    }
+
+    [Fact]
+    public async Task Catalogue_count_and_ordinal_follow_up_use_current_database_scope()
+    {
+        await using var db = NewDatabase();
+        await SeedAsync(db);
+        db.Categories.Add(new() { NameEn = "Art", NameAr = "الفن", Slug = "art" });
+        db.Categories.Add(new() { NameEn = "Unlisted", NameAr = "مخفية", Slug = "unlisted", IsActive = false });
+        await db.SaveChangesAsync();
+        var knowledge = Knowledge(db);
+        var http = Request();
+        var list = (await knowledge.ForTextAsync(http, new("شو الكاتيجوري الموجودة عندكم؟", "en", []), "ar", default)).Direct!;
+        Assert.Equal(new[] { "art", "technology" }, list.Categories!.Select(group => group.Slug));
+        var category = (await knowledge.ForTextAsync(http,
+            new("احكيلي أكثر عن الكاتيجوري الثانية", "en", [], list.Context), "ar", default)).Direct!;
+        Assert.Equal("technology", category.Context!.Category);
+        Assert.Equal("تطوير الويب", Assert.Single(category.Categories!).Name);
+        var skills = await knowledge.ForTextAsync(http,
+            new("شو المهارات الموجودة فيها؟", "en", [], category.Context), "ar", default);
+        Assert.Equal("html", Assert.Single(skills.Skills.Values).Slug);
+        var count = (await knowledge.ForTextAsync(http, new("How many published skills?", "ar", []), "en", default)).Direct!;
+        Assert.Equal("Published skills — 1 total.", count.Text);
+        var arabicCount = (await knowledge.ForTextAsync(http, new("كم عدد المهارات الموجودة عندكم؟", "en", []),
+            "ar", default)).Direct!;
+        Assert.Equal("المهارات المنشورة — العدد 1.", arabicCount.Text);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, "quota", 1)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "unavailable", 2)]
+    [InlineData(HttpStatusCode.OK, "unavailable", 1)]
+    public async Task Provider_failures_return_localized_verified_facts_and_keep_retries_bounded(
+        HttpStatusCode status, string notice, int attempts)
+    {
+        using var handler = new ProviderHandler("non-json provider result", status);
+        using var service = Service(handler);
+        var plan = new ChatbotPlanCard(17.50m, 165, "USD", 6, 45);
+        var result = await service.ReplyAsync(new("كم سعر العضوية؟", "en", []), (_, _, _) =>
+            Task.FromResult(new ChatbotGrounding(ChatbotViewer.Visitor, "", plan,
+                new Dictionary<string, ChatbotSkillCard>(), ["plans"])
+            {
+                Fallback = new("هذا العرض الحالي.", ["plans"], Plan: plan)
+            }), default);
+        Assert.Null(result.Error);
+        Assert.Equal("ar", result.Language);
+        Assert.Equal(notice, result.Notice);
+        Assert.Equal(plan, result.Plan);
+        Assert.Equal(attempts, handler.Requests);
+    }
+
+    [Fact]
+    public async Task Arabic_card_can_translate_public_description_without_changing_the_source()
+    {
+        using var handler = new ProviderHandler("""
+            {"text":"هاي مهارة مناسبة للبدء.","skills":["s1"],"skillCopy":[{"key":"s1","description":"أساسيات بناء صفحات الويب."}]}
+            """);
+        using var service = Service(handler);
+        var source = new ChatbotSkillCard("HTML", "تطوير الويب", null, "html", "Beginner", false);
+        var result = await service.ReplyAsync(new("بدي أتعلم HTML", "en", []), (_, _, _) =>
+            Task.FromResult(new ChatbotGrounding(ChatbotViewer.Visitor, "public description in English", null,
+                new Dictionary<string, ChatbotSkillCard> { ["s1"] = source }, ["catalogue"])), default);
+        Assert.Equal("ar", result.Language);
+        Assert.Equal("أساسيات بناء صفحات الويب.", Assert.Single(result.Skills!).Description);
+        Assert.Null(source.Description);
+    }
+
+    [Fact]
+    public async Task A_platform_member_balance_is_processed_locally_without_a_provider_call()
+    {
+        await using var db = NewDatabase();
+        var member = new ApplicationUser
+        {
+            Id = Guid.NewGuid(), EmailConfirmed = true, IsProfileComplete = true, Status = AccountStatus.Active
+        };
+        db.Add(member);
+        await db.SaveChangesAsync();
+        var knowledge = Knowledge(db);
+        var request = Request(member.Id, "Member");
+        using var handler = new ProviderHandler("provider should not be called");
+        using var service = Service(handler);
+        var result = await service.ReplyAsync(new("كم رصيد عندي؟", "en", []),
+            (question, language, ct) => knowledge.ForTextAsync(request, question, language, ct), default);
+        Assert.True(result.LocalOnly);
+        Assert.Equal("ar", result.Language);
+        Assert.Contains("Basic", result.Text);
+        Assert.Equal("subscription", Assert.Single(result.Links!));
+        Assert.Equal(0, handler.Requests);
     }
 
     private static ApplicationDbContext NewDatabase() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -194,8 +288,10 @@ public sealed class ChatbotPlatformKnowledgeTests
     private sealed class ProviderHandler(string answer, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public string? Payload { get; private set; }
+        public int Requests { get; private set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            Requests++;
             Payload = await request.Content!.ReadAsStringAsync(ct);
             var response = JsonSerializer.Serialize(new { candidates = new[] { new
                 { content = new { parts = new[] { new { text = answer } } } } } });

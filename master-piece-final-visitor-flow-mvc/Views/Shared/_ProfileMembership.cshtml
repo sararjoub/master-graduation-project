@@ -2,11 +2,13 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService Authorization
 @inject SkillsSwap.Services.PlusEntitlement Entitlement
+@inject SkillsSwap.Services.DefenseDemoMode DefenseDemo
 @inject SkillsSwap.Services.ExpertEligibilityService ExpertEligibility
 @model string
 @{
     const string key = "ProfileMembershipPlus";
-    if (!Context.Items.ContainsKey(key) && User.IsInRole("Member") && !User.IsInRole("Admin") &&
+    var avatarBadge = Model == "avatar-badge";
+    if (!(avatarBadge && DefenseDemo.Enabled) && !Context.Items.ContainsKey(key) && User.IsInRole("Member") && !User.IsInRole("Admin") &&
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var memberId) &&
         (await Authorization.AuthorizeAsync(User, SkillsSwap.Security.SecurityPolicies.CompleteProfile)).Succeeded)
     {
@@ -15,7 +17,17 @@
 }
 @if (Context.Items[key] is bool plus)
 {
-    if (Model == "status")
+    if (avatarBadge)
+    {
+        if (plus && !DefenseDemo.Enabled)
+        {
+            <span class="navbar-plus-badge" title="Active Plus membership">
+                <span aria-hidden="true">★</span>
+                <span class="navbar-plus-label">Active Plus membership</span>
+            </span>
+        }
+    }
+    else if (Model == "status")
     {
         <span class="profile-membership-status">@(plus ? "Plus Member" : "Basic Member")</span>
     }
