@@ -28,31 +28,6 @@
         <div class="expert-actions"><a class="btn btn-outline" href="/subscription.html">Manage subscription</a>
             <a class="btn btn-outline" href="/my-skills.html#teach-skills">Manage Teach Skills</a></div>
     </section>
-    @if (ViewData["ExpertEarnings"] is SkillsSwap.Services.ExpertEarningsPage earnings)
-    {
-        <section class="wf-card expert-card" aria-labelledby="expert-earnings">
-            <h2 id="expert-earnings">Simulated expert earnings</h2>
-            <dl class="expert-workspace-facts">
-                <div><dt>Total earned</dt><dd>USD @earnings.Earned.ToString("0.00")</dd></div>
-                <div><dt>Pending earnings</dt><dd>USD @earnings.Pending.ToString("0.00")</dd></div>
-            </dl>
-            <h3>Recent earnings history</h3>
-            @if (earnings.History.Count == 0)
-            {
-                <p>Earnings will appear here after an expert session is booked.</p>
-            }
-            else
-            {
-                <ul class="wf-list">
-                    @foreach (var row in earnings.History)
-                    {
-                        <li><strong>@row.Skill</strong> @if (row.IsDemo) { <span class="wf-badge">Defense demo</span> } · <partial name="_ExpertLocalDate" model="row.StartsAt.UtcDateTime" />
-                            · USD @row.Amount.ToString("0.00") · <span class="wf-badge">@row.State</span></li>
-                    }
-                </ul>
-            }
-        </section>
-    }
     <section aria-labelledby="expert-skills"><h2 id="expert-skills">My Verified Skills</h2>
     @if (Model.Skills.Count == 0)
     {

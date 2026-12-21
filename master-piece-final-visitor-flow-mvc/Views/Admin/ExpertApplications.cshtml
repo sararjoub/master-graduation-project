@@ -12,12 +12,14 @@
 <div class="admin-layout"><partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
 <main class="admin-main"><partial name="~/Views/Admin/_AdminManagementHeader.cshtml" /><div class="wf-admin-content expert-admin admin-workspace">
 <header class="admin-page-intro"><h1>Expert applications</h1><p>Review professional qualifications by applicant and skill.</p></header>
-<section class="admin-kpi-grid expert-review-counts" aria-label="Application counts">
+<section class="analytics-kpis" aria-label="Application counts">
 @foreach (var (state, icon) in summaryStates)
 {
-    <a class="admin-kpi @(filter.Status == state ? "admin-kpi-current" : null)" asp-action="Index" asp-route-status="@state">
-        <span class="admin-kpi-icon"><partial name="_AdminIcon" model="icon" /></span>
-        <span><strong>@Model.Counts.GetValueOrDefault(state)</strong><span class="admin-kpi-label">@ExpertStatusText.Label(state)</span></span>
+    var tone = state == ExpertApplicationStatus.Approved ? "teal" : state == ExpertApplicationStatus.UnderReview ? "amber" : "blue";
+    var current = filter.Status == state;
+    <a class="analytics-kpi @tone @(current ? "analytics-kpi-current" : null)" aria-current="@(current ? "true" : null)"
+       asp-action="Index" asp-route-status="@state">
+        <partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Counts.GetValueOrDefault(state).ToString("N0"), ExpertStatusText.Label(state), icon, true))" />
     </a>
 }
 </section>

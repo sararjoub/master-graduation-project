@@ -38,7 +38,11 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
                 h.NewDurationMinutes, h.ChangedAtUtc)).ToList(),
         db.Reviews.Where(r => r.LearningSessionId == s.Id && r.ReviewerId == s.LearningRequest.LearnerId &&
                 r.ReviewedUserId == s.LearningRequest.TeacherId)
-            .Select(r => new SessionReviewRow(r.Rating, r.Comment, r.CreatedAtUtc)).FirstOrDefault(), s.MeetingProviderId, s.MeetingJoinUrl));
+            .Select(r => new SessionReviewRow(r.Rating, r.Comment, r.CreatedAtUtc)).FirstOrDefault(), s.MeetingProviderId, s.MeetingJoinUrl)
+        {
+            EndConfirmedByViewer = s.LearningRequest.TeacherId == Actor
+                ? s.TeacherCompletedAtUtc != null : s.LearnerCompletedAtUtc != null
+        });
 
     [HttpGet("/expert-workspace.html")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -100,6 +104,18 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
             View(new PeerSessionPage(row.RequestId, relationship.EndedAtUtc == null, 1, false, [row], clock.GetUtcNow()));
     }
 
+    [HttpGet("/sessions/{id:long}/review-readiness")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ReviewReadiness(long id, CancellationToken ct)
+    {
+        var state = await VisibleSessions.Where(s => s.Id == id && s.LearningRequest.LearnerId == Actor &&
+                s.LearnerCompletedAtUtc != null)
+            .Select(s => new { s.LearningRequestId, s.Status, s.CompletedAtUtc }).SingleOrDefaultAsync(ct);
+        if (state is null || await AuthorizedRelationshipAsync(state.LearningRequestId, ct) is null) return NotFound();
+        if (state.Status == SessionStatus.Completed && state.CompletedAtUtc is not null) return Ok();
+        return state.Status == SessionStatus.Scheduled ? NoContent() : NotFound();
+    }
+
     [HttpGet("/session-review.html")]
     public async Task<IActionResult> SessionReview(long id, CancellationToken ct)
     {
@@ -142,7 +158,7 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
         if (!PeerSessionService.IsAction(action))
             return BadRequest();
         if (await AuthorizedRelationshipAsync(requestId, ct) is null) return NotFound();
-        if (action is "reschedule" or "cancel" or "absence" or "withdraw-absence" or "review" &&
+        if (action is "reschedule" or "cancel" or "absence" or "withdraw-absence" or "confirm-end" or "review" &&
             !await VisibleSessions.AnyAsync(s => s.Id == sessionId && s.LearningRequestId == requestId, ct))
             return NotFound();
         string? error;
@@ -173,7 +189,7 @@ public class SessionsController(ApplicationDbContext db, IAuthorizationService a
             }
             TempData["PeerSessionFeedback"] = error;
         }
-        else TempData["PeerSessionFeedback"] = "Session changes saved.";
+        else if (action != "confirm-end") TempData["PeerSessionFeedback"] = "Session changes saved.";
         return sessionId.HasValue ? RedirectToAction(nameof(SessionDetails), new { id = sessionId })
             : RedirectToAction(nameof(Sessions), new { requestId });
     }

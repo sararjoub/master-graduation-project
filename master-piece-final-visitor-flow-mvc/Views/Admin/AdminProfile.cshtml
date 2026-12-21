@@ -5,6 +5,13 @@
     var name = string.IsNullOrWhiteSpace(Model.Name) ? T("Administrator", "مدير النظام") : Model.Name;
     var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Take(2).Select(word => char.ToUpperInvariant(word[0])));
+    var status = Model.Status switch
+    {
+        AccountStatus.Active => T("Active", "نشط"),
+        AccountStatus.Suspended => T("Suspended", "موقوف"),
+        AccountStatus.Closed => T("Closed", "مغلق"),
+        _ => Model.Status.ToString()
+    };
 }
 @section Head {
     <title data-title-ar="حساب الإدارة | Skills Swap">Admin account | Skills Swap</title>
@@ -15,25 +22,42 @@
     <main class="admin-main">
         <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
         <div class="wf-admin-content admin-workspace admin-profile-page" data-no-translate>
-            <header class="admin-page-intro"><h1>@T("Admin account", "حساب الإدارة")</h1></header>
-            <section class="admin-surface admin-profile-identity" aria-labelledby="admin-profile-name">
-                <span class="admin-profile-avatar" aria-hidden="true">@initials</span>
-                <div>
-                    <h2 id="admin-profile-name"><bdi>@name</bdi></h2>
-                    <span class="admin-badge">@T("Administrator", "مدير النظام")</span>
-                </div>
-            </section>
-            <div class="admin-content-grid">
-                <section class="admin-surface" aria-labelledby="admin-account-details">
-                    <h2 id="admin-account-details">@T("Account details", "تفاصيل الحساب")</h2>
+            <header class="admin-page-intro">
+                <h1>@T("Admin account", "حساب الإدارة")</h1>
+                <p>@T("View your account details and access the administration workspace.", "اطّلع على بيانات حسابك واختصارات مساحة الإدارة.")</p>
+            </header>
+            <div class="admin-profile-grid">
+                <section class="admin-surface admin-profile-card" aria-labelledby="admin-profile-name">
+                    <div class="admin-profile-identity">
+                        <span class="admin-profile-avatar" aria-hidden="true">@initials</span>
+                        <div>
+                            <h2 id="admin-profile-name"><bdi>@name</bdi></h2>
+                            <div class="admin-profile-badges">
+                                <span class="admin-badge admin-badge-primary">@T("Administrator", "مدير النظام")</span>
+                                <span class="admin-badge @(Model.Status == AccountStatus.Active ? "admin-badge-success" : "admin-badge-warning")">@status</span>
+                            </div>
+                        </div>
+                    </div>
                     <dl class="admin-profile-details">
-                        <div><dt>@T("Email address", "البريد الإلكتروني")</dt>
-                            <dd><bdi>@(string.IsNullOrWhiteSpace(Model.Email) ? T("Not provided", "غير مضاف") : Model.Email)</bdi></dd></div>
-                        <div><dt>@T("Location", "الموقع")</dt>
-                            <dd dir="auto">@(string.IsNullOrWhiteSpace(Model.Location) ? T("Not provided", "غير مضاف") : Model.Location)</dd></div>
+                        <div>
+                            <dt>@T("Email address", "البريد الإلكتروني")</dt>
+                            <dd><bdi>@(string.IsNullOrWhiteSpace(Model.Email) ? T("Not provided", "غير مضاف") : Model.Email)</bdi></dd>
+                        </div>
+                        <div>
+                            <dt>@T("Email verification", "تأكيد البريد")</dt>
+                            <dd>@(Model.EmailConfirmed ? T("Verified", "مؤكّد") : T("Unverified", "غير مؤكّد"))</dd>
+                        </div>
+                        <div>
+                            <dt>@T("Account created · Jordan time", "تاريخ إنشاء الحساب · توقيت الأردن")</dt>
+                            <dd><time datetime="@DateTime.SpecifyKind(Model.CreatedAtUtc, DateTimeKind.Utc).ToString("O")" dir="ltr">@JordanTime.Format(Model.CreatedAtUtc)</time></dd>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(Model.Location))
+                        {
+                            <div><dt>@T("Location", "الموقع")</dt><dd dir="auto">@Model.Location</dd></div>
+                        }
                         @if (!string.IsNullOrWhiteSpace(Model.Bio))
                         {
-                            <div><dt>@T("About", "نبذة")</dt><dd dir="auto">@Model.Bio</dd></div>
+                            <div class="admin-profile-bio"><dt>@T("About", "نبذة")</dt><dd dir="auto">@Model.Bio</dd></div>
                         }
                     </dl>
                 </section>
@@ -43,12 +67,14 @@
                         @foreach (var (slug, icon, label) in new[] {
                             ("dashboard", "dashboard", T("Dashboard", "لوحة التحكم")),
                             ("manage-users", "users", T("Members", "الأعضاء")),
+                            ("operations", "swap", T("Learning operations", "عمليات التعلّم")),
                             ("expert-applications", "badge", T("Expert applications", "طلبات الخبراء")) })
                         {
                             <li>
                                 <a href="/Admin/admin-html/@(slug).html">
                                     <partial name="_AdminIcon" model="icon" />
                                     <span>@label</span>
+                                    <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span>
                                 </a>
                             </li>
                         }

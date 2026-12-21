@@ -11,11 +11,11 @@
     {
         <form method="post" action="/meetings/@Model.Id">
             @Html.AntiForgeryToken()
-            <button class="btn btn-outline btn-sm" type="submit">@(Model.IsTeacher ? "Start Meeting" : "Join Meeting")</button>
+            <button class="btn btn-sm peer-meeting-button" type="submit">@(Model.IsTeacher ? "Start Meeting" : "Join Meeting")</button>
         </form>
     }
     else
     {
-        <small>@availability</small>
+        <small class="peer-meeting-availability">@availability</small>
     }
 }

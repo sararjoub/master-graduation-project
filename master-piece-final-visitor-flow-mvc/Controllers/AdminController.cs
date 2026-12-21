@@ -24,7 +24,7 @@ public class AdminController(ApplicationDbContext db) : Controller
     {
         var id = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var profile = await db.Users.AsNoTracking().Where(u => u.Id == id)
-            .Select(u => new AdminProfileViewModel(u.FullName, u.Email, u.Location, u.Bio)).SingleOrDefaultAsync(ct);
+            .Select(u => new AdminProfileViewModel(u.FullName, u.Email, u.Location, u.Bio, u.Status, u.EmailConfirmed, u.CreatedAtUtc)).SingleOrDefaultAsync(ct);
         return profile is null ? NotFound() : View(profile);
     }
 

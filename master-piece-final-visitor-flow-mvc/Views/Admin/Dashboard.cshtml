@@ -34,7 +34,6 @@
 @section Head {
     <title>Dashboard | Skills Swap</title>
     <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
-    <link rel="stylesheet" href="/Admin/admin-css/admin-dashboard-analytics.css" asp-append-version="true">
 }
 <div class="admin-layout">
     <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
@@ -52,14 +51,23 @@
                 @foreach (var (label, formatted, value, icon, tone, url) in cards)
                 {
                     <a class="analytics-kpi @tone" href="/Admin/admin-html/@url">
-                        <span class="analytics-kpi-top"><span class="analytics-kpi-icon"><partial name="_AdminIcon" model="icon" /></span>
-                            <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span></span>
-                        <span class="analytics-value" dir="ltr" aria-hidden="true" data-analytics-number="@value.ToString(CultureInfo.InvariantCulture)" data-decimals="@(tone == "amber" ? 2 : 0)">@formatted</span>
-                        <span class="analytics-sr-only">@formatted</span>
-                        <span class="analytics-kpi-name">@label</span>
+                        <partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(formatted, label, icon, true, value, tone == "amber" ? 2 : 0))" />
                     </a>
                 }
             </section>
+
+            @if (Model.PendingExpertApplications > 0)
+            {
+                <a class="admin-dashboard-notice" href="/Admin/admin-html/expert-applications.html?status=UnderReview">
+                    <span class="admin-dashboard-notice-icon"><partial name="_AdminIcon" model="@("badge")" /></span>
+                    <span class="admin-dashboard-notice-copy">
+                        <strong>@T("Expert applications awaiting review", "طلبات اعتماد خبراء بانتظار المراجعة")</strong>
+                        <span>@T("Review applications", "مراجعة الطلبات")</span>
+                    </span>
+                    <span class="admin-badge admin-badge-warning">@Model.PendingExpertApplications</span>
+                    <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span>
+                </a>
+            }
 
             <div class="analytics-grid analytics-primary">
                 <partial name="~/Views/Admin/_AdminTrend.cshtml" model="activity" />

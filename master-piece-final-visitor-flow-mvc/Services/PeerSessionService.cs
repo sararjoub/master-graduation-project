@@ -1,12 +1,14 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 using SkillsSwap.Data;
 using SkillsSwap.Models;
 
 namespace SkillsSwap.Services;
 
-public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clock)
+public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clock,
+    IOptions<VideoMeetingOptions>? meetingOptions = null)
 {
     public static bool Participant(LearningRequest request, Guid actor) =>
         actor != Guid.Empty && (request.LearnerId == actor || request.TeacherId == actor);
@@ -25,7 +27,7 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
 
     public static bool IsAction(string action) => action is
         "request" or "withdraw-request" or "schedule" or "reschedule" or "cancel" or
-        "absence" or "withdraw-absence" or "review" or "end";
+        "absence" or "withdraw-absence" or "confirm-end" or "review" or "end";
 
     public async Task<string?> ChangeAsync(long requestId, long? sessionId, long? itemId, Guid actor,
         string action, SessionScheduleInput input, CancellationToken ct)
@@ -49,12 +51,12 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
 
             var now = clock.GetUtcNow();
             var eligible = await EligibleParticipants(request).ToListAsync(ct);
-            if (!eligible.Contains(actor) || (eligible.Count != 2 && action is "request" or "schedule" or "reschedule"))
+            if (!eligible.Contains(actor) || (eligible.Count != 2 && action is "request" or "schedule" or "reschedule" or "confirm-end"))
                 return "The required participant accounts are unavailable.";
 
             var session = sessionId is long id ? await db.LearningSessions
                 .SingleOrDefaultAsync(s => s.Id == id && s.LearningRequestId == requestId, ct) : null;
-            if (action is "reschedule" or "cancel" or "absence" or "withdraw-absence" or "review")
+            if (action is "reschedule" or "cancel" or "absence" or "withdraw-absence" or "confirm-end" or "review")
             {
                 if (session is null) return "The session is unavailable.";
                 if (action is "reschedule" or "cancel" &&
@@ -159,6 +161,9 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
                 await ResolveAbsenceAsync(session.Id, SessionAbsenceRequestStatus.ResolvedByReschedule, actor, now, ct);
             session.StartsAt = start;
             session.DurationMinutes = input.DurationMinutes;
+            session.LearnerCompletedAtUtc = null;
+            session.TeacherCompletedAtUtc = null;
+            session.MeetingProviderId = null;
         }
         return null;
     }
@@ -173,6 +178,8 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
                 if (session.Status != SessionStatus.Scheduled || session.StartsAt <= now ||
                     string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
                     return "Only a future scheduled session can be cancelled with a valid reason.";
+                session.LearnerCompletedAtUtc = null;
+                session.TeacherCompletedAtUtc = null;
                 session.Status = SessionStatus.Cancelled;
                 session.CancelledByUserId = actor;
                 session.CancelledAtUtc = now;
@@ -201,6 +208,8 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
                 pending.ResolvedByUserId = actor;
                 pending.ResolvedAtUtc = now;
                 return null;
+            case "confirm-end":
+                return await ConfirmEndAsync(request, session, actor, input.MeetingRoom, now, ct);
             case "review":
                 if (session.Status != SessionStatus.Completed || session.CompletedAtUtc is null)
                     return "Review is available after the session completes.";
@@ -219,6 +228,29 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
         }
     }
 
+    private async Task<string?> ConfirmEndAsync(LearningRequest request, LearningSession session, Guid actor,
+        string? room, DateTimeOffset now, CancellationToken ct)
+    {
+        if (session.Status == SessionStatus.Completed && room is not null && room == session.MeetingProviderId)
+            return null;
+
+        var options = meetingOptions?.Value ?? new VideoMeetingOptions();
+        if (room != session.MeetingProviderId ||
+            !options.CanConfirmEnd(session.Status, true, session.StartsAt, session.DurationMinutes,
+                now, session.MeetingProviderId, session.MeetingJoinUrl))
+            return "You can confirm the end of the current meeting after opening it.";
+
+        if (now < session.StartsAt && await PendingAbsenceAsync(session.Id, ct) is not null)
+            return "Withdraw the pending absence request before confirming the session ended.";
+
+        if (actor == request.TeacherId) session.TeacherCompletedAtUtc ??= now;
+        else session.LearnerCompletedAtUtc ??= now;
+
+        if (session.TeacherCompletedAtUtc is { } teacher && session.LearnerCompletedAtUtc is { } learner)
+            await MarkCompletedAsync(session, teacher > learner ? teacher : learner, now, ct);
+        return null;
+    }
+
     public async Task<bool> CompleteDueSessionAsync(long requestId, long sessionId, CancellationToken ct, bool expert = false)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -234,13 +266,26 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
 
         if (expert && !await db.Set<ExpertBooking>().AnyAsync(b => b.LearningSessionId == sessionId, ct)) return false;
 
-        session.Status = SessionStatus.Completed;
-        session.CompletedAtUtc = now;
-        if (!expert)
-            await ResolveAbsenceAsync(session.Id, SessionAbsenceRequestStatus.ExpiredUnresolved, null, now, ct);
+        if (expert)
+        {
+            session.Status = SessionStatus.Completed;
+            session.CompletedAtUtc = now;
+        }
+        else
+        {
+            await MarkCompletedAsync(session, now, now, ct);
+        }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
+    }
+
+    private async Task MarkCompletedAsync(LearningSession session, DateTimeOffset completedAt, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        session.Status = SessionStatus.Completed;
+        session.CompletedAtUtc = completedAt;
+        await ResolveAbsenceAsync(session.Id, SessionAbsenceRequestStatus.ExpiredUnresolved, null, now, ct);
     }
 
     private async Task<string?> EndAsync(LearningRequest request, Guid actor, DateTimeOffset now, CancellationToken ct)

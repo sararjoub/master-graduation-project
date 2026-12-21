@@ -2,7 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SkillsSwap.Models;
 
-public sealed record AdminProfileViewModel(string Name, string? Email, string? Location, string? Bio);
+public sealed record AdminProfileViewModel(string Name, string? Email, string? Location, string? Bio,
+    AccountStatus Status, bool EmailConfirmed, DateTime CreatedAtUtc);
+
+public sealed record AdminKpiDisplay(string Value, string Label, string Icon, bool Linked = false,
+    decimal? AnimatedValue = null, int DecimalPlaces = 0);
 
 public sealed class AdminUsersViewModel
 {

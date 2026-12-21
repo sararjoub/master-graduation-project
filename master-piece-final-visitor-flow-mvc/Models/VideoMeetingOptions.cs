@@ -8,6 +8,10 @@ public sealed class VideoMeetingOptions
     public string Domain { get; set; } = "meet.jit.si";
     public int OpeningMinutes { get; set; } = 10;
 
+    public bool CanConfirmEnd(SessionStatus status, bool active, DateTimeOffset start, int duration,
+        DateTimeOffset now, string? room, string? legacyUrl) =>
+        room is not null && Availability(status, active, start, duration, now, room, legacyUrl) == "Meeting is available.";
+
     public string Availability(SessionStatus status, bool active, DateTimeOffset start, int duration,
         DateTimeOffset now, string? room = null, string? legacyUrl = null)
     {
@@ -25,4 +29,5 @@ public sealed record VideoMeetingPage(long Id, string Title, string Skill, strin
     DateTimeOffset StartsAt, int Duration, string DisplayName, string? Room, string Domain, string Availability)
 {
     public bool IsExpert { get; init; }
+    public bool IsTeacher { get; init; }
 }

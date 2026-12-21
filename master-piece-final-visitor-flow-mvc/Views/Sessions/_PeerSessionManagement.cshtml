@@ -103,11 +103,21 @@
     }
     @if (list && Model.RequestId is long requestId)
     {
-        <section class="wf-card">
-            <h2>Learning Relationship</h2>
-            @if (Model.RelationshipActive)
+        <section class="wf-card peer-relationship" aria-labelledby="peer-relationship-title">
+            <h2 id="peer-relationship-title">Learning Relationship</h2>
+            @if (!Model.RelationshipActive)
             {
-                @if (!Model.IsTeacher)
+                <p>This relationship has ended. Its history remains available.</p>
+            }
+            else if (pending is not null)
+            {
+                <div class="peer-session-pending">
+                    <span class="wf-badge">Awaiting Scheduling</span>
+                    <p>The session request is waiting for the teacher to schedule it.</p>
+                </div>
+            }
+            <div class="peer-session-actions">
+                @if (Model.RelationshipActive && !Model.IsTeacher)
                 {
                     <form method="post" action="/sessions/change">
                         @Html.AntiForgeryToken()
@@ -118,19 +128,21 @@
                         }
                         else
                         {
-                            <p>Awaiting Scheduling</p><input type="hidden" name="itemId" value="@pending.Id">
+                            <input type="hidden" name="itemId" value="@pending.Id">
                             <button class="btn btn-outline" name="action" value="withdraw-request">Withdraw Session Request</button>
                         }
                     </form>
                 }
-                <form method="post" action="/sessions/change">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="requestId" value="@requestId">
-                    <button class="btn btn-outline" name="action" value="end">End Learning Relationship</button>
-                </form>
-            }
-            else { <p>This relationship has ended. Its history remains available.</p> }
-            <a class="btn btn-outline" href="/chat.html?requestId=@Model.RequestId">Learning Chat</a>
+                <a class="btn btn-outline" href="/chat.html?requestId=@requestId">Learning Chat</a>
+                @if (Model.RelationshipActive && (pending is null || Model.IsTeacher))
+                {
+                    <form class="peer-relationship-end" method="post" action="/sessions/change">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="requestId" value="@requestId">
+                        <button class="btn btn-outline" name="action" value="end">End Learning Relationship</button>
+                    </form>
+                }
+            </div>
             @if (Model.Requests.Count > 0)
             {
                 <details class="peer-session-history"><summary>Session request history</summary><ul class="wf-list">
@@ -167,20 +179,45 @@
         var elapsed = row.Status == SessionStatus.Scheduled && row.Start <= Model.Now.AddMinutes(-row.Duration);
         var completed = row.Status == SessionStatus.Completed && row.CompletedAt.HasValue;
         var absence = row.Absences.FirstOrDefault(a => a.Status == SessionAbsenceRequestStatus.Pending && a.ForStart > Model.Now);
-        <section class="wf-card">
-            <h2>@(row.Title ?? row.Skill)</h2>
-            <p>@row.Skill · @row.Partner</p>
-            <p>@JordanTime.Local(row.Start).ToString("yyyy-MM-dd HH:mm") · @row.Duration min ·
-                 @row.Status</p>
-            @if (elapsed) { <p>The scheduled time has ended. Completion updates automatically.</p> }
-            @if (row.Objectives is not null) { <p><strong>Objectives</strong> @row.Objectives</p> }
-            @if (!string.IsNullOrWhiteSpace(row.Notes)) { <p><strong>Notes</strong> @row.Notes</p> }
-            @if (row.CancellationReason is not null) { <p><strong>Cancellation reason</strong> @row.CancellationReason</p> }
-            <a class="btn btn-outline" href="/sessions.html?requestId=@row.RequestId">Relationship Sessions</a>
-            @if (!reviewPage)
+        <section class="wf-card @(!reviewPage ? "peer-session-details" : null)">
+            @if (reviewPage)
             {
-                <a class="btn btn-outline" href="/chat.html?requestId=@row.RequestId">Learning Chat</a>
-                @await Html.PartialAsync("_VideoMeetingActions", row)
+                <h2>@(row.Title ?? row.Skill)</h2>
+                <p>@row.Skill · @row.Partner</p>
+                <p>@JordanTime.Local(row.Start).ToString("yyyy-MM-dd HH:mm") · @row.Duration min · @row.Status</p>
+                @if (elapsed) { <p>The scheduled time has ended. Completion updates automatically.</p> }
+                @if (row.Objectives is not null) { <p><strong>Objectives</strong> @row.Objectives</p> }
+                @if (!string.IsNullOrWhiteSpace(row.Notes)) { <p><strong>Notes</strong> @row.Notes</p> }
+                @if (row.CancellationReason is not null) { <p><strong>Cancellation reason</strong> @row.CancellationReason</p> }
+                <a class="btn btn-outline" href="/sessions.html?requestId=@row.RequestId">Relationship Sessions</a>
+            }
+            else
+            {
+                <header class="peer-session-detail-header">
+                    <div>
+                        <h2>@(row.Title ?? row.Skill)</h2>
+                        <p>@row.Skill · @row.Partner</p>
+                    </div>
+                    <div class="peer-session-detail-time">
+                        <time datetime="@row.Start.ToUniversalTime().ToString("O")">@JordanTime.Local(row.Start).ToString("yyyy-MM-dd HH:mm")</time>
+                        <span>@row.Duration min</span>
+                        <span class="wf-badge">@row.Status</span>
+                    </div>
+                </header>
+                @if (elapsed) { <p class="wf-note">The scheduled time has ended. Completion updates automatically.</p> }
+                @if (row.Objectives is not null || !string.IsNullOrWhiteSpace(row.Notes) || row.CancellationReason is not null)
+                {
+                    <div class="peer-session-detail-notes">
+                        @if (row.Objectives is not null) { <div><strong>Objectives</strong><p>@row.Objectives</p></div> }
+                        @if (!string.IsNullOrWhiteSpace(row.Notes)) { <div><strong>Notes</strong><p>@row.Notes</p></div> }
+                        @if (row.CancellationReason is not null) { <div><strong>Cancellation reason</strong><p>@row.CancellationReason</p></div> }
+                    </div>
+                }
+                <div class="peer-session-actions">
+                    <a class="btn btn-outline" href="/sessions.html?requestId=@row.RequestId">Relationship Sessions</a>
+                    <a class="btn btn-outline" href="/chat.html?requestId=@row.RequestId">Learning Chat</a>
+                    @await Html.PartialAsync("_VideoMeetingActions", row)
+                </div>
             }
             @if (list) { <a class="btn btn-outline" href="/session-details.html?id=@row.Id">Open Details</a> }
             else if (reviewPage)
@@ -219,6 +256,34 @@
             }
             else
             {
+                @if (row.IsActive && row.Status == SessionStatus.Scheduled && row.EndConfirmedByViewer)
+                {
+                    <div class="wf-note" role="status"
+                         data-session-review-readiness="@(!row.IsTeacher ? $"/sessions/{row.Id}/review-readiness" : null)">
+                        <strong>Session end confirmed.</strong>
+                        <span>Waiting for the other participant to confirm.</span>
+                    </div>
+                }
+                else if (absence is null && MeetingOptions.Value.CanConfirmEnd(row.Status, row.IsActive, row.Start,
+                    row.Duration, Model.Now, row.MeetingRoom, row.LegacyMeetingUrl))
+                {
+                    <div class="wf-note">
+                        <p>After leaving Jitsi, confirm that the session ended. The learner can rate the teacher once both participants confirm.</p>
+                        <form class="peer-session-actions" method="post" action="/sessions/change">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="requestId" value="@row.RequestId">
+                            <input type="hidden" name="sessionId" value="@row.Id">
+                            <input type="hidden" name="MeetingRoom" value="@row.MeetingRoom">
+                            <button class="btn btn-outline" name="action" value="confirm-end">Confirm Session End</button>
+                        </form>
+                    </div>
+                }
+                @if (row.Review is not null || completed && !row.IsTeacher)
+                {
+                    <div class="peer-session-actions">
+                        <a class="btn @(row.Review is null ? "btn-primary" : "btn-outline")" href="/session-review.html?id=@row.Id">@(row.Review is null ? "Rate Your Teacher" : "View Review")</a>
+                    </div>
+                }
                 @if (row.History.Count > 0 || row.Proposals.Count > 0)
                 {
                     <details class="peer-session-history"><summary>Schedule History</summary><ul class="wf-list">
@@ -265,7 +330,7 @@
                 }
                 @if (future && !row.IsTeacher)
                 {
-                    <form class="wf-form" action="/sessions/change" method="post">
+                    <form class="wf-form peer-session-absence" action="/sessions/change" method="post">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="requestId" value="@row.RequestId">
                         <input type="hidden" name="sessionId" value="@row.Id">
@@ -280,10 +345,6 @@
                             <button class="btn btn-outline" name="action" value="withdraw-absence">Withdraw Absence Request</button>
                         }
                     </form>
-                }
-                @if (row.Review is not null || completed && !row.IsTeacher)
-                {
-                    <a class="btn btn-outline" href="/session-review.html?id=@row.Id">@(row.Review is null ? "Rate Your Teacher" : "View Review")</a>
                 }
             }
         </section>

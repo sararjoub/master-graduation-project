@@ -20,6 +20,7 @@
         <link rel="stylesheet" href="/Admin/admin-css/admin-cycle-polish.css">
         @if (Context.Request.Path.StartsWithSegments("/Admin"))
         {
+            <link rel="stylesheet" href="/Admin/admin-css/admin-dashboard-analytics.css" asp-append-version="true">
             <link rel="stylesheet" href="/Admin/admin-css/admin-management.css" asp-append-version="true">
             <script src="/Admin/admin-js/admin-live-filters.js" asp-append-version="true" defer></script>
             <script src="/Admin/admin-js/admin-ar.js" asp-append-version="true"></script>
@@ -30,6 +31,7 @@
     {
         <link rel="stylesheet" href="/css/ai-chatbot.css" asp-append-version="true">
     }
+    <link rel="stylesheet" href="~/css/site-headings.css" asp-append-version="true">
 </head>
 <body class="@ViewData["BodyClass"]">
     @if (DefenseDemo.Enabled)

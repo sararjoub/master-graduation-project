@@ -12,7 +12,7 @@
 }
 .peer-session-row {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1.35fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr) minmax(15rem, 1.35fr);
     align-items: center;
     gap: .75rem;
     padding: .7rem 0;
@@ -38,13 +38,96 @@
     border-radius: 10px;
     overflow-wrap: anywhere;
 }
-@media (max-width: 680px) {
-    .peer-session-row {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .peer-session-main, .peer-session-time {
-        grid-column: 1 / -1;
-    }
+.peer-session-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+}
+
+.peer-session-actions form { margin: 0; }
+.peer-session-actions .btn { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }
+.peer-session-row-actions { justify-content: flex-start; }
+.peer-relationship-end { margin-inline-start: auto; }
+.peer-session-pending { margin-block: 0 1rem; }
+.peer-session-pending p { margin-block: .45rem 0; }
+.peer-session-actions .peer-meeting-availability {
+    flex-basis: 100%;
+    color: var(--text-medium);
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+
+.peer-session-actions .peer-meeting-button {
+    background: #e5d8f7 !important;
+    color: #3c225e !important;
+    border-color: #c5a8ea !important;
+}
+
+.peer-session-actions .peer-meeting-button:hover {
+    background: #d9c2f4 !important;
+    color: #30184d !important;
+}
+
+html[data-theme="dark"] .peer-session-actions .peer-meeting-button {
+    background: #463259 !important;
+    color: #f3e9ff !important;
+    border-color: #8165a1 !important;
+}
+
+html[data-theme="dark"] .peer-session-actions .peer-meeting-button:hover { background: #594373 !important; }
+
+.peer-session-details .peer-session-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: .65rem 1.25rem;
+}
+
+.peer-session-details .peer-session-detail-header h2 { margin: 0; }
+.peer-session-details .peer-session-detail-header p { margin-block: .35rem 0; }
+.peer-session-details .peer-session-detail-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem .75rem;
+    color: var(--text-medium);
+}
+
+.peer-session-details .peer-session-detail-notes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .85rem;
+    margin-block: 1.2rem;
+}
+
+.peer-session-details .peer-session-detail-notes > div,
+.peer-meeting-guide {
+    padding: .9rem 1rem;
+    background: var(--primary-bg-light);
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.peer-session-details .peer-session-detail-notes p { margin: .3rem 0 0; white-space: pre-wrap; }
+.peer-session-details > .peer-session-actions { margin-block: 1.25rem; }
+.peer-session-details > .wf-form { margin-block-start: 1.25rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--border-light); }
+.peer-session-details .peer-session-absence textarea { margin-block-start: .35rem; }
+.peer-meeting-card { max-inline-size: 52rem; }
+.peer-meeting-guide { margin-block: 1rem; }
+.peer-meeting-guide p { margin: 0; }
+.peer-meeting-guide p + p { margin-block-start: .5rem; font-size: .9rem; }
+
+@media (max-width: 800px) {
+    .peer-session-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .peer-session-row-actions { grid-column: 1 / -1; }
+    .peer-relationship-end { margin-inline-start: 0; }
+}
+
+@media (max-width: 440px) {
+    .peer-session-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 .expert-booked-sessions { display: grid; gap: .75rem; margin-block: .75rem; padding-inline-start: 1.25rem; }

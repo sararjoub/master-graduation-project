@@ -36,12 +36,12 @@
                 <h1>@T("Learning operations", "عمليات التعلّم")</h1>
                 <p>@T("Read-only overview of peer learning and expert bookings.", "متابعة للقراءة فقط لطلبات التعلّم وجلسات الشركاء وحجوزات الخبراء.")</p>
             </header>
-            <nav class="admin-kpi-grid" aria-label="@T("Operation type", "نوع العملية")">
+            <nav class="analytics-kpis" aria-label="@T("Operation type", "نوع العملية")">
                 @foreach (var (kind, label, count) in sections)
                 {
                     <a asp-action="Index" asp-route-kind="@kind" asp-route-lang="@Context.Request.Query["lang"]"
-                       asp-route-theme="@Context.Request.Query["theme"]" class="admin-kpi @(Model.Kind == kind ? "admin-kpi-current" : null)"
-                       aria-current="@(Model.Kind == kind ? "page" : null)"><strong>@count</strong><span>@label</span></a>
+                       asp-route-theme="@Context.Request.Query["theme"]" class="analytics-kpi @(kind == AdminOperationKind.ExpertBookings ? "teal" : kind == AdminOperationKind.PeerSessions ? "blue" : "violet") @(Model.Kind == kind ? "analytics-kpi-current" : null)"
+                       aria-current="@(Model.Kind == kind ? "page" : null)"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(count.ToString("N0"), label, kind == AdminOperationKind.ExpertBookings ? "badge" : kind == AdminOperationKind.PeerSessions ? "calendar" : "swap", true))" /></a>
                 }
             </nav>
             <section class="admin-surface">

@@ -1,0 +1,62 @@
+@model AdminPlansViewModel
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var ar = Context.Request.Query["lang"] == "ar";
+    string T(string en, string arabic) => ar ? arabic : en;
+    string Price(decimal amount) => amount.ToString("0.00", CultureInfo.InvariantCulture);
+    var saveUrl = QueryHelpers.AddQueryString("/Admin/plans/save",
+        Context.Request.Query.Where(q => q.Key is "lang" or "theme" or "wave")
+            .Select(q => new KeyValuePair<string, string?>(q.Key, q.Value.ToString())));
+}
+
+<section id="membership-plans" class="admin-surface admin-membership-plans" aria-labelledby="membership-plans-heading" data-no-translate>
+    <header>
+        <h2 id="membership-plans-heading">@T("Free & Plus plans", "خطط Free وPlus")</h2>
+        <p>@T("Prices apply to future simulated quotes. Existing quotes and purchases keep their original prices.",
+            "تسري الأسعار على عروض الدفع المحاكية الجديدة، وتظل الأسعار السابقة محفوظة.")</p>
+    </header>
+    @if (TempData["AdminPlanMessage"] is string feedback)
+    {
+        <p class="admin-plan-feedback" role="status">@(feedback == "Plan updated."
+            ? T("Plan updated.", "تم تحديث الخطة.")
+            : T("Enter valid monthly and yearly Plus prices with at most two decimal places.",
+                "أدخل سعرًا شهريًا وسنويًا صالحًا لخطة Plus بمنزلتين عشريتين كحد أقصى."))</p>
+    }
+    <div class="admin-membership-plan-grid">
+        @foreach (var plan in Model.Plans)
+        {
+            var isPlus = plan.Code == SubscriptionTerms.Plus;
+            <article class="admin-membership-plan @(isPlus ? "admin-membership-plan-plus" : null)">
+                <header class="admin-membership-plan-title">
+                    <span class="admin-membership-plan-icon"><partial name="_AdminIcon" model="@(isPlus ? "card" : "users")" /></span>
+                    <div>
+                        <h3>@plan.Name</h3>
+                        <p>@(isPlus ? T("Paid membership", "عضوية مدفوعة") : T("Free membership", "عضوية مجانية"))</p>
+                    </div>
+                </header>
+                @if (isPlus)
+                {
+                    <dl class="admin-membership-plan-facts">
+                        <div><dt>@T("Active subscribers", "المشتركون النشطون")</dt><dd>@plan.Subscribers</dd></div>
+                        <div><dt>@T("Monthly expert credits", "رصيد جلسات الخبراء شهريًا")</dt><dd>@plan.MonthlyExpertCredits</dd></div>
+                        <div><dt>@T("Expert session duration", "مدة جلسة الخبير")</dt><dd>@plan.ExpertSessionMinutes @T("minutes", "دقيقة")</dd></div>
+                        <div><dt>@T("Simulated expert compensation", "تعويض الخبير المحاكى")</dt><dd><bdi>USD 2.50</bdi></dd></div>
+                        <div><dt>@T("Additional sessions · Coming Soon", "جلسات إضافية · قريبًا")</dt><dd><bdi>USD @Price(plan.AdditionalExpertPrice)</bdi></dd></div>
+                    </dl>
+                    <form class="admin-membership-price-form" method="post" action="@saveUrl">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Id" value="@plan.Id">
+                        <label for="monthly-price">@T("Monthly price (USD)", "السعر الشهري بالدولار")
+                            <input class="form-input" id="monthly-price" name="MonthlyPrice" value="@Price(plan.MonthlyPrice)" type="number" min="0.01" max="100000" step="0.01" required />
+                        </label>
+                        <label for="yearly-price">@T("Yearly price (USD)", "السعر السنوي بالدولار")
+                            <input class="form-input" id="yearly-price" name="YearlyPrice" value="@Price(plan.YearlyPrice)" type="number" min="0.01" max="100000" step="0.01" required />
+                        </label>
+                        <button class="admin-btn admin-btn-primary" type="submit">@T("Save future prices", "حفظ الأسعار الجديدة")</button>
+                    </form>
+                }
+            </article>
+        }
+    </div>
+</section>

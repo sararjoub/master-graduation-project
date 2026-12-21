@@ -1,16 +1,19 @@
 
-.admin-analytics {
+.admin-layout {
     --chart-violet: #7859d8;
     --chart-teal: #168878;
     --chart-blue: #5773bf;
     --chart-amber: #946124;
+}
+
+.admin-analytics {
     display: grid;
     gap: 1rem;
     max-inline-size: 100rem;
     margin-inline: auto;
     color: var(--admin-fg);
 }
-html[data-theme="dark"] .admin-analytics {
+html[data-theme="dark"] .admin-layout {
     --chart-violet: #b29bff;
     --chart-teal: #67d4bc;
     --chart-blue: #90aaff;
@@ -31,7 +34,14 @@ html[data-theme="dark"] .admin-analytics {
 .analytics-primary { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
 .analytics-secondary { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .analytics-recent { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.analytics-kpis { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .8rem; }
+.analytics-kpis {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: minmax(8.5rem, auto);
+    gap: clamp(.65rem, 1.3vw, 1rem);
+    margin-block-end: 1.25rem;
+}
+.wf-admin-content:is(.admin-analytics, .admin-workspace) .analytics-kpis { margin-block-end: 0; }
 .analytics-kpi, .analytics-card {
     background: var(--admin-surface); border: 1px solid var(--admin-border);
     border-radius: 1rem; box-shadow: 0 4px 15px color-mix(in srgb, var(--admin-fg) 4%, transparent);
@@ -47,11 +57,11 @@ html[data-theme="dark"] .admin-analytics {
 .analytics-kpi .analytics-arrow, .analytics-actions .analytics-arrow { color: var(--admin-muted); opacity: .8; line-height: 1; }
 .analytics-value { justify-self: start; font-size: clamp(1.35rem, 2.5vw, 2.15rem); line-height: 1.12; font-weight: 750; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .analytics-kpi-name { color: var(--admin-muted); font-size: .79rem; line-height: 1.4; overflow-wrap: anywhere; }
-.admin-analytics .violet { --tone: var(--chart-violet); }
-.admin-analytics .teal { --tone: var(--chart-teal); }
-.admin-analytics .blue { --tone: var(--chart-blue); }
-.admin-analytics .amber { --tone: var(--chart-amber); }
-.admin-analytics .admin-icon { inline-size: 1.15rem; block-size: 1.15rem; display: block; }
+.admin-layout :is(.admin-analytics .violet, .analytics-kpi.violet) { --tone: var(--chart-violet); }
+.admin-layout :is(.admin-analytics .teal, .analytics-kpi.teal) { --tone: var(--chart-teal); }
+.admin-layout :is(.admin-analytics .blue, .analytics-kpi.blue) { --tone: var(--chart-blue); }
+.admin-layout :is(.admin-analytics .amber, .analytics-kpi.amber) { --tone: var(--chart-amber); }
+:is(.admin-analytics, .analytics-kpis) .admin-icon { inline-size: 1.15rem; block-size: 1.15rem; display: block; }
 .analytics-arrow .admin-icon { inline-size: .9rem; block-size: .9rem; }
 [dir="rtl"] .analytics-arrow { transform: scaleX(-1); }
 .analytics-card { padding: clamp(.85rem, 1.6vw, 1.25rem); }
@@ -101,11 +111,11 @@ html[data-theme="dark"] .admin-analytics {
 .analytics-action-icon .admin-icon { inline-size: .9rem; block-size: .9rem; }
 .analytics-actions time, .analytics-tag { font-size: .7rem; color: var(--admin-muted); flex-shrink: 0; }
 .analytics-tag { padding: .16rem .38rem; border-radius: .3rem; background: color-mix(in srgb, var(--chart-violet) 10%, var(--admin-surface)); }
+@media (max-width: 1220px) { .analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1050px) { .analytics-secondary { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 650px) {
     .analytics-primary, .analytics-secondary, .analytics-recent { grid-template-columns: minmax(0,1fr); }
     .analytics-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
-    .analytics-kpi:last-child { grid-column: 1 / -1; }
     .analytics-kpi { padding: .72rem; }
     .analytics-welcome { gap: .6rem; }
     .analytics-ring { inline-size: 7.5rem; }
@@ -116,7 +126,7 @@ html[data-theme="dark"] .admin-analytics {
     .analytics-kpi:nth-child(3) { animation-delay: 90ms; }
     .analytics-kpi:nth-child(4) { animation-delay: 135ms; }
     .analytics-kpi:nth-child(5) { animation-delay: 180ms; }
-    .analytics-kpi:hover { transform: translateY(-2px); border-color: var(--tone); box-shadow: 0 8px 20px color-mix(in srgb, var(--admin-fg) 10%, transparent); }
+    a.analytics-kpi:hover { transform: translateY(-2px); border-color: var(--tone); box-shadow: 0 8px 20px color-mix(in srgb, var(--admin-fg) 10%, transparent); }
     .analytics-curve { animation: analytics-draw .65s ease backwards; }
     .analytics-area, .analytics-slice { animation: analytics-fade .75s ease both; }
     .analytics-bar { animation: analytics-grow .65s ease both; }

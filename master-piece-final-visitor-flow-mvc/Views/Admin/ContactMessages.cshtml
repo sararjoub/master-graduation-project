@@ -36,10 +36,10 @@
                     (T("In progress", "قيد المتابعة"), Model.Counts.InProgress),
                     (T("Resolved", "تم حلّها"), Model.Counts.Resolved)
                 };
-                <div class="admin-kpi-grid">
+                <div class="analytics-kpis">
                     @foreach (var (label, count) in stats)
                     {
-                        <div class="admin-kpi"><strong>@count</strong><span>@label</span></div>
+                        <div class="analytics-kpi violet"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(count.ToString("N0"), label, "messages"))" /></div>
                     }
                 </div>
                 <section class="admin-surface">

@@ -52,9 +52,8 @@ public sealed class VideoMeetingController(ApplicationDbContext db, PeerSessionS
         var session = await FindAsync(id, ct);
         if (session is null) return NotFound();
         var request = session.LearningRequest;
-        var name = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        var displayName = Guid.TryParse(name, out var actor) && request.TeacherId == actor
-            ? request.Teacher.FullName : request.Learner.FullName;
+        var isTeacher = request.TeacherId == Actor;
+        var displayName = isTeacher ? request.Teacher.FullName : request.Learner.FullName;
         var availability = Availability(session);
         var expert = request.IsExpertBooking;
         var room = CanOpen(session) ? session.MeetingProviderId : null;
@@ -62,7 +61,7 @@ public sealed class VideoMeetingController(ApplicationDbContext db, PeerSessionS
             !await HasAccessAsync(booking, ct)) room = null;
         return View("~/Views/Sessions/ZoomMeeting.cshtml", new VideoMeetingPage(session.Id, session.Title ?? request.Skill.NameEn, request.Skill.NameEn,
             request.Teacher.FullName, request.Learner.FullName, session.StartsAt, session.DurationMinutes,
-            displayName, room, options.Value.Domain, availability) { IsExpert = expert });
+            displayName, room, options.Value.Domain, availability) { IsExpert = expert, IsTeacher = isTeacher });
     }
 
     private async Task<LearningSession?> FindAsync(long id, CancellationToken ct)

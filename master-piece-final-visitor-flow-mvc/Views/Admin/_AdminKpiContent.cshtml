@@ -1,0 +1,21 @@
+@model AdminKpiDisplay
+@using System.Globalization
+
+<span class="analytics-kpi-top">
+    <span class="analytics-kpi-icon"><partial name="_AdminIcon" model="Model.Icon" /></span>
+    @if (Model.Linked)
+    {
+        <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span>
+    }
+</span>
+@if (Model.AnimatedValue is decimal value)
+{
+    <span class="analytics-value" dir="ltr" aria-hidden="true"
+          data-analytics-number="@value.ToString(CultureInfo.InvariantCulture)" data-decimals="@Model.DecimalPlaces">@Model.Value</span>
+    <span class="analytics-sr-only">@Model.Value</span>
+}
+else
+{
+    <span class="analytics-value" dir="ltr">@Model.Value</span>
+}
+<span class="analytics-kpi-name">@Model.Label</span>

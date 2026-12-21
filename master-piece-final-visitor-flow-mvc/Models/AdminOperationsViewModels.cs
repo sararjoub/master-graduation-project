@@ -33,6 +33,8 @@ public sealed class AdminPlanFormViewModel
     [Range(typeof(decimal), "0.01", "100000")] public decimal MonthlyPrice { get; set; }
     [Range(typeof(decimal), "0.01", "100000")] public decimal YearlyPrice { get; set; }
 }
+public sealed record AdminSubscriptionsPage(AdminSubscriptionsViewModel Subscriptions, AdminPlansViewModel Plans);
+
 public sealed class AdminSubscriptionsViewModel
 {
     public AdminPage Page { get; init; } = new();

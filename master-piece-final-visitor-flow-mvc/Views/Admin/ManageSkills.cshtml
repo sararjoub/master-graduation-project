@@ -44,12 +44,6 @@
                 </div>
 
                 <div class="admin-page-header-actions">
-                    <button type="button"
-                            class="admin-btn admin-btn-outline"
-                            id="exportSkillsBtn">
-                        Export CSV
-                    </button>
-
                     <a href="add-edit-skill.html"
                        class="admin-btn admin-btn-primary">
                         + Add New Skill
@@ -58,58 +52,12 @@
 
             </div>
 
-            <!-- STATISTICS -->
-            <div class="admin-stats-grid admin-stagger">
-
-                <div class="admin-stat-card">
-                    <div class="admin-stat-header">
-                        <div class="admin-stat-icon admin-stat-icon-primary">
-                            🎯
-                        </div>
-                    </div>
-                    <div class="admin-stat-info">
-                        <div class="admin-stat-value">@Model.Total</div>
-                        <div class="admin-stat-label">Total Skills</div>
-                    </div>
-                </div>
-
-                <div class="admin-stat-card">
-                    <div class="admin-stat-header">
-                        <div class="admin-stat-icon admin-stat-icon-success">
-                            ✅
-                        </div>
-                    </div>
-                    <div class="admin-stat-info">
-                        <div class="admin-stat-value">@Model.Active</div>
-                        <div class="admin-stat-label">Active Skills</div>
-                    </div>
-                </div>
-
-                <div class="admin-stat-card">
-                    <div class="admin-stat-header">
-                        <div class="admin-stat-icon admin-stat-icon-warning">
-                            ⭐
-                        </div>
-                    </div>
-                    <div class="admin-stat-info">
-                        <div class="admin-stat-value">@Model.Archived</div>
-                        <div class="admin-stat-label">Archived Skills</div>
-                    </div>
-                </div>
-
-                <div class="admin-stat-card">
-                    <div class="admin-stat-header">
-                        <div class="admin-stat-icon admin-stat-icon-info">
-                            📁
-                        </div>
-                    </div>
-                    <div class="admin-stat-info">
-                        <div class="admin-stat-value">@Model.Categories</div>
-                        <div class="admin-stat-label">Categories</div>
-                    </div>
-                </div>
-
-            </div>
+            <div class="analytics-kpis">
+    <div class="analytics-kpi violet"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Total.ToString("N0"), "Total Skills", "book"))" /></div>
+    <div class="analytics-kpi teal"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Active.ToString("N0"), "Active Skills", "badge"))" /></div>
+    <div class="analytics-kpi amber"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Archived.ToString("N0"), "Archived Skills", "book"))" /></div>
+    <div class="analytics-kpi blue"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Categories.ToString("N0"), "Categories", "layers"))" /></div>
+</div>
 
             <!-- SKILLS DIRECTORY -->
             <div class="admin-card admin-fade-rise-2 skills-directory-card">
@@ -121,50 +69,45 @@
                             Browse and manage platform skills.
                         </p>
                     </div>
-                    <span class="skills-demo-label">Live database</span>
                 </div>
                
-<!-- Search and Filters - Match Manage Users -->
-<div class="admin-card-header admin-card-header-filters skills-toolbar">
 
-    <!-- Search Left -->
-    <div class="admin-search-bar skills-search-field">
-        <span class="skills-search-icon" aria-hidden="true">⌕</span>
-
-        <input type="search"
-               class="admin-search-input"
-               id="skillsSearchInput"
-               placeholder="Search skills..."
-               aria-label="Search skills"
-               autocomplete="off">
-    </div>
-
-    <label class="skills-toolbar-filter" for="skillsDirectoryFilter">@(Context.Request.Query["lang"] == "ar" ? "الحالة أو المستوى" : "Status or level")
-        <select class="form-input" id="skillsDirectoryFilter">
-            <option value="all">All Skills</option>
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-            <option value="beginner">Beginner</option>
-            <option value="advanced">Advanced</option>
-        </select>
-    </label>
-</div>
+                <div class="skills-toolbar">
+                    <label class="skills-toolbar-search" for="skillsSearchInput">
+                        <span>@(arabic ? "البحث في المهارات" : "Search skills")</span>
+                        <span class="skills-toolbar-control">
+                            <partial name="_AdminIcon" model="@("search")" />
+                            <input type="search" class="form-input" id="skillsSearchInput"
+                                   placeholder="@(arabic ? "ابحث عن مهارة…" : "Search skills…")" autocomplete="off" />
+                        </span>
+                    </label>
+                    <label class="skills-toolbar-filter" for="skillsDirectoryFilter">@(arabic ? "الحالة أو المستوى" : "Status or level")
+                        <select class="form-input" id="skillsDirectoryFilter">
+                            <option value="all">All Skills</option>
+                            <option value="active">Active</option>
+                            <option value="archived">Archived</option>
+                            <option value="beginner">Beginner</option>
+                            <option value="advanced">Advanced</option>
+                        </select>
+                    </label>
+                    <button type="button" class="admin-btn admin-btn-outline" id="exportSkillsBtn">Export CSV</button>
+                </div>
 
                 <p class="wf-note">Archiving removes a skill from discovery and new learning activity. Saved paths, bookings, and historical records remain stored. Restored skills are drafts until explicitly published.</p>
                 <!-- Skills Table -->
                 <div class="admin-card-body admin-card-body-flush">
 
-                    <div class="admin-table-wrapper">
+                    <div class="admin-table-wrapper" tabindex="0" role="region" aria-label="@(arabic ? "جدول المهارات" : "Skills table")">
                         <table class="admin-table" id="skillsTable">
 
                             <thead>
                                 <tr>
-                                    <th>Skill</th>
-                                    <th>Category</th>
-                                    <th>Level</th>
-                                    <th>State</th>
-                                    <th>Users</th>
-                                    <th class="admin-actions-col">Actions</th>
+                                    <th scope="col">Skill</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Level</th>
+                                    <th scope="col">State</th>
+                                    <th scope="col">Users</th>
+                                    <th scope="col" class="admin-actions-col">Actions</th>
                                 </tr>
                             </thead>
 

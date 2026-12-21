@@ -15,10 +15,10 @@
 @if (evidence is null && Model.Count > 0)
 {
     var ar = Context.Request.Query["lang"] == "ar";
-    <div class="admin-kpi-grid">
-        <div class="admin-kpi"><strong>@Model.Count</strong><span>@(ar ? "التسويات المعلّقة المعروضة" : "Pending settlements shown")</span></div>
-        <div class="admin-kpi"><strong>@Model.Count(row => row.Decision == ExpertDisputeDecision.Pending)</strong><span>@(ar ? "النزاعات المفتوحة المعروضة" : "Open disputes shown")</span></div>
-    </div>
+<div class="analytics-kpis">
+    <div class="analytics-kpi violet"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Count.ToString("N0"), ar ? "التسويات المعلّقة المعروضة" : "Pending settlements shown", "wallet"))" /></div>
+    <div class="analytics-kpi amber"><partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(Model.Count(row => row.Decision == ExpertDisputeDecision.Pending).ToString("N0"), ar ? "النزاعات المفتوحة المعروضة" : "Open disputes shown", "messages"))" /></div>
+</div>
 }
 @if (TempData["ExpertSettlementFeedback"] is string feedback) { <p class="wf-note" role="status">@feedback</p> }
 @if (Model.Count == 0)

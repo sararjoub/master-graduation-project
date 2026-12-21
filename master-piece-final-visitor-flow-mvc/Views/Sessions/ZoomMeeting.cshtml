@@ -10,13 +10,17 @@
     <link rel="stylesheet" href="/css/interface-polish.css">
     <link rel="stylesheet" href="/css/workflow-ui.css">
     <link rel="stylesheet" href="/css/learning-communication.css" asp-append-version="true">
+    @if (!Model.IsExpert)
+    {
+        <link rel="stylesheet" href="/css/peer-session-organization.css" asp-append-version="true">
+    }
     <script src="/js/site-preferences-init.js"></script>
 }
 @await Html.PartialAsync("_Navigation")
 <main class="wf-section">
     <div class="wf-container">
         <div class="wf-header"><h1>Video Meeting</h1></div>
-        <section class="wf-card">
+        <section class="wf-card @(!Model.IsExpert ? "peer-meeting-card" : null)">
             <h2>@Model.Title</h2>
             @if (Model.IsExpert)
             {
@@ -28,7 +32,21 @@
             }
             <p>Teacher: @Model.Teacher · Learner: @Model.Learner</p>
             <p id="meetingStatus" role="status">@Model.Availability</p>
-            @if (Model.Room is not null)
+            @if (!Model.IsExpert && Model.Room is not null)
+            {
+                var meetingUrl = $"https://{Model.Domain}/{Uri.EscapeDataString(Model.Room)}";
+                <div class="peer-meeting-guide">
+                    <p>@(Model.IsTeacher
+                        ? "Open Jitsi and sign in there to start the meeting as host."
+                        : "Join in Jitsi after your teacher starts the meeting. If Jitsi asks you to wait for the host, keep that tab open.")</p>
+                    <p>Jitsi opens in a new tab. Share the room link only with your session partner.</p>
+                </div>
+                <div class="peer-session-actions">
+                    <a class="btn peer-meeting-button" href="@meetingUrl" target="_blank" rel="noopener noreferrer">@(Model.IsTeacher ? "Start Meeting in Jitsi" : "Join Meeting in Jitsi")</a>
+                    <a class="btn btn-outline" href="/session-details.html?id=@Model.Id">Return to Session Details</a>
+                </div>
+            }
+            else if (Model.Room is not null)
             {
                 <p>Jitsi may ask the host to sign in separately. If prompted to wait for a moderator, keep this page open while the host signs in. Anyone with the external room details may be able to reach the room outside Skills Swap.</p>
                 @if (Model.IsExpert)
@@ -46,13 +64,17 @@
             {
                 <p>@(Model.IsExpert ? "Start or join from Expert Sessions." : "Open the meeting from Session Details to initialize this room.")</p>
             }
-            <a class="btn btn-outline" href="@(Model.IsExpert ? "/sessions.html#expert-sessions" : $"/session-details.html?id={Model.Id}")">@(Model.IsExpert ? "Return to Expert Sessions" : "Return to Session Details")</a>
+            @if (Model.IsExpert || Model.Room is null)
+            {
+                <a class="btn btn-outline" href="@(Model.IsExpert ? "/sessions.html#expert-sessions" : $"/session-details.html?id={Model.Id}")">@(Model.IsExpert ? "Return to Expert Sessions" : "Return to Session Details")</a>
+            }
         </section>
     </div>
 </main>
 @await Html.PartialAsync("_Footer2")
 @if (Model.IsExpert) { <script src="/js/membership-dates.js" asp-append-version="true" defer></script> }
 <script src="/js/animations.js"></script>
+@if (!Model.IsExpert) { <script src="/js/site-ar.js"></script> }
 <script src="/js/site-preferences.js"></script>
 <script src="/js/icon-tones.js"></script>
 <script src="/js/interface-polish.js"></script>

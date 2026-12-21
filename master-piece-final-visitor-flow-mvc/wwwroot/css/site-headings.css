@@ -1,0 +1,10 @@
+/* Use the Manage Categories display face for page, section, and card headings. */
+html:not([lang|="ar"]):not([dir="rtl"]) :is(h1, h2, h3, h4, h5, h6):not(:where(.brand-wordmark, .brand-wordmark *, .navbar *, .admin-sidebar *, footer *, .ss-ai-chatbot *)) {
+    font-family: var(--font-display, 'Instrument Serif', serif);
+    font-weight: 400;
+    letter-spacing: normal;
+}
+
+html:is([lang|="ar"], [dir="rtl"]) :is(h1, h2, h3, h4, h5, h6):not(:where(.brand-wordmark, .brand-wordmark *, .navbar *, .admin-sidebar *, footer *, .ss-ai-chatbot *)) {
+    font-family: Tahoma, 'Segoe UI', sans-serif;
+}

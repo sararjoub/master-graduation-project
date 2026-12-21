@@ -2,16 +2,18 @@
 @{
     var ar = Context.Request.Query["lang"] == "ar";
     var cards = new[] {
-        (ar ? "الأعضاء" : "Members", Model.Members.ToString(), "manage-users.html", "◎"),
-        (ar ? "المهارات المنشورة والمتاحة" : "Published skills in active categories", Model.PublishedSkills.ToString(), "manage-skills.html", "◇"),
-        (ar ? "الخبراء المؤهلون حاليًا" : "Currently eligible experts", Model.EligibleExperts.ToString(), "expert-applications.html?status=Approved", "✓"),
-        (ar ? "أعضاء Plus المدفوع النشط" : "Members with active paid Plus", Model.PaidPlus.ToString(), "manage-subscriptions.html?status=Active", "＋"),
-        (ar ? "إيراد محاكى بالدولار" : "Simulated revenue · USD", Model.SimulatedRevenue.ToString("N2"), "transactions.html?status=Paid", "$")
+        (ar ? "الأعضاء" : "Members", Model.Members.ToString("N0"), "manage-users.html", "users", "violet"),
+        (ar ? "المهارات المنشورة" : "Published skills", Model.PublishedSkills.ToString("N0"), "manage-skills.html", "book", "blue"),
+        (ar ? "الخبراء المؤهلون حاليًا" : "Currently eligible experts", Model.EligibleExperts.ToString("N0"), "expert-applications.html?status=Approved", "badge", "teal"),
+        (ar ? "Plus المدفوع النشط" : "Active paid Plus", Model.PaidPlus.ToString("N0"), "manage-subscriptions.html?status=Active", "card", "violet"),
+        (ar ? "إيراد محاكى بالدولار" : "Simulated revenue · USD", Model.SimulatedRevenue.ToString("N2"), "transactions.html?status=Paid", "wallet", "amber")
     };
 }
-<div class="admin-kpi-grid">
-    @foreach (var (label, value, link, icon) in cards)
+<div class="analytics-kpis">
+    @foreach (var (label, value, link, icon, tone) in cards)
     {
-        <a class="admin-kpi" href="/Admin/admin-html/@link"><span class="admin-kpi-icon" aria-hidden="true">@icon</span><strong>@value</strong><span>@label</span></a>
+        <a class="analytics-kpi @tone" href="/Admin/admin-html/@link">
+            <partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(value, label, icon, true))" />
+        </a>
     }
 </div>
