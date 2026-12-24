@@ -32,7 +32,7 @@ if (defenseDemo.Enabled)
     builder.Services.AddAntiforgery(options => options.Cookie.Name = "SkillsSwap.DefenseDemo.Csrf");
 }
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options => options.Conventions.Add(new CleanPageUrls()));
 builder.Services.AddOptions<AcademicPathOptions>().BindConfiguration("AcademicPath")
     .PostConfigure(o => { if (defenseDemo.Enabled) o.Enabled = false; })
     .Validate(o => o.DailyLimit is >= 1 and <= 20 && o.TimeoutSeconds is >= 1 and <= 180,
@@ -256,8 +256,8 @@ builder.Services.Configure<IdentityPasskeyOptions>(options =>
 builder.Services.ConfigureApplicationCookie(options =>
 {
     if (defenseDemo.Enabled) options.Cookie.Name = "SkillsSwap.DefenseDemo.Identity";
-    options.LoginPath = "/login.html";
-    options.AccessDeniedPath = "/access-denied.html";
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Status/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromDays(14);
     options.SlidingExpiration = true;
 });
@@ -299,8 +299,8 @@ if (defenseDemo.Enabled)
 }
 
 app.UseStaticFiles();
-app.UseCleanPageUrls();
 app.UseRouting();
+CleanPageUrls.RedirectLegacyPages(app);
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

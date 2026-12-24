@@ -24,37 +24,33 @@ html[lang="ar"] .about-page .about-en {
 }
 
 .about-page .about-main :is(h1, h2) {
-    font-family: var(--font-display);
-    font-weight: 400;
-    line-height: 1.03;
     color: var(--text-dark);
     text-wrap: balance;
 }
 
-html[dir="rtl"] .about-page .about-main :is(h1, h2) {
-    font-family: inherit;
-    font-weight: 700;
-    line-height: 1.35;
-}
-
 .about-page .about-main #about-title {
+    font-family: var(--font-display);
+    font-weight: 400;
     font-size: clamp(2.65rem, 5.1vw, 4.65rem);
     line-height: 1.03;
     max-inline-size: 18ch;
 }
 
 html[dir="rtl"] .about-page .about-main #about-title {
+    font-family: inherit;
+    font-weight: 700;
     font-size: clamp(2rem, 3.6vw, 3.7rem);
     line-height: 1.35;
     max-inline-size: 19ch;
 }
 
 .about-page .about-main h2 {
-    font-size: clamp(2.35rem, 4vw, 3.75rem);
+    font-size: clamp(2rem, 2.8vw, 2.25rem);
 }
 
 html[dir="rtl"] .about-page .about-main h2 {
-    font-size: clamp(1.65rem, 2.7vw, 2.6rem);
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    line-height: 1.35;
 }
 
 .about-page .about-main :is(h3, dt) {
@@ -155,6 +151,27 @@ html[dir="rtl"] .about-page .about-main h2 {
     grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
     column-gap: clamp(2rem, 6vw, 6rem);
     row-gap: var(--space-xl);
+}
+
+.about-page .about-story-intro {
+    display: grid;
+    gap: var(--space-lg);
+    align-content: start;
+}
+
+.about-page .about-story-photo {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 769px) {
+    .about-page .about-story-intro {
+        grid-row: span 2;
+    }
 }
 
 .about-page .about-story-copy,

@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showNotification(`Loading ${skillName}...`, 'info');
 
             setTimeout(() => {
-                window.SitePrefs.navigate(`skill-details.html?skill=${skillName.toLowerCase().replace(/\s+/g, '-')}`);
+                window.SitePrefs.navigate(`/Skills/SkillDetails?skill=${skillName.toLowerCase().replace(/\s+/g, '-')}`);
             }, 800);
         });
     });

@@ -4,26 +4,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Swap Requests - Skills Swap</title>
 
-    <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/swap-requests.css">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/swap-requests.css">
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
 }
 @await Html.PartialAsync("_Navigation")
 <section class="requests-section"><div class="container">
     <header class="requests-header animate-fade-rise">
         <div><h1>Learning Requests</h1><p>Manage incoming and outgoing requests and view their history.</p></div>
-        <a class="btn btn-primary" href="/categories.html">Find Partners</a>
+        <a class="btn btn-primary" href="/Skills/Categories">Find Partners</a>
     </header>
     <nav class="tabs" aria-label="Request lists">
         <a class="tab @(Model.Tab == "incoming" ? "active" : "")" href="?tab=incoming">Incoming <span class="tab-badge">@Model.IncomingPending</span></a>
         <a class="tab @(Model.Tab == "outgoing" ? "active" : "")" href="?tab=outgoing">Outgoing <span class="tab-badge">@Model.OutgoingPending</span></a>
         <a class="tab @(Model.Tab == "completed" ? "active" : "")" href="?tab=completed">History</a>
     </nav>
-    <form class="filters-bar" action="/swap-requests.html" method="get">
+    <form class="filters-bar" action="/PeerRequests/List" method="get">
         <input type="hidden" name="tab" value="@Model.Tab">
         <label for="request-search">Search requests</label>
         <input id="request-search" class="search-input" name="search" maxlength="120" value="@Model.Search" placeholder="Name or skill">
@@ -76,10 +76,10 @@
                         <p class="request-message">@row.Message</p>
                     </div>
                     <div class="request-actions">
-                        <a class="btn btn-outline btn-sm" href="/request-sent.html?id=@row.Id">View details</a>
+                        <a class="btn btn-outline btn-sm" href="/PeerRequests/Detail?id=@row.Id">View details</a>
                         @if (row.Status == RequestStatus.Pending)
                         {
-                            <form method="post" action="/swap-requests.html">
+                            <form method="post" action="/PeerRequests/Update">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@row.Id">
                                 @if (row.Incoming)
@@ -104,7 +104,7 @@
     </nav>
 </div></section>
 @await Html.PartialAsync("_Footer2")
-    <script src="js/animations.js"></script>
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
+    <script src="/js/animations.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

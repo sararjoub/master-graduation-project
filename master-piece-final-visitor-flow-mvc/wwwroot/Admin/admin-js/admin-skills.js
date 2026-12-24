@@ -233,7 +233,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>
                         <div class="admin-table-actions"><button type="button" class="admin-table-action-btn" data-action="view" data-id="${skill.id}" title="View skill" aria-label="View ${escapeHTML(skill.name)}">👁</button>
                             <a
-                                href="add-edit-skill.html"
+                                href="/Admin/Skills/Edit"
                                 class="admin-table-action-btn"
                                 title="Edit skill"
                                 aria-label="Edit ${escapeHTML(skill.name)}"

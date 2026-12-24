@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded',function(){
   [p.teaches,p.learns].forEach((ids,i)=>{const target=profileBlocks[i+1]?.querySelector('.skill-tags');if(target){target.replaceChildren();ids.forEach(id=>{const n=document.createElement('span');n.className='skill-tag'+(i?' skill-tag-want':'');n.textContent=name(id);target.append(n);});if(!ids.length){const n=document.createElement('p');n.textContent='No exchange skill required.';target.append(n);}}});
  }
  const send=document.getElementById('sendRequestBtn');
- send?.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();window.SitePrefs.navigate('exchange-request.html?'+new URLSearchParams({partner:p.id,skill:selected}).toString());},true);
+ send?.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();window.SitePrefs.navigate('/PeerRequests/Compose?'+new URLSearchParams({partner:p.id,skill:selected}).toString());},true);
  if(document.getElementById('exchangeForm')){
   const form=document.getElementById('exchangeForm');
   const block=document.createElement('div');block.className='form-block';
@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded',function(){
   form.addEventListener('submit',e=>{
    e.preventDefault();e.stopImmediatePropagation();const text=message.value.trim(),learnChip=learn?.querySelector('.selected'),offer=document.querySelector('[data-name="teach"] .selected'),time=document.querySelector('[data-name="time"] .selected');
    let error='';if(!learnChip)error='Choose the skill you want to learn.';else if(text.length<20)error='Write at least 20 characters about your learning goal.';else if(!time)error='Choose a preferred time.';else if(select.value==='exchange'&&(!offer||!p.learns.some(id=>name(id)===offer.dataset.value)))error='Choose a skill this partner wants to learn, or select a volunteer teacher.';
-   if(!error){const params=new URLSearchParams({partner:p.id,skill:selected});window.SitePrefs.navigate('request-sent.html?'+params.toString());return;}
+   if(!error){const params=new URLSearchParams({partner:p.id,skill:selected});window.SitePrefs.navigate('/PeerRequests/Detail?'+params.toString());return;}
    let output=document.getElementById('requestPreviewFeedback');if(!output){output=document.createElement('p');output.id='requestPreviewFeedback';output.setAttribute('role','alert');form.append(output);}output.textContent=window.SitePrefs?.text?.(error)||error;output.style.color='var(--danger)';output.scrollIntoView({block:'nearest'});
   },true);
  }

@@ -11,5 +11,5 @@ document.addEventListener('DOMContentLoaded',function(){
  const key=new URLSearchParams(location.search).get('category'),c=categories[key],root=document.getElementById('category-list');
  if(!c){document.getElementById('category-title').textContent='Category not found';root.textContent='Choose a published category from the catalogue.';return;}
  document.getElementById('category-title').textContent=c.name;
- c.subs.forEach(([id,name])=>{const a=document.createElement('a');a.className='category-card';a.href='sub-category.html?cat='+encodeURIComponent(id);const icon=document.createElement('div');icon.className='category-icon';icon.textContent=c.icon;const h=document.createElement('h3');h.className='category-name';h.textContent=name;const p=document.createElement('p');p.className='category-description';p.textContent='Explore '+name+' skills';a.append(icon,h,p);root.append(a);});
+ c.subs.forEach(([id,name])=>{const a=document.createElement('a');a.className='category-card';a.href='/Skills/SubCategory?cat='+encodeURIComponent(id);const icon=document.createElement('div');icon.className='category-icon';icon.textContent=c.icon;const h=document.createElement('h3');h.className='category-name';h.textContent=name;const p=document.createElement('p');p.className='category-description';p.textContent='Explore '+name+' skills';a.append(icon,h,p);root.append(a);});
 });

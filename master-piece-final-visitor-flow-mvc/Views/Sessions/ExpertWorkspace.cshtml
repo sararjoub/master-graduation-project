@@ -7,7 +7,7 @@
         <h1>Expert Workspace</h1>
         <p>Manage your skill-specific qualifications and see which ones are currently visible to learners.</p>
         <div class="expert-actions">
-            <a class="btn btn-outline" href="/my-expert-applications.html">My Expert Applications</a>
+            <a class="btn btn-outline" href="/ExpertApplications/Index">My Expert Applications</a>
             @if (Model.Availability is not null)
             {
                 <a class="btn btn-outline" href="#expert-availability">Weekly availability</a>
@@ -25,15 +25,15 @@
         {
             <p>Your professional approvals remain valid unless revoked. Learners cannot see your expert service profiles while Plus is inactive. Eligible renewal restores visibility for skills that meet the other requirements.</p>
         }
-        <div class="expert-actions"><a class="btn btn-outline" href="/subscription.html">Manage subscription</a>
-            <a class="btn btn-outline" href="/my-skills.html#teach-skills">Manage Teach Skills</a></div>
+        <div class="expert-actions"><a class="btn btn-outline" href="/Membership/Subscription">Manage subscription</a>
+            <a class="btn btn-outline" href="/ManageSkills/Index#teach-skills">Manage Teach Skills</a></div>
     </section>
     <section aria-labelledby="expert-skills"><h2 id="expert-skills">My Verified Skills</h2>
     @if (Model.Skills.Count == 0)
     {
         <div class="wf-card expert-card"><h3>No approved qualifications yet</h3>
             <p>Apply for professional verification in a skill you teach, or track an existing application.</p>
-            <a class="btn btn-primary" href="/apply-expert.html">Apply as an Expert</a></div>
+            <a class="btn btn-primary" href="/ExpertApplications/Apply">Apply as an Expert</a></div>
     }
     else
     {
@@ -61,7 +61,7 @@
             </article>
         }
         </div>
-        <p><a href="/apply-expert.html">Apply for another teaching skill</a></p>
+        <p><a href="/ExpertApplications/Apply">Apply for another teaching skill</a></p>
     }
     </section>
     @if (Model.Availability is { } schedule)
@@ -75,7 +75,7 @@
             <p>To set your availability, keep Plus active and have at least one eligible verified skill.</p>
         </section>
     }
-    <a class="btn btn-outline" href="/sessions.html#expert-sessions">View Expert Sessions</a>
+    <a class="btn btn-outline" href="/Sessions/Sessions#expert-sessions">View Expert Sessions</a>
 </div></main>
 <partial name="_Footer2" />
 <partial name="~/Views/ExpertApplications/_ExpertScripts.cshtml" />

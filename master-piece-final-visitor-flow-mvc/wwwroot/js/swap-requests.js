@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     e.stopPropagation();
                     showNotification('Opening chat...', 'info');
                     setTimeout(() => {
-                        window.SitePrefs.navigate('chat.html');
+                        window.SitePrefs.navigate('/LearningChat/Index');
                     }, 700);
                 });
             }
@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (findPartnersBtn) {
         findPartnersBtn.addEventListener('click', () => {
-            window.SitePrefs.navigate('skill-partners.html');
+            window.SitePrefs.navigate('/Skills/SkillPartners');
         });
     }
 

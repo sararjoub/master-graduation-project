@@ -3,7 +3,7 @@
     var eligible = ViewData["EligibleMember"] is true;
     string Checkout(BillingPeriod period)
     {
-        var route = $"/subscription-checkout.html?period={period}";
+        var route = $"/Membership/SubscriptionCheckout?period={period}";
         return eligible ? route : Url.Action("Login", "Account", new { returnUrl = route })!;
     }
 }
@@ -35,7 +35,7 @@
             <h2>Basic</h2><p>Explore free skills and learn with peers.</p>
             <div class="membership-basic-price"><p class="membership-price">Free</p></div>
             <ul><li>Free skills</li><li>Peer learning, video meetings and chat</li><li>Session reviews</li></ul>
-            @if (!User.Identity!.IsAuthenticated) { <a href="/signup.html" class="btn btn-outline">Create a free account</a> }
+            @if (!User.Identity!.IsAuthenticated) { <a href="/Account/Signup" class="btn btn-outline">Create a free account</a> }
             else if (eligible && Model.Current is null) { <p><strong>Current membership</strong></p> }
         </article>
         <article class="membership-card membership-plus">
@@ -52,7 +52,7 @@
                 @if (Model.Current is { } current)
                 {
                     <p><strong>Current membership</strong> · <span>@current.BillingPeriod</span> · <span>Expires</span> @await Html.PartialAsync("_LocalDate", current.EndsAtUtc)</p>
-                    <p><a href="/subscription.html">Manage subscription</a></p>
+                    <p><a href="/Membership/Subscription">Manage subscription</a></p>
                 }
                 else if (Model.Latest?.EndsAtUtc <= Model.Now) { <p>Plus has expired.</p> }
                 @if ((Model.DemoEnabled || ViewData["PayPalAvailable"] is true) && (eligible || !User.Identity!.IsAuthenticated))

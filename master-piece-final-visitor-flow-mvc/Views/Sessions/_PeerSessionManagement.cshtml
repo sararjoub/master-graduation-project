@@ -26,7 +26,7 @@
                     @if (booking.IsDemo) { <span class="wf-badge">Defense demo</span> }
                     <p>Expert @booking.Expert · Learner @booking.Learner</p>
                     <p><partial name="_ExpertLocalDate" model="booking.StartsAt.UtcDateTime" /> · @booking.DurationMinutes minutes · @(booking.DemoEndedEarly ? "Demo ended early" : booking.Status == SessionStatus.Scheduled ? "Confirmed" : booking.Status.ToString())</p>
-                    <a class="btn btn-outline" href="/chat.html?requestId=@booking.RequestId">Learning Chat</a>
+                    <a class="btn btn-outline" href="/LearningChat/Index?requestId=@booking.RequestId">Learning Chat</a>
                     @if (booking.Status == SessionStatus.Scheduled)
                     {
                         var availability = MeetingOptions.Value.Availability(booking.Status, true, booking.StartsAt, booking.DurationMinutes, Model.Now);
@@ -133,7 +133,7 @@
                         }
                     </form>
                 }
-                <a class="btn btn-outline" href="/chat.html?requestId=@requestId">Learning Chat</a>
+                <a class="btn btn-outline" href="/LearningChat/Index?requestId=@requestId">Learning Chat</a>
                 @if (Model.RelationshipActive && (pending is null || Model.IsTeacher))
                 {
                     <form class="peer-relationship-end" method="post" action="/sessions/change">
@@ -150,7 +150,7 @@
                     {
                         <li>@JordanTime.Local(request.CreatedAt).ToString("yyyy-MM-dd HH:mm") ·
                             @(request.Status == LearningSessionRequestStatus.Pending ? "Awaiting Scheduling" : request.Status.ToString())
-                            @if (request.SessionId is long linked) { <a href="/session-details.html?id=@linked">View Scheduled Session</a> }
+                            @if (request.SessionId is long linked) { <a href="/Sessions/SessionDetails?id=@linked">View Scheduled Session</a> }
                         </li>
                     }
                 </ul></details>
@@ -167,7 +167,7 @@
     }
     @if (Model.Sessions.Count == 0)
     {
-        <div class="wf-card"><p>No learning sessions found.</p><a href="/swap-requests.html">View your requests</a></div>
+        <div class="wf-card"><p>No learning sessions found.</p><a href="/PeerRequests/List">View your requests</a></div>
     }
     @if (list && Model.Sessions.Count > 0)
     {
@@ -189,7 +189,7 @@
                 @if (row.Objectives is not null) { <p><strong>Objectives</strong> @row.Objectives</p> }
                 @if (!string.IsNullOrWhiteSpace(row.Notes)) { <p><strong>Notes</strong> @row.Notes</p> }
                 @if (row.CancellationReason is not null) { <p><strong>Cancellation reason</strong> @row.CancellationReason</p> }
-                <a class="btn btn-outline" href="/sessions.html?requestId=@row.RequestId">Relationship Sessions</a>
+                <a class="btn btn-outline" href="/Sessions/Sessions?requestId=@row.RequestId">Relationship Sessions</a>
             }
             else
             {
@@ -214,12 +214,12 @@
                     </div>
                 }
                 <div class="peer-session-actions">
-                    <a class="btn btn-outline" href="/sessions.html?requestId=@row.RequestId">Relationship Sessions</a>
-                    <a class="btn btn-outline" href="/chat.html?requestId=@row.RequestId">Learning Chat</a>
+                    <a class="btn btn-outline" href="/Sessions/Sessions?requestId=@row.RequestId">Relationship Sessions</a>
+                    <a class="btn btn-outline" href="/LearningChat/Index?requestId=@row.RequestId">Learning Chat</a>
                     @await Html.PartialAsync("_VideoMeetingActions", row)
                 </div>
             }
-            @if (list) { <a class="btn btn-outline" href="/session-details.html?id=@row.Id">Open Details</a> }
+            @if (list) { <a class="btn btn-outline" href="/Sessions/SessionDetails?id=@row.Id">Open Details</a> }
             else if (reviewPage)
             {
                 @if (row.Review is { } review)
@@ -252,7 +252,7 @@
                         <button class="btn btn-primary" name="action" value="review">Submit Review</button>
                     </form>
                 }
-                <a href="/session-details.html?id=@row.Id">Back to session</a>
+                <a href="/Sessions/SessionDetails?id=@row.Id">Back to session</a>
             }
             else
             {
@@ -281,7 +281,7 @@
                 @if (row.Review is not null || completed && !row.IsTeacher)
                 {
                     <div class="peer-session-actions">
-                        <a class="btn @(row.Review is null ? "btn-primary" : "btn-outline")" href="/session-review.html?id=@row.Id">@(row.Review is null ? "Rate Your Teacher" : "View Review")</a>
+                        <a class="btn @(row.Review is null ? "btn-primary" : "btn-outline")" href="/Sessions/SessionReview?id=@row.Id">@(row.Review is null ? "Rate Your Teacher" : "View Review")</a>
                     </div>
                 }
                 @if (row.History.Count > 0 || row.Proposals.Count > 0)
@@ -349,6 +349,6 @@
             }
         </section>
     }
-    @if (list && Model.Page > 1) { <a href="/sessions.html?requestId=@Model.RequestId&page=@(Model.Page - 1)">Previous</a> }
-    @if (list && Model.HasNext) { <a href="/sessions.html?requestId=@Model.RequestId&page=@(Model.Page + 1)">Next</a> }
+    @if (list && Model.Page > 1) { <a href="/Sessions/Sessions?requestId=@Model.RequestId&page=@(Model.Page - 1)">Previous</a> }
+    @if (list && Model.HasNext) { <a href="/Sessions/Sessions?requestId=@Model.RequestId&page=@(Model.Page + 1)">Next</a> }
 </div></main>

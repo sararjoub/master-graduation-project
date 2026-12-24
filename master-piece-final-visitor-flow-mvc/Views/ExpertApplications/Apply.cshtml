@@ -23,8 +23,8 @@
         <section class="wf-card expert-card" aria-labelledby="plus-required" lang="@(arabic ? "ar" : "en")" dir="@(arabic ? "rtl" : "ltr")">
             <h2 id="plus-required">@(arabic ? (Model.HadPlus ? "جدّد اشتراك Plus" : "الترقية إلى Plus") : (Model.HadPlus ? "Renew Plus" : "Upgrade to Plus"))</h2>
             <p>@(arabic ? (Model.HadPlus ? "انتهى اشتراكك. جدّده لإرسال طلب اعتماد أو تحديثه." : "يتطلب تقديم طلب اعتماد خبير اشتراك Plus فعّالًا.") : (Model.HadPlus ? "Your Plus membership has expired. Renew it to submit or revise an expert application." : "An active Plus membership is required to apply for expert verification."))</p>
-            <a class="btn btn-primary" href="/pricing.html">@(arabic ? (Model.HadPlus ? "خيارات التجديد" : "الترقية إلى Plus") : (Model.HadPlus ? "View renewal options" : "Upgrade to Plus"))</a>
-            <a class="btn btn-outline" href="/dashboard.html">@(arabic ? "العودة إلى لوحة التحكم" : "Back to Dashboard")</a>
+            <a class="btn btn-primary" href="/Membership/Pricing">@(arabic ? (Model.HadPlus ? "خيارات التجديد" : "الترقية إلى Plus") : (Model.HadPlus ? "View renewal options" : "Upgrade to Plus"))</a>
+            <a class="btn btn-outline" href="/Account/Dashboard">@(arabic ? "العودة إلى لوحة التحكم" : "Back to Dashboard")</a>
         </section>
     }
     else
@@ -33,13 +33,13 @@
         <h2 id="eligibility">Eligibility</h2>
         <ul class="expert-checklist">
             <li><strong>Email verification</strong><span class="wf-badge">@(Model.EmailConfirmed ? "Verified" : "Required")</span>
-                @if (!Model.EmailConfirmed) { <a href="/verify-email.html">Confirm your email</a> }</li>
+                @if (!Model.EmailConfirmed) { <a href="/Account/VerifyEmail">Confirm your email</a> }</li>
             <li><strong>Member profile</strong><span class="wf-badge">@(Model.ProfileComplete ? "Complete" : "Required")</span>
-                @if (!Model.ProfileComplete) { <a href="/profile-setup.html">Complete your profile</a> }</li>
+                @if (!Model.ProfileComplete) { <a href="/Account/ProfileSetup">Complete your profile</a> }</li>
             <li><strong>Plus membership</strong><span class="wf-badge">@(Model.HasPlus ? "Plus active" : "Required")</span>
-                @if (!Model.HasPlus) { <a href="/pricing.html">View Plus plans</a> }</li>
+                @if (!Model.HasPlus) { <a href="/Membership/Pricing">View Plus plans</a> }</li>
             <li><strong>Published teaching skills</strong><span class="wf-badge">@(Model.Skills.Count > 0 ? $"{Model.Skills.Count} eligible" : "Required")</span>
-                @if (Model.Skills.Count == 0) { <a href="/my-skills.html#teach-skills">Add a Teach Skill</a> }</li>
+                @if (Model.Skills.Count == 0) { <a href="/ManageSkills/Index#teach-skills">Add a Teach Skill</a> }</li>
         </ul>
         @if (!Model.DocumentsAvailable)
         {

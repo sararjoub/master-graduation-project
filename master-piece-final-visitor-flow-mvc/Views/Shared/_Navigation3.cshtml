@@ -6,26 +6,27 @@
     var unreadContactCount = !ContactNavigationDemo.Enabled && User.IsInRole("Admin")
         ? await ContactNavigationMessages.TryGetUnreadCountAsync(Context.RequestAborted)
         : null;
-    var current = Context.Request.Path.Value?.Split('/').Last();
+    var currentController = ViewContext.RouteData.Values["controller"] as string;
+    var currentAction = ViewContext.RouteData.Values["action"] as string;
     var groups = new[]
     {
         ("Overview", "نظرة عامة", new[] {
-            ("dashboard", "Dashboard", "لوحة التحكم", "dashboard", "dashboard"),
-            ("reports", "Reports", "التقارير", "chart", "reports"),
-            ("operations", "Operations", "العمليات", "swap", "operations"),
-            ("contact-messages", "Contact Messages", "رسائل التواصل", "messages", "contact-messages,contact-message")
+            ("Dashboard/Index", "Dashboard", "لوحة التحكم", "dashboard", "Index"),
+            ("Insights/Analytics", "Reports", "التقارير", "chart", "Analytics"),
+            ("Operations/Index", "Operations", "العمليات", "swap", "Index"),
+            ("ContactMessages/Index", "Contact Messages", "رسائل التواصل", "messages", "Index,Details")
         }),
         ("People & catalogue", "الأعضاء والكتالوج", new[] {
-            ("manage-users", "Members", "الأعضاء", "users", "manage-users,user-details,edit-user"),
-            ("manage-categories", "Categories", "التصنيفات", "layers", "manage-categories"),
-            ("manage-skills", "Skill directory", "دليل المهارات", "book", "manage-skills,add-edit-skill,skill-saved"),
-            ("expert-applications", "Expert applications", "طلبات الخبراء", "badge", "expert-applications,expert-application"),
-            ("manage-reviews", "Reviews", "التقييمات", "star", "manage-reviews")
+            ("Users/Index", "Members", "الأعضاء", "users", "Index,Details,Edit"),
+            ("Categories/Index", "Categories", "التصنيفات", "layers", "Index"),
+            ("Skills/Index", "Skill directory", "دليل المهارات", "book", "Index,Edit"),
+            ("ExpertApplications/Index", "Expert applications", "طلبات الخبراء", "badge", "Index,Details"),
+            ("Insights/Reviews", "Reviews", "التقييمات", "star", "Reviews")
         }),
         ("Membership & finance", "العضويات والمالية", new[] {
-            ("manage-subscriptions", "Subscriptions", "الاشتراكات", "calendar", "manage-subscriptions"),
-            ("transactions", "Transactions", "المعاملات", "cash", "transactions"),
-            ("expert-settlement", "Expert settlements", "تسويات الخبراء", "wallet", "expert-settlement")
+            ("Membership/Subscriptions", "Subscriptions", "الاشتراكات", "calendar", "Subscriptions"),
+            ("Membership/Transactions", "Transactions", "المعاملات", "cash", "Transactions"),
+            ("ExpertSettlement/Index", "Expert settlements", "تسويات الخبراء", "wallet", "Index")
         })
     };
 }
@@ -34,13 +35,14 @@
     {
         <div class="admin-nav-group">
             <span class="admin-nav-group-label">@T(enGroup, arGroup)</span>
-            @foreach (var (slug, en, arabic, icon, paths) in items)
+            @foreach (var (route, en, arabic, icon, actions) in items)
             {
-                if (ContactNavigationDemo.Enabled && slug == "contact-messages") continue;
-                var active = paths.Split(',').Any(path => current == path + ".html");
-                <a class="admin-sidebar-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" href="/Admin/admin-html/@(slug).html">
+                if (ContactNavigationDemo.Enabled && route == "ContactMessages/Index") continue;
+                var active = string.Equals(route.Split('/')[0], currentController, StringComparison.OrdinalIgnoreCase) &&
+                    actions.Split(',').Contains(currentAction, StringComparer.OrdinalIgnoreCase);
+                <a class="admin-sidebar-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" href="/Admin/@route">
                     <span class="admin-nav-icon"><partial name="_AdminIcon" model="icon" /></span><span class="admin-sidebar-text">@T(en, arabic)</span>
-                    @if (slug == "contact-messages" && unreadContactCount is int unread)
+                    @if (route == "ContactMessages/Index" && unreadContactCount is int unread)
                     {
                         <span class="admin-badge admin-badge-warning" data-contact-unread aria-label="@T("Unread contact messages", "رسائل التواصل غير المقروءة") @unread">@unread</span>
                     }

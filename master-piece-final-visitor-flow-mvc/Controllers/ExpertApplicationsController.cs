@@ -19,7 +19,7 @@ public sealed class RequireExpertUploadAttribute : Attribute, IAsyncAuthorizatio
         if (ExpertMemberWorkflow.MemberId(http.User) is not Guid member ||
             !await http.RequestServices.GetRequiredService<ExpertMemberQueries>().CanOpenFormAsync(member, http.RequestAborted))
         {
-            context.Result = new LocalRedirectResult("/apply-expert.html");
+            context.Result = new LocalRedirectResult("/ExpertApplications/Apply");
             return;
         }
 

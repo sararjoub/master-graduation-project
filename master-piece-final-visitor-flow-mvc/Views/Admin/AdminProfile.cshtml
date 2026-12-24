@@ -64,14 +64,14 @@
                 <section class="admin-surface" aria-labelledby="admin-account-links">
                     <h2 id="admin-account-links">@T("Workspace shortcuts", "اختصارات الإدارة")</h2>
                     <ul class="admin-profile-links">
-                        @foreach (var (slug, icon, label) in new[] {
-                            ("dashboard", "dashboard", T("Dashboard", "لوحة التحكم")),
-                            ("manage-users", "users", T("Members", "الأعضاء")),
-                            ("operations", "swap", T("Learning operations", "عمليات التعلّم")),
-                            ("expert-applications", "badge", T("Expert applications", "طلبات الخبراء")) })
+                        @foreach (var (url, icon, label) in new[] {
+                            ("/Admin/Dashboard/Index", "dashboard", T("Dashboard", "لوحة التحكم")),
+                            ("/Admin/Users/Index", "users", T("Members", "الأعضاء")),
+                            ("/Admin/Operations/Index", "swap", T("Learning operations", "عمليات التعلّم")),
+                            ("/Admin/ExpertApplications/Index", "badge", T("Expert applications", "طلبات الخبراء")) })
                         {
                             <li>
-                                <a href="/Admin/admin-html/@(slug).html">
+                                <a href="@url">
                                     <partial name="_AdminIcon" model="icon" />
                                     <span>@label</span>
                                     <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span>

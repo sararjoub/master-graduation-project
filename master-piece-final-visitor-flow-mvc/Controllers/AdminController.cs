@@ -15,7 +15,7 @@ public class AdminController(ApplicationDbContext db) : Controller
     [HttpGet("/Admin/admin-html/admin-login.html")]
     public IActionResult AdminLogin()
     {
-        return Redirect("/login.html");
+        return Redirect("/Account/Login");
     }
 
     [HttpGet("/Admin/admin-html/admin-profile.html")]
@@ -29,6 +29,6 @@ public class AdminController(ApplicationDbContext db) : Controller
     }
 
     [HttpGet("/Admin/admin-html/skill-saved.html")]
-    public IActionResult SkillSaved() => Redirect("/Admin/admin-html/manage-skills.html");
+    public IActionResult SkillSaved() => Redirect("/Admin/Skills/Index");
 
 }

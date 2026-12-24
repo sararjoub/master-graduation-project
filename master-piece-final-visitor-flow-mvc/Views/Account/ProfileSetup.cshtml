@@ -4,21 +4,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Complete Your Profile - Skills Swap</title>
 
-    <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/profile-setup.css">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
-<script src="js/visitor-flow.js"></script>
-<script src="js/skill-access.js"></script>
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/profile-setup.css">
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
+<script src="/js/visitor-flow.js"></script>
+<script src="/js/skill-access.js"></script>
 }
 
 
     <!--  Header (Logo)  -->
     <header class="setup-header">
-        <a href="home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
+        <a href="/Home/Index" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
         
     </header>
 
@@ -166,8 +166,8 @@
     </section>
 
     <script>window.profileSkills = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Skills.Select(x => new { id = x.Id, name = x.Name, category = x.Category, tier = x.AccessTier.ToString() })));</script>
-    <script src="js/profile-setup.js" asp-append-version="true"></script>
+    <script src="/js/profile-setup.js" asp-append-version="true"></script>
 @await Html.PartialAsync("_Footer2")
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

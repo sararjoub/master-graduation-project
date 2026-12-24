@@ -63,7 +63,7 @@
                 <p>@{ Say(
                     "Skills Swap connects people who want to build practical skills with peers who can teach them and verified experts who can offer focused sessions.",
                     "تربط Skills Swap بين من يرغبون في تعلّم مهارات عملية وشركاء يستطيعون تعليمها، وخبراء معتمدين يقدّمون جلسات مركّزة."); }</p>
-                <a class="btn btn-primary" href="/categories.html">@{ Say("Browse Skills", "تصفّح المهارات"); }</a>
+                <a class="btn btn-primary" href="/Skills/Categories">@{ Say("Browse Skills", "تصفّح المهارات"); }</a>
             </div>
             <div class="about-hero-art" aria-hidden="true">
                 <img src="/assests/Idea%20Sharing.svg" width="512" height="512" alt="">
@@ -72,7 +72,11 @@
     </section>
 
     <section class="about-section about-shell about-story" id="our-story" aria-labelledby="about-story-title">
-        <h2 id="about-story-title">@{ Say("Our Story", "قصّتنا"); }</h2>
+        <div class="about-story-intro">
+            <h2 id="about-story-title">@{ Say("Our Story", "قصّتنا"); }</h2>
+            <img class="about-story-photo" src="~/images/about-story.png" asp-append-version="true"
+                 width="1536" height="1024" loading="lazy" decoding="async" alt="">
+        </div>
         <div class="about-story-copy">
             <p class="about-lead">@{ Say(
                 "Skills Swap began as a graduation project built around a practical question: how can someone learning a skill find the right person to learn with?",
@@ -156,12 +160,12 @@
         <div class="about-actions">
             @if (User.Identity?.IsAuthenticated != true)
             {
-                <a class="btn btn-primary" href="/signup.html">@{ Say("Create an Account", "أنشئ حسابًا"); }</a>
-                <a class="btn btn-outline" href="/login.html">@{ Say("Log In", "سجّل الدخول"); }</a>
+                <a class="btn btn-primary" href="/Account/Signup">@{ Say("Create an Account", "أنشئ حسابًا"); }</a>
+                <a class="btn btn-outline" href="/Account/Login">@{ Say("Log In", "سجّل الدخول"); }</a>
             }
             else
             {
-                <a class="btn btn-primary" href="/categories.html">@{ Say("Browse Skills", "تصفّح المهارات"); }</a>
+                <a class="btn btn-primary" href="/Skills/Categories">@{ Say("Browse Skills", "تصفّح المهارات"); }</a>
             }
         </div>
     </section>

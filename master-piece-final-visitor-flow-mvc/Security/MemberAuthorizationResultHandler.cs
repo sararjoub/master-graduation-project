@@ -26,7 +26,7 @@ public sealed class MemberAuthorizationResultHandler(IServiceScopeFactory scopeF
 
             if (state is { Status: AccountStatus.Active, EmailConfirmed: true, IsProfileComplete: false })
             {
-                context.Response.Redirect("/profile-setup.html");
+                context.Response.Redirect("/Account/ProfileSetup");
                 return;
             }
         }

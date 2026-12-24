@@ -13,13 +13,13 @@
         @if (Model is null)
         {
             <p>Choose a verified expert to see available times.</p>
-            <a class="btn btn-primary" href="/skill-partners.html">Find an expert</a>
+            <a class="btn btn-primary" href="/Skills/SkillPartners">Find an expert</a>
         }
         else if (!Model.HasPlus)
         {
             <h2>Plus membership required</h2>
             <p>Upgrade to Plus to book an included expert session.</p>
-            <a class="btn btn-primary" href="/pricing.html">View Plus plans</a>
+            <a class="btn btn-primary" href="/Membership/Pricing">View Plus plans</a>
         }
         else
         {
@@ -37,7 +37,7 @@
                 </form>
             }
             @if (Model.Remaining == 0)
-            { <p>You have no available credits in your current period.</p><a class="btn btn-outline" href="/subscription.html">View subscription</a> }
+            { <p>You have no available credits in your current period.</p><a class="btn btn-outline" href="/Membership/Subscription">View subscription</a> }
             else if (Model.Selected is { } selected)
             {
                 <h2>Confirm your session</h2>

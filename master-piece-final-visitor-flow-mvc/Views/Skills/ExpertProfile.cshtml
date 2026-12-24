@@ -26,7 +26,7 @@
         }
         else { <p>No expert session reviews yet.</p> }
         <p>Book an included expert session using one Plus credit.</p>
-        @if (!Model.LearnerHasPlus) { <a class="btn btn-outline" href="/pricing.html">View Plus plans</a> }
+        @if (!Model.LearnerHasPlus) { <a class="btn btn-outline" href="/Membership/Pricing">View Plus plans</a> }
         else
         {
             <a class="btn btn-primary" asp-controller="ExpertBookings" asp-action="Choose" asp-route-expertId="@Model.Person.UserId"

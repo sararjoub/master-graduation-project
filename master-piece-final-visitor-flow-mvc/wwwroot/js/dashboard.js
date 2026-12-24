@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
         findPartnersBtn.addEventListener('click', () => {
             showNotification('Opening partner search...', 'info');
             setTimeout(() => {
-                window.SitePrefs.navigate('skill-partners.html');
+                window.SitePrefs.navigate('/Skills/SkillPartners');
             }, 700);
         });
     }
@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showNotification(`Loading ${partner.replace(/-/g, ' ')}...`, 'info');
 
             setTimeout(() => {
-                window.SitePrefs.navigate(`partner-profile.html?partner=${partner}`);
+                window.SitePrefs.navigate(`/Skills/PartnerProfile?partner=${partner}`);
             }, 700);
         });
     });
@@ -100,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
         item.addEventListener('click', () => {
             showNotification('Opening request details...', 'info');
             setTimeout(() => {
-                window.SitePrefs.navigate('swap-requests.html');
+                window.SitePrefs.navigate('/PeerRequests/List');
             }, 700);
         });
     });

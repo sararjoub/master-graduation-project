@@ -23,8 +23,8 @@
     {
         <section class="wf-card expert-card">
             <h2>Professional qualification</h2><p>Approved for @summary.Skill.</p>
-            @if (!Model.HasPlus) { <p>Expert service eligibility is inactive until your <a href="/pricing.html">Plus membership</a> is active.</p> }
-            @if (!Model.HasEligibleSkill) { <p>Expert service eligibility requires this published skill in your <a href="/my-skills.html#teach-skills">Teach Skills</a>.</p> }
+            @if (!Model.HasPlus) { <p>Expert service eligibility is inactive until your <a href="/Membership/Pricing">Plus membership</a> is active.</p> }
+            @if (!Model.HasEligibleSkill) { <p>Expert service eligibility requires this published skill in your <a href="/ManageSkills/Index#teach-skills">Teach Skills</a>.</p> }
         </section>
     }
     @if (!string.IsNullOrWhiteSpace(Model.Feedback))
@@ -62,8 +62,8 @@
         <section class="wf-card expert-card"><h2>Available actions</h2>
         @if (canResubmit)
         {
-            @if (!Model.HasPlus) { <p><a href="/pricing.html">Activate Plus</a> to submit another revision.</p> }
-            else if (!Model.HasEligibleSkill) { <p>Add this eligible skill to your <a href="/my-skills.html#teach-skills">Teach Skills</a> before resubmitting.</p> }
+            @if (!Model.HasPlus) { <p><a href="/Membership/Pricing">Activate Plus</a> to submit another revision.</p> }
+            else if (!Model.HasEligibleSkill) { <p>Add this eligible skill to your <a href="/ManageSkills/Index#teach-skills">Teach Skills</a> before resubmitting.</p> }
             else { <a class="btn btn-outline" asp-action="Resubmit" asp-route-id="@summary.Id">Prepare a new revision</a>
                 @if (!Model.DocumentsAvailable) { <p>Document submission is temporarily unavailable.</p> } }
         }

@@ -23,7 +23,7 @@
         @if (TempData["AcademicPathSaved"] is true) { <p class="wf-note" role="status">Your learning path was saved.</p> }
         <div class="academic-preview-actions">
             <a class="btn btn-primary" asp-action="CareerPathSetup">Generate a new preview</a>
-            <a class="btn btn-outline" href="/categories.html">Explore skills directly</a>
+            <a class="btn btn-outline" href="/Skills/Categories">Explore skills directly</a>
             @if (Model.Path?.Status == CareerPathStatus.Archived)
             {
                 <a class="btn btn-outline" asp-action="CareerPath">Back to my active path</a>

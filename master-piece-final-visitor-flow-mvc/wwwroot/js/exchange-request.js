@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {
             if (confirm('Are you sure you want to cancel? Your changes will be lost.')) {
-                window.SitePrefs.navigate('partner-profile.html?partner=ahmad-hassan');
+                window.SitePrefs.navigate('/Skills/PartnerProfile?partner=ahmad-hassan');
             }
         });
     }
@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 showNotification('Request sent successfully!', 'success');
 
                 setTimeout(() => {
-                    window.SitePrefs.navigate('request-sent.html?partner=ahmad-hassan');
+                    window.SitePrefs.navigate('/PeerRequests/Detail?partner=ahmad-hassan');
                 }, 1200);
             }, 1000);
         });

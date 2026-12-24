@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showNotification('Loading your requests...', 'info');
 
             setTimeout(() => {
-                window.SitePrefs.navigate('swap-requests.html');
+                window.SitePrefs.navigate('/PeerRequests/List');
             }, 700);
         });
     }
@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showNotification('Going back to home...', 'info');
 
             setTimeout(() => {
-                window.SitePrefs.navigate('home.html');
+                window.SitePrefs.navigate('/Home/Index');
             }, 700);
         });
     }

@@ -24,7 +24,7 @@
                 @foreach (var conversation in Model.Conversations)
                 {
                     <a class="conversation-item @(conversation.Id == Model.SelectedId ? "active" : "")"
-                       href="/chat.html?requestId=@conversation.Id" data-conversation="@conversation.Id">
+                       href="/LearningChat/Index?requestId=@conversation.Id" data-conversation="@conversation.Id">
                         <div class="conversation-avatar">
                             @if (!string.IsNullOrWhiteSpace(conversation.ProfileImage))
                             {
@@ -59,7 +59,7 @@
                 @if (Model.Conversations.Count == 0)
                 {
                     <p class="learning-chat-note">Conversations appear after a learning request is accepted or an expert booking is confirmed.
-                        <a href="/swap-requests.html">View learning requests</a>
+                        <a href="/PeerRequests/List">View learning requests</a>
                     </p>
                 }
             </div>
@@ -82,11 +82,11 @@
                     </div>
                     @if (selected.IsExpert)
                     {
-                        <a href="/sessions.html#expert-sessions">Expert Sessions</a>
+                        <a href="/Sessions/Sessions#expert-sessions">Expert Sessions</a>
                     }
                     else
                     {
-                        <a href="/sessions.html?requestId=@selected.Id">Relationship Sessions</a>
+                        <a href="/Sessions/Sessions?requestId=@selected.Id">Relationship Sessions</a>
                     }
                 </div>
                 <p class="learning-chat-note" id="chatStatus" role="status">Loading messages…</p>

@@ -1,7 +1,7 @@
 @model LoginViewModel
 @{
     var membershipPeriod = Enum.GetValues<BillingPeriod>().FirstOrDefault(period =>
-        Model.ReturnUrl == $"/subscription-checkout.html?period={period}");
+        Model.ReturnUrl == $"/Membership/SubscriptionCheckout?period={period}");
 }
 @section Head {
     <link rel="stylesheet" href="/css/google-signin.css" asp-append-version="true">
@@ -10,31 +10,31 @@
     <title>Login - Skills Swap</title>
     
     <!-- الملفات المشتركة -->
-    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="/css/shared.css">
     <link rel="stylesheet" href="/css/login.css" asp-append-version="true">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
-<script src="js/visitor-flow.js"></script>
-<script src="js/skill-access.js"></script>
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
+<script src="/js/visitor-flow.js"></script>
+<script src="/js/skill-access.js"></script>
 }
 
 
     <!--  Navbar (مشترك) -->
     <nav class="navbar">
         <div class="navbar-container">
-            <a href="home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
+            <a href="/Home/Index" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
             <div class="navbar-links">
-                <a href="home.html" class="navbar-link">Home</a>
-                <a href="categories.html" class="navbar-link">Categories</a>
-                <a href="home.html" class="navbar-link">How It Works</a>
-                <a href="home.html" class="navbar-link">About</a>
+                <a href="/Home/Index" class="navbar-link">Home</a>
+                <a href="/Skills/Categories" class="navbar-link"><partial name="_CatalogueDisplayName" model='("Skills", "المهارات")' /></a>
+                <a href="/Home/Index" class="navbar-link">How It Works</a>
+                <a href="/Home/Index" class="navbar-link">About</a>
             </div>
             <div class="navbar-actions">
-                <button class="navbar-login" onclick="window.SitePrefs.navigate('login.html')">Login</button>
-                <button class="navbar-signup" onclick="window.SitePrefs.navigate('signup.html')">Sign Up</button>
+                <button class="navbar-login" onclick="window.SitePrefs.navigate('/Account/Login')">Login</button>
+                <button class="navbar-signup" onclick="window.SitePrefs.navigate('/Account/Signup')">Sign Up</button>
             </div>
         </div>
     </nav>
@@ -51,7 +51,7 @@
 
                     <!-- الصورة التوضيحية -->
                     <img 
-                        src="assests/login.png" 
+                        src="/assests/login.png"
                         alt="Welcome back"
                         class="illustration-image"
                     >
@@ -123,7 +123,7 @@
                             <input type="checkbox" id="remember" asp-for="RememberMe">
                             <span>Remember me</span>
                         </label>
-                        <a href="forgot-password.html" class="forgot-link">Forgot password?</a>
+                        <a href="/Account/ForgotPassword" class="forgot-link">Forgot password?</a>
                     </div>
 
                     <!-- زر تسجيل الدخول -->
@@ -145,7 +145,7 @@
                 </div>
 
                 <p class="auth-switch login-signup">
-                    Don't have an account? <a href="@(membershipPeriod == default ? "/signup.html" : $"/signup.html?membershipPeriod={membershipPeriod}")">Sign Up</a>
+                    Don't have an account? <a href="@(membershipPeriod == default ? "/Account/Signup" : $"/Account/Signup?membershipPeriod={membershipPeriod}")">Sign Up</a>
                 </p>
 
                 
@@ -154,10 +154,10 @@
         </div>
     </section>
 
-    <script src="js/animations.js"></script>
-    <script src="js/login.js" asp-append-version="true"></script>
+    <script src="/js/animations.js"></script>
+    <script src="/js/login.js" asp-append-version="true"></script>
 
 @await Html.PartialAsync("_Footer2")
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showNotification(`Continuing ${skill.replace(/-/g, ' ')}...`, 'info');
 
             setTimeout(() => {
-                window.SitePrefs.navigate(`skill-details.html?skill=${skill}`);
+                window.SitePrefs.navigate(`/Skills/SkillDetails?skill=${skill}`);
             }, 800);
         });
     });
@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (confirm('Changing your goal will reset your progress. Are you sure?')) {
                 showNotification('Opening goal selection...', 'info');
                 setTimeout(() => {
-                    window.SitePrefs.navigate('career-path-setup.html');
+                    window.SitePrefs.navigate('/Career/CareerPathSetup');
                 }, 800);
             }
         });
@@ -192,9 +192,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // نافذة الترقية للـ Pro
     window.showProUpgrade = () => {
-        window.SitePrefs.navigate("expert-booking.html"); return;
+        window.SitePrefs.navigate("/ExpertBookings/Choose"); return;
         if (confirm('This is a Plus expert. You need to subscribe to Plus to book a live session.\n\nGo to Pricing page?')) {
-            window.SitePrefs.navigate('pricing.html');
+            window.SitePrefs.navigate('/Membership/Pricing');
         }
     };
 

@@ -4,15 +4,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Categories - Skills Swap</title>
 
-    <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/categories.css">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
-<script src="js/visitor-flow.js"></script>
-<script src="js/skill-access.js"></script>
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/categories.css">
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
+<script src="/js/visitor-flow.js"></script>
+<script src="/js/skill-access.js"></script>
 }
 
 
@@ -44,7 +44,7 @@
             <div class="categories-grid stagger-children" id="categoriesGrid">
                 @foreach (var category in Model.Categories)
                 {
-                    <a href="/category-overview.html?slug=@Uri.EscapeDataString(category.Slug)" class="category-card" data-name="@category.Slug">
+                    <a href="/Skills/CategoryOverview?slug=@Uri.EscapeDataString(category.Slug)" class="category-card" data-name="@category.Slug">
                         <div class="category-icon category-icon-@category.Slug">@CategoryGlyph.For(category.Slug)</div>
                         <h3 class="category-name"><partial name="_CatalogueDisplayName" model="(category.Name, category.NameAr)" /></h3>
                         <p class="category-desc">@if (string.IsNullOrWhiteSpace(category.Description)) { <partial name="_CatalogueDisplayName" model='@($"Explore {category.SkillCount} published skills", $"المهارات المنشورة: {category.SkillCount}")' /> } else { @category.Description }</p>
@@ -64,9 +64,9 @@
     </section>
 <!--  FOOTER -->
 @await Html.PartialAsync("_Footer2")
-    <script src="js/animations.js"></script>
-    <script src="js/categories.js"></script>
+    <script src="/js/animations.js"></script>
+    <script src="/js/categories.js"></script>
 
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

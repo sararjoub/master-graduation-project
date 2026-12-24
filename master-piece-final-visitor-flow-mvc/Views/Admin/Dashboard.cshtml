@@ -6,11 +6,11 @@
     var m = Model.Metrics;
     var charts = Model.Charts;
     var cards = new[] {
-        (T("Members", "الأعضاء"), m.Members.ToString("N0"), (decimal)m.Members, "users", "violet", "manage-users.html"),
-        (T("Published skills", "المهارات المنشورة"), m.PublishedSkills.ToString("N0"), (decimal)m.PublishedSkills, "book", "blue", "manage-skills.html"),
-        (T("Eligible experts", "الخبراء المؤهلون"), m.EligibleExperts.ToString("N0"), (decimal)m.EligibleExperts, "badge", "teal", "expert-applications.html?status=Approved"),
-        (T("Active paid Plus", "Plus المدفوع النشط"), m.PaidPlus.ToString("N0"), (decimal)m.PaidPlus, "card", "violet", "manage-subscriptions.html?status=Active"),
-        (T("Simulated revenue · USD", "الإيراد المحاكى · دولار"), m.SimulatedRevenue.ToString("N2"), m.SimulatedRevenue, "wallet", "amber", "transactions.html?status=Paid")
+        (T("Members", "الأعضاء"), m.Members.ToString("N0"), (decimal)m.Members, "users", "violet", "/Admin/Users/Index"),
+        (T("Published skills", "المهارات المنشورة"), m.PublishedSkills.ToString("N0"), (decimal)m.PublishedSkills, "book", "blue", "/Admin/Skills/Index"),
+        (T("Eligible experts", "الخبراء المؤهلون"), m.EligibleExperts.ToString("N0"), (decimal)m.EligibleExperts, "badge", "teal", "/Admin/ExpertApplications/Index?status=Approved"),
+        (T("Active paid Plus", "Plus المدفوع النشط"), m.PaidPlus.ToString("N0"), (decimal)m.PaidPlus, "card", "violet", "/Admin/Membership/Subscriptions?status=Active"),
+        (T("Simulated revenue · USD", "الإيراد المحاكى · دولار"), m.SimulatedRevenue.ToString("N2"), m.SimulatedRevenue, "wallet", "amber", "/Admin/Membership/Transactions?status=Paid")
     };
     var paths = new AdminDonut(T("Academic paths", "المسارات الأكاديمية"), T("Current status across saved paths", "حالات المسارات المحفوظة"),
         [new(T("Active", "نشطة"), m.ActivePaths, "violet"), new(T("Completed", "مكتملة"), m.CompletedPaths, "teal"),
@@ -25,10 +25,10 @@
     var revenue = new AdminTrend(T("Simulated revenue trend", "اتجاه الإيراد المحاكى"),
         T("Paid simulation transactions by creation date · 30 days, Jordan", "المعاملات المحاكية المدفوعة حسب تاريخ الإنشاء · 30 يومًا، بتوقيت الأردن"), "USD", charts.Revenue);
     var quick = new[] {
-        (T("Review expert applications", "مراجعة طلبات الخبراء"), "badge", "expert-applications.html?status=UnderReview", (int?)Model.PendingExpertApplications),
-        (T("Check incomplete profiles", "متابعة الملفات غير المكتملة"), "users", "manage-users.html?filter=incomplete", (int?)Model.IncompleteProfiles),
-        (T("Open expert settlements", "عرض تسويات الخبراء"), "wallet", "expert-settlement.html", (int?)null),
-        (T("Add a skill", "إضافة مهارة"), "plus", "add-edit-skill.html", (int?)null)
+        (T("Review expert applications", "مراجعة طلبات الخبراء"), "badge", "/Admin/ExpertApplications/Index?status=UnderReview", (int?)Model.PendingExpertApplications),
+        (T("Check incomplete profiles", "متابعة الملفات غير المكتملة"), "users", "/Admin/Users/Index?filter=incomplete", (int?)Model.IncompleteProfiles),
+        (T("Open expert settlements", "عرض تسويات الخبراء"), "wallet", "/Admin/ExpertSettlement/Index", (int?)null),
+        (T("Add a skill", "إضافة مهارة"), "plus", "/Admin/Skills/Edit", (int?)null)
     };
 }
 @section Head {
@@ -50,7 +50,7 @@
             <section class="analytics-kpis" aria-label="@T("Key indicators", "المؤشرات الأساسية")">
                 @foreach (var (label, formatted, value, icon, tone, url) in cards)
                 {
-                    <a class="analytics-kpi @tone" href="/Admin/admin-html/@url">
+                    <a class="analytics-kpi @tone" href="@url">
                         <partial name="~/Views/Admin/_AdminKpiContent.cshtml" model="@(new AdminKpiDisplay(formatted, label, icon, true, value, tone == "amber" ? 2 : 0))" />
                     </a>
                 }
@@ -58,7 +58,7 @@
 
             @if (Model.PendingExpertApplications > 0)
             {
-                <a class="admin-dashboard-notice" href="/Admin/admin-html/expert-applications.html?status=UnderReview">
+                <a class="admin-dashboard-notice" href="/Admin/ExpertApplications/Index?status=UnderReview">
                     <span class="admin-dashboard-notice-icon"><partial name="_AdminIcon" model="@("badge")" /></span>
                     <span class="admin-dashboard-notice-copy">
                         <strong>@T("Expert applications awaiting review", "طلبات اعتماد خبراء بانتظار المراجعة")</strong>
@@ -147,7 +147,7 @@
                     <ul class="analytics-actions">
                         @foreach (var (label, icon, url, count) in quick)
                         {
-                            <li><a href="/Admin/admin-html/@url"><span class="analytics-action-icon"><partial name="_AdminIcon" model="icon" /></span>
+                            <li><a href="@url"><span class="analytics-action-icon"><partial name="_AdminIcon" model="icon" /></span>
                                 <span>@label</span>
                                 @if (count.HasValue) { <strong>@count</strong> }
                                 <span class="analytics-arrow"><partial name="_AdminIcon" model="@("arrow")" /></span>
@@ -165,7 +165,7 @@
                         <ul class="analytics-actions">
                             @foreach (var row in Model.RecentMembers)
                             {
-                                <li><a href="/Admin/admin-html/user-details.html?id=@row.Id">
+                                <li><a href="/Admin/Users/Details?id=@row.Id">
                                     <span class="analytics-action-icon"><partial name="_AdminIcon" model="@("users")" /></span>
                                     <span dir="auto" data-user-content>@(string.IsNullOrWhiteSpace(row.Name) ? T("Incomplete profile", "ملف غير مكتمل") : row.Name)</span>
                                     <time dir="ltr">@JordanTime.Local(row.Joined).ToString("yyyy-MM-dd")</time></a></li>
@@ -178,7 +178,7 @@
                         <ul class="analytics-actions">
                             @foreach (var row in Model.RecentExpertApplications)
                             {
-                                <li><a href="/Admin/admin-html/expert-application.html?id=@row.Id">
+                                <li><a href="/Admin/ExpertApplications/Details?id=@row.Id">
                                     <span class="analytics-action-icon"><partial name="_AdminIcon" model="@("badge")" /></span>
                                     <span dir="auto" data-user-content>@row.Member · @row.Skill</span>
                                     <span class="analytics-tag">@ExpertStatusText.Label(row.Status)</span></a></li>

@@ -8,7 +8,7 @@
         <p>Track your skill verifications and respond to review feedback.</p>
         <a class="btn btn-primary" asp-action="Apply">Apply as an expert</a>
         @if (Model.Any(a => a.Status is ExpertApplicationStatus.Approved or ExpertApplicationStatus.Revoked))
-        { <a class="btn btn-outline" href="/expert-workspace.html">Expert Workspace</a> }
+        { <a class="btn btn-outline" href="/Sessions/ExpertWorkspace">Expert Workspace</a> }
     </header>
     @if (TempData["ExpertMessage"] is string message) { <p class="expert-notice" role="status">@message</p> }
     @if (Model.Count == 0)

@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
         messagesBtn.addEventListener('click', () => {
             showNotification('Opening messages...', 'info');
             setTimeout(() => {
-                window.SitePrefs.navigate('chat.html');
+                window.SitePrefs.navigate('/LearningChat/Index');
             }, 800);
         });
     }

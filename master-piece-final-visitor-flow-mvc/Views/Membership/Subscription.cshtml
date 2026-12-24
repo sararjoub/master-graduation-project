@@ -34,9 +34,9 @@
         <div class="membership-actions">
             @if ((Model.DemoEnabled || ViewData["PayPalAvailable"] is true) && Model.Plus is not null)
             {
-                <a href="/pricing.html?period=@(Model.Current?.BillingPeriod ?? Model.Latest?.BillingPeriod ?? Model.Period)" class="btn btn-primary">@(Model.Latest is null ? "Upgrade to Plus" : "Renew subscription")</a>
+                <a href="/Membership/Pricing?period=@(Model.Current?.BillingPeriod ?? Model.Latest?.BillingPeriod ?? Model.Period)" class="btn btn-primary">@(Model.Latest is null ? "Upgrade to Plus" : "Renew subscription")</a>
             }
-            <a href="/pricing.html#compare-memberships" class="btn btn-outline">Compare memberships</a>
+            <a href="/Membership/Pricing#compare-memberships" class="btn btn-outline">Compare memberships</a>
         </div>
     </section>
     <section class="membership-card">
@@ -53,7 +53,7 @@
             </dl>
         }
         else { <p>No current credit allocation.</p> }
-        <a href="/skill-partners.html">Find a verified expert</a>
+        <a href="/Skills/SkillPartners">Find a verified expert</a>
     </section>
 </div>
 @if (Model.Future.Count > 0)
@@ -97,7 +97,7 @@
                 }
                 else if (payment.Provider == SkillsSwap.Services.SimulatedPaymentGateway.ProviderName)
                 {
-                    <a href="/subscription-payment.html?reference=@payment.ProviderReference">View simulated transaction</a>
+                    <a href="/Membership/Payment?reference=@payment.ProviderReference">View simulated transaction</a>
                 }
             </li>
         }

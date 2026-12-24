@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showNotification(`Loading ${skillSlug.replace(/-/g, ' ')}...`, 'info');
 
         setTimeout(() => {
-            window.SitePrefs.navigate(`skill-details.html?skill=${skillSlug}`);
+            window.SitePrefs.navigate(`/Skills/SkillDetails?skill=${skillSlug}`);
         }, 800);
     }
 

@@ -187,7 +187,7 @@ public class SkillsController(
         {
             var member = await userManager.GetUserAsync(User);
             return User.IsInRole("Member") && member is { Status: AccountStatus.Active, EmailConfirmed: true, IsProfileComplete: false }
-                ? LocalRedirect("/profile-setup.html") : Forbid();
+                ? LocalRedirect("/Account/ProfileSetup") : Forbid();
         }
         var user = await userManager.GetUserAsync(User);
         if (user is null) return Challenge();

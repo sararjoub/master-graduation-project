@@ -90,7 +90,7 @@
 <main class="membership-page paypal-checkout-page" data-paypal-flow>
     <header class="paypal-heading">
         <div>
-            <a class="paypal-back-link" href="@($"/subscription.html{preferences}")"><span aria-hidden="true">@(ar ? "→" : "←")</span> @T("My subscription", "اشتراكي")</a>
+            <a class="paypal-back-link" href="@($"/Membership/Subscription{preferences}")"><span aria-hidden="true">@(ar ? "→" : "←")</span> @T("My subscription", "اشتراكي")</a>
             <h1>@title</h1>
             <p>@description</p>
         </div>
@@ -141,9 +141,9 @@
                     <p class="paypal-panel-intro">@T("No credits have been allocated to this membership period yet.", "لم تُخصّص أرصدة لهذه الفترة من العضوية بعد.")</p>
                 }
                 <div class="paypal-followup">
-                    <a class="btn btn-primary paypal-checkout-button" href="@($"/subscription.html{preferences}")">@T("My subscription", "اشتراكي")</a>
-                    <a class="btn btn-outline" href="@($"/skill-partners.html{preferences}")">@T("Find an expert", "ابحث عن خبير")</a>
-                    <a class="btn btn-outline" href="@($"/categories.html{preferences}")">@T("Browse skills", "تصفّح المهارات")</a>
+                    <a class="btn btn-primary paypal-checkout-button" href="@($"/Membership/Subscription{preferences}")">@T("My subscription", "اشتراكي")</a>
+                    <a class="btn btn-outline" href="@($"/Skills/SkillPartners{preferences}")">@T("Find an expert", "ابحث عن خبير")</a>
+                    <a class="btn btn-outline" href="@($"/Skills/Categories{preferences}")">@T("Browse skills", "تصفّح المهارات")</a>
                 </div>
             </aside>
         </div>
@@ -205,11 +205,11 @@
                 }
                 @if (cancelled || declined)
                 {
-                    <a class="btn btn-primary paypal-checkout-button" href="@($"/pricing.html{preferences}")">@T("Back to pricing", "العودة للأسعار")</a>
+                    <a class="btn btn-primary paypal-checkout-button" href="@($"/Membership/Pricing{preferences}")">@T("Back to pricing", "العودة للأسعار")</a>
                 }
                 @if (!canRestart && !canApprove && !canCheck && !canCancel && !cancelled && !declined)
                 {
-                    <a class="btn btn-outline paypal-checkout-button" href="@($"/subscription.html{preferences}")">@T("View payment history", "عرض سجل الدفع")</a>
+                    <a class="btn btn-outline paypal-checkout-button" href="@($"/Membership/Subscription{preferences}")">@T("View payment history", "عرض سجل الدفع")</a>
                 }
                 <p class="paypal-busy" data-paypal-feedback role="status" hidden><span class="paypal-spinner" aria-hidden="true"></span><span></span></p>
             </section>

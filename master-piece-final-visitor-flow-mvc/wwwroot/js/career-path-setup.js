@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const known = Array.from(document.querySelectorAll('.skill-checkbox input:checked')).map(input => input.value);
         const params = new URLSearchParams({ goal, level, time, known: known.join(',') });
-        window.SitePrefs.navigate('career-path.html?' + params.toString());
+        window.SitePrefs.navigate('/Career/CareerPath?' + params.toString());
 
     }
 

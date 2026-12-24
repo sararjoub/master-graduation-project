@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showNotification(`Loading profile...`, 'info');
 
             setTimeout(() => {
-                window.SitePrefs.navigate(`partner-profile.html?partner=${partnerSlug}`);
+                window.SitePrefs.navigate(`/Skills/PartnerProfile?partner=${partnerSlug}`);
             }, 700);
         });
     });

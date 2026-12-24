@@ -17,7 +17,7 @@
             values["page"] = peerPage.ToString();
             values["expertPage"] = expertPage.ToString();
         }
-        return QueryHelpers.AddQueryString("/skill-partners.html", values);
+        return QueryHelpers.AddQueryString("/Skills/SkillPartners", values);
     }
 }
 @section Head {
@@ -34,12 +34,12 @@
     @if (Model.IsVisitor)
     {
         <section class="discovery-empty"><h2>Sign in to find learning partners</h2>
-            <a class="btn btn-primary" href="@QueryHelpers.AddQueryString("/login.html", "returnUrl", Link(1, 1, true))">Log in</a></section>
+            <a class="btn btn-primary" href="@QueryHelpers.AddQueryString("/Account/Login", "returnUrl", Link(1, 1, true))">Log in</a></section>
     }
     else
     {
         @if (ViewData["DiscoveryNotice"] is string notice) { <p class="discovery-empty compact" role="status">@notice</p> }
-        <form method="get" action="/skill-partners.html" class="discovery-filters general-discovery-filters" data-live-discovery aria-label="Filter results">
+        <form method="get" action="/Skills/SkillPartners" class="discovery-filters general-discovery-filters" data-live-discovery aria-label="Filter results">
             @foreach (var name in new[] { "lang", "theme", "wave" })
             { @if (Context.Request.Query.TryGetValue(name, out var preference)) { <input type="hidden" name="@name" value="@preference" /> } }
             <div class="filter-field filter-search"><label for="partner-search">Name or skill</label><input id="partner-search" name="search" maxlength="150" value="@filter.Search" /></div>

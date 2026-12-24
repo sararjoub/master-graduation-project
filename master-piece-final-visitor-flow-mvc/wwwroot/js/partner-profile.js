@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             setTimeout(() => {
                 // ننتقل إلى صفحة إرسال الطلب
-                window.SitePrefs.navigate('exchange-request.html?partner=ahmad-hassan');
+                window.SitePrefs.navigate('/PeerRequests/Compose?partner=ahmad-hassan');
             }, 800);
         });
     }

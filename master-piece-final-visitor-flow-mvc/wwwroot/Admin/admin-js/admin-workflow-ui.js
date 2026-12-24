@@ -39,7 +39,7 @@
                 feedback(f,'Validation passed. No password was stored or changed.');f.reset();return;
             }
             if(kind==='recovery'){feedback(f,'If a matching account exists, the connected service would send a recovery link. No email was sent.');return;}
-            if(kind==='plan-request'){window.SitePrefs.navigate('AI.html');return;}
+            if(kind==='plan-request'){window.SitePrefs.navigate('/Career/Assistant');return;}
             if(kind==='expert-booking')throw Error('This sample learner has Free access and no expert credits. Review Plus first. The backend will verify entitlement, credit, expert approval, and slot availability.');
             if(kind==='checkout'){feedback(f,'Checkout summary: Plus · '+(get('billing')==='yearly'?'$84 per year':'$9 per month')+' (proposed). Includes 1 expert credit per subscription month. No payment was made and no subscription was activated.');return;}
             if(kind==='expert-application'&&get('route')==='community')throw Error('A real community application requires verified teaching history. This sample has no verified history; use the external-evidence route for a preview.');

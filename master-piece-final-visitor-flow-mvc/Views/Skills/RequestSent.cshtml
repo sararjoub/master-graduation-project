@@ -4,13 +4,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Request Sent - Skills Swap</title>
 
-    <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/request-sent.css">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/request-sent.css">
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
 }
 @await Html.PartialAsync("_Navigation")
 <section class="sent-section"><div class="container"><article class="sent-card animate-scale-in">
@@ -31,16 +31,16 @@
         <p><strong>Learning goal</strong> @Model.Message</p>
     </div>
     <div class="sent-actions">
-        <a class="btn btn-primary" href="/swap-requests.html?tab=@(Model.Incoming ? "incoming" : "outgoing")">View Requests</a>
+        <a class="btn btn-primary" href="/PeerRequests/List?tab=@(Model.Incoming ? "incoming" : "outgoing")">View Requests</a>
         @if (Model.Status == RequestStatus.Accepted)
         {
-            <a class="btn btn-outline" href="/sessions.html?requestId=@Model.Id">Manage Sessions</a>
-            <a class="btn btn-outline" href="/chat.html?requestId=@Model.Id">Learning Chat</a>
+            <a class="btn btn-outline" href="/Sessions/Sessions?requestId=@Model.Id">Manage Sessions</a>
+            <a class="btn btn-outline" href="/LearningChat/Index?requestId=@Model.Id">Learning Chat</a>
         }
     </div>
 </article></div></section>
 @await Html.PartialAsync("_Footer2")
-    <script src="js/animations.js"></script>
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
+    <script src="/js/animations.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

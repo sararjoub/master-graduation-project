@@ -13,8 +13,8 @@
         <p>Expert <strong>@Model.Session.Expert</strong></p>
         <p><partial name="_ExpertLocalDate" model="Model.Session.StartsAt.UtcDateTime" /> · @Model.Session.DurationMinutes minutes</p>
         <p>Credits remaining in this booking's credit period <strong>@Model.Remaining</strong></p>
-        <a class="btn btn-outline" href="/chat.html?requestId=@Model.Session.RequestId">Learning Chat</a>
-        <a class="btn btn-primary" href="/sessions.html#expert-sessions">View My Sessions</a>
+        <a class="btn btn-outline" href="/LearningChat/Index?requestId=@Model.Session.RequestId">Learning Chat</a>
+        <a class="btn btn-primary" href="/Sessions/Sessions#expert-sessions">View My Sessions</a>
     </section>
 </div></main>
 <partial name="_Footer2" />

@@ -110,7 +110,7 @@ public partial class AccountController
 
         // Only a trusted local checkout destination is retained through onboarding.
         var checkoutReturn = Enum.GetValues<BillingPeriod>()
-            .Any(period => returnUrl == $"/subscription-checkout.html?period={period}") ? returnUrl : null;
+            .Any(period => IsCheckoutReturn(returnUrl, period)) ? returnUrl : null;
         return await SignInGoogleMemberAsync(user, info, checkoutReturn);
     }
 
@@ -122,7 +122,7 @@ public partial class AccountController
         if (!result.Succeeded) return await GoogleErrorAsync("failed");
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         if (!user.IsProfileComplete && !Enum.GetValues<BillingPeriod>()
-                .Any(period => returnUrl == $"/subscription-checkout.html?period={period}"))
+                .Any(period => IsCheckoutReturn(returnUrl, period)))
             returnUrl = null;
         return await LoginDestinationAsync(user, returnUrl);
     }

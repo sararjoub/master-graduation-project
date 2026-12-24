@@ -1,39 +1,70 @@
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Controllers;
-using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.Mvc.Routing;
 
 namespace SkillsSwap;
 
-internal static class CleanPageUrls
+internal sealed class CleanPageUrls : IApplicationModelConvention
 {
-    public static void UseCleanPageUrls(this WebApplication app)
+    // These parameterized page routes predate MVC-style URLs as well.
+    private static readonly HashSet<string> LegacyDetailPages = new(StringComparer.OrdinalIgnoreCase)
     {
-        var routes = (IEndpointRouteBuilder)app;
-        var pages = new Lazy<Dictionary<string, string>>(() => routes.DataSources
-            .SelectMany(source => source.Endpoints)
-            .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is not null &&
-                endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains(HttpMethods.Get) == true &&
-                endpoint.RoutePattern.PathSegments.All(segment => segment.Parts.All(part => part is RoutePatternLiteralPart)))
-            .Select(endpoint => "/" + endpoint.RoutePattern.RawText!.TrimStart('/'))
-            .Where(path => path.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(path => path[..^5], StringComparer.OrdinalIgnoreCase));
+        "/expert-applications/{id:int}",
+        "/expert-applications/{id:int}/resubmit",
+        "/expert-booking/confirmed/{id:long}"
+    };
 
+    private sealed record LegacyPage;
+
+    public void Apply(ApplicationModel application)
+    {
+        foreach (var controller in application.Controllers)
+        foreach (var action in controller.Actions)
+        foreach (var selector in action.Selectors.ToArray())
+        {
+            var legacyRoute = selector.AttributeRouteModel;
+            var legacyPath = legacyRoute?.Template;
+            if (legacyRoute is null || legacyPath is null) continue;
+
+            var isHtml = legacyPath.EndsWith(".html", StringComparison.OrdinalIgnoreCase);
+            var isGet = selector.EndpointMetadata.OfType<HttpMethodAttribute>()
+                .Any(attribute => attribute.HttpMethods.Contains(HttpMethods.Get));
+            if (!isHtml && (!isGet || !LegacyDetailPages.Contains(legacyPath))) continue;
+
+            var prefix = controller.RouteValues.ContainsKey("area") ? "/[area]" : string.Empty;
+            var parameters = isHtml ? string.Empty : "/" + legacyPath.Split('/').Single(segment => segment.StartsWith('{'));
+            var canonical = new SelectorModel(selector);
+            canonical.AttributeRouteModel!.Template = prefix + "/[controller]/[action]" + parameters;
+            action.Selectors.Add(canonical);
+
+            // Old forms still execute the same action with their original HTTP method and filters.
+            legacyRoute.SuppressLinkGeneration = true;
+            if (isGet) selector.EndpointMetadata.Add(new LegacyPage());
+
+            if (isHtml)
+            {
+                var shortAlias = new SelectorModel(selector);
+                shortAlias.AttributeRouteModel!.Template = legacyPath[..^5];
+                action.Selectors.Add(shortAlias);
+            }
+        }
+    }
+
+    public static void RedirectLegacyPages(WebApplication app)
+    {
+        var links = app.Services.GetRequiredService<LinkGenerator>();
         app.Use(async (context, next) =>
         {
-            var path = context.Request.Path.Value ?? string.Empty;
-            if (pages.Value.TryGetValue(path, out var legacyPath))
+            var endpoint = context.GetEndpoint();
+            if (endpoint?.Metadata.GetMetadata<LegacyPage>() is not null &&
+                endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is { } action)
             {
-                // MVC and its existing policies still receive their original route.
-                context.Request.Path = new PathString(legacyPath);
-            }
-            else if (HttpMethods.IsGet(context.Request.Method) &&
-                path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) &&
-                pages.Value.TryGetValue(path[..^5], out legacyPath))
-            {
-                var cleanPath = context.Request.PathBase.Add(new PathString(legacyPath[..^5]));
-                context.Response.Redirect(cleanPath.ToUriComponent() + context.Request.QueryString.ToUriComponent());
-                return;
+                var path = links.GetPathByAction(context, action.ActionName, action.ControllerName, context.Request.RouteValues);
+                if (path is not null)
+                {
+                    context.Response.Redirect(path + context.Request.QueryString.ToUriComponent());
+                    return;
+                }
             }
 
             await next(context);

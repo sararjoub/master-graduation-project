@@ -10,7 +10,7 @@
 <main class="membership-page paypal-checkout-page" data-paypal-flow>
     <header class="paypal-heading">
         <div>
-            <a class="paypal-back-link" href="@($"/pricing.html?period={Model.Period}&{preferences}")">
+            <a class="paypal-back-link" href="@($"/Membership/Pricing?period={Model.Period}&{preferences}")">
                 <span aria-hidden="true">@(ar ? "→" : "←")</span> @T("Back to pricing", "العودة للأسعار")
             </a>
             <h1>@T("Review your Plus order", "راجع طلب اشتراك Plus")</h1>

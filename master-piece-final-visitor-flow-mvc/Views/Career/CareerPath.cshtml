@@ -12,13 +12,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Career Path - Skills Swap</title>
 
-    <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/career-path.css" asp-append-version="true">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/career-path.css" asp-append-version="true">
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
 
 
 }
@@ -83,7 +83,7 @@
                             {
                                 <a class="btn btn-primary" asp-action="CareerPathSetup">Generate My Learning Path</a>
                             }
-                            <a class="btn btn-outline" href="/categories.html">Explore skills directly</a>
+                            <a class="btn btn-outline" href="/Skills/Categories">Explore skills directly</a>
                         </div>
                     </div>
                 </section>
@@ -188,7 +188,7 @@
                                         else if (isCurrent && stage.CurrentTier != AccessTier.Free && !Model.HasPlus)
                                         {
                                             <p class="timeline-lock-note">@T("This stage requires active Plus membership.", "تتطلب هذه المرحلة اشتراك Plus نشطًا.")</p>
-                                            <a class="btn btn-outline btn-sm" href="/pricing.html">@T("Upgrade to Plus", "الترقية إلى Plus")</a>
+                                            <a class="btn btn-outline btn-sm" href="/Membership/Pricing">@T("Upgrade to Plus", "الترقية إلى Plus")</a>
                                         }
                                         else if (isCurrent)
                                         {
@@ -247,7 +247,7 @@
                                     else
                                     {
                                         <p>@(total > 0 && complete == total ? "All milestones are complete." : "No stage can be started from this path right now.")</p>
-                                        <a href="/categories.html" class="btn btn-primary btn-sm">Explore skills directly</a>
+                                        <a href="/Skills/Categories" class="btn btn-primary btn-sm">Explore skills directly</a>
                                     }
                                 </div>
                             </div>

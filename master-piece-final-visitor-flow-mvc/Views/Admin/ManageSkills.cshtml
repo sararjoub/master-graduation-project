@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Skills | Skills Swap Admin</title>
 
-    <link rel="stylesheet" href="../../css/shared.css">
-    <link rel="stylesheet" href="../admin-css/admin-shared.css">
-    <link rel="stylesheet" href="../admin-css/admin-mange-skills.css">
-<link rel="stylesheet" href="../admin-css/admin-skill-view.css"><script src="../../js/site-preferences-init.js"></script><link rel="stylesheet" href="../../css/site-preferences.css">
-<link rel="stylesheet" href="../../css/responsive-refinements.css">
-<link rel="stylesheet" href="../../css/brand.css">
-<link rel="icon" type="image/svg+xml" href="../../assests/brand-mark.svg">
-<link rel="stylesheet" href="../../css/interface-polish.css">
-<script src="../../js/skill-access.js"></script>
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/Admin/admin-css/admin-shared.css">
+    <link rel="stylesheet" href="/Admin/admin-css/admin-mange-skills.css">
+<link rel="stylesheet" href="/Admin/admin-css/admin-skill-view.css"><script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
+<script src="/js/skill-access.js"></script>
 }
 
 
@@ -44,7 +44,7 @@
                 </div>
 
                 <div class="admin-page-header-actions">
-                    <a href="add-edit-skill.html"
+                    <a href="/Admin/Skills/Edit"
                        class="admin-btn admin-btn-primary">
                         + Add New Skill
                     </a>
@@ -119,7 +119,7 @@
                                     <td><span class="admin-badge @(skill.Level == SkillLevel.Advanced ? "admin-badge-warning" : "admin-badge-info")"><span>@skill.Level</span> · <span>@skill.AccessTier</span></span></td>
                                     <td><span class="admin-badge @(skill.Status == PublicationStatus.Published ? "admin-badge-success" : "admin-badge-warning")">@skill.Status</span></td>
                                     <td><strong>@skill.UserCount</strong> users</td>
-                                    <td><div class="admin-table-actions skill-text-actions"><button type="button" class="admin-table-action-btn skill-action-view" data-view-skill data-name="@(arabic ? skill.NameAr : skill.Name)" data-description="@skill.Description" data-category="@(arabic ? skill.CategoryNameAr : skill.CategoryName)" data-subcategory="@(arabic ? skill.SubCategoryNameAr : skill.SubCategoryName)" data-level="@skill.Level" data-access="@skill.AccessTier" data-status="@skill.Status" data-users="@skill.UserCount">View</button><a href="/Admin/admin-html/add-edit-skill.html?id=@skill.Id" class="admin-table-action-btn skill-action-edit">Edit</a><form method="post" action="/Admin/skills/toggle-archive">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@skill.Id"><button class="admin-table-action-btn" type="submit">@(skill.Status == PublicationStatus.Archived ? "Restore to draft" : "Archive")</button></form></div></td>
+                                    <td><div class="admin-table-actions skill-text-actions"><button type="button" class="admin-table-action-btn skill-action-view" data-view-skill data-name="@(arabic ? skill.NameAr : skill.Name)" data-description="@skill.Description" data-category="@(arabic ? skill.CategoryNameAr : skill.CategoryName)" data-subcategory="@(arabic ? skill.SubCategoryNameAr : skill.SubCategoryName)" data-level="@skill.Level" data-access="@skill.AccessTier" data-status="@skill.Status" data-users="@skill.UserCount">View</button><a href="/Admin/Skills/Edit?id=@skill.Id" class="admin-table-action-btn skill-action-edit">Edit</a><form method="post" action="/Admin/skills/toggle-archive">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@skill.Id"><button class="admin-table-action-btn" type="submit">@(skill.Status == PublicationStatus.Archived ? "Restore to draft" : "Archive")</button></form></div></td>
                                 </tr>
                             }
                             </tbody>
@@ -172,10 +172,10 @@
 
 </div>
 
-<script src="../admin-js/admin-shared.js"></script>
-<script src="../admin-js/admin-skills-db.js"></script>
+<script src="/Admin/admin-js/admin-shared.js"></script>
+<script src="/Admin/admin-js/admin-skills-db.js"></script>
 
-<script src="../admin-js/admin-workflow-links.js"></script>
-<script src="../../js/site-ar.js"></script><script src="../../js/site-preferences.js"></script>
-<script src="../../js/icon-tones.js"></script>
-<script src="../../js/interface-polish.js"></script>
+<script src="/Admin/admin-js/admin-workflow-links.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>

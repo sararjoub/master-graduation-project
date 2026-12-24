@@ -61,16 +61,16 @@
     <div class="membership-actions">
         @if (Model.Status == PaymentStatus.Paid)
         {
-            <a class="btn btn-primary" href="/dashboard.html">Go to Dashboard</a>
-            <a class="btn btn-outline" href="/subscription.html">Manage subscription</a>
+            <a class="btn btn-primary" href="/Account/Dashboard">Go to Dashboard</a>
+            <a class="btn btn-outline" href="/Membership/Subscription">Manage subscription</a>
         }
         else
         {
             @if ((Model.Status is PaymentStatus.Failed or PaymentStatus.Cancelled) && ViewData["DemoEnabled"] is true)
             {
-                <a class="btn btn-primary" href="/subscription-checkout.html?period=@Model.Subscription.BillingPeriod">Try again</a>
+                <a class="btn btn-primary" href="/Membership/SubscriptionCheckout?period=@Model.Subscription.BillingPeriod">Try again</a>
             }
-            <a class="btn btn-outline" href="/pricing.html?period=@Model.Subscription.BillingPeriod">Back to pricing</a>
+            <a class="btn btn-outline" href="/Membership/Pricing?period=@Model.Subscription.BillingPeriod">Back to pricing</a>
         }
     </div>
 </section>

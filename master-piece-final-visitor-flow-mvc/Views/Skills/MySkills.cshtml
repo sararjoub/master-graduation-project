@@ -4,7 +4,7 @@
 <partial name="_Navigation" />
 <main class="wf-section"><div class="wf-container expert-member expert-sections">
 <header class="wf-header"><h1>Manage Skills</h1><p>Update the skills you teach and the skills you want to learn.</p>
-<nav class="expert-actions" aria-label="Skill lists"><a class="btn btn-outline" href="#teach-skills">Teach Skills</a><a class="btn btn-outline" href="#learn-skills">Learn Skills</a><a class="btn btn-outline" href="/profile.html">Back to profile</a></nav></header>
+<nav class="expert-actions" aria-label="Skill lists"><a class="btn btn-outline" href="#teach-skills">Teach Skills</a><a class="btn btn-outline" href="#learn-skills">Learn Skills</a><a class="btn btn-outline" href="/Account/Profile">Back to profile</a></nav></header>
 @if (TempData["SkillsSuccess"] is string success) { <p class="expert-notice" role="status">@success</p> }
 @if (TempData["SkillsError"] is string error) { <p class="expert-notice" role="alert">@error</p> }
 @foreach (var intent in new[] { SkillIntent.Teach, SkillIntent.Learn })

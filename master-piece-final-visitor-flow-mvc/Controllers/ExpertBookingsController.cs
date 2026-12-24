@@ -43,7 +43,7 @@ public sealed class ExpertBookingsController(ExpertBookingService bookings) : Co
         var feedback = await bookings.ReviewAsync(MemberId, id, rating, comment, ct);
         if (feedback is null) return NotFound();
         TempData["ExpertReviewFeedback"] = feedback;
-        return Redirect("/sessions.html#expert-sessions");
+        return Redirect("/Sessions/Sessions#expert-sessions");
     }
 
     [HttpPost("/expert-booking/{id:long}/dispute"), ValidateAntiForgeryToken]
@@ -54,7 +54,7 @@ public sealed class ExpertBookingsController(ExpertBookingService bookings) : Co
         var feedback = await settlement.DisputeAsync(id, MemberId, reason, ct);
         if (feedback is null) return NotFound();
         TempData["ExpertDisputeFeedback"] = feedback;
-        return Redirect("/sessions.html#expert-sessions");
+        return Redirect("/Sessions/Sessions#expert-sessions");
     }
 
     [HttpPost("/expert-booking/{id:long}/demo-advance"), ValidateAntiForgeryToken]
@@ -65,7 +65,7 @@ public sealed class ExpertBookingsController(ExpertBookingService bookings) : Co
         var feedback = await demonstration.AdvanceAsync(id, MemberId, step == "settle", ct);
         if (feedback is null) return NotFound();
         TempData["DefenseDemoFeedback"] = feedback;
-        return Redirect("/sessions.html#expert-sessions");
+        return Redirect("/Sessions/Sessions#expert-sessions");
     }
 
     [HttpGet("/expert-booking/confirmed/{id:long}")]

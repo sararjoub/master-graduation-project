@@ -33,18 +33,18 @@
     }
     else
     {
-        <a href="/learning-journey.html" class="dropdown-item">My Learning Path</a>
-        <a href="/subscription.html" class="dropdown-item">My Subscription</a>
-        <a href="/apply-expert.html" class="dropdown-item">Apply as an Expert</a>
-        <a href="/my-expert-applications.html" class="dropdown-item">My Expert Applications</a>
+        <a href="/Career/LearningJourney" class="dropdown-item">My Learning Path</a>
+        <a href="/Membership/Subscription" class="dropdown-item">My Subscription</a>
+        <a href="/ExpertApplications/Apply" class="dropdown-item">Apply as an Expert</a>
+        <a href="/ExpertApplications/Index" class="dropdown-item">My Expert Applications</a>
         @if (Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var expertId) &&
             await ExpertEligibility.HasQualificationAsync(expertId, Context.RequestAborted))
         {
-            <a href="/expert-workspace.html" class="dropdown-item">Expert Workspace</a>
+            <a href="/Sessions/ExpertWorkspace" class="dropdown-item">Expert Workspace</a>
         }
         @if (!plus)
         {
-            <a href="/pricing.html" class="dropdown-item">Upgrade to Plus</a>
+            <a href="/Membership/Pricing" class="dropdown-item">Upgrade to Plus</a>
         }
     }
 }

@@ -134,13 +134,13 @@ function initialize(root) {
         return typeof slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
     }
     const routes = {
-        home: '/home', about: '/about', catalogue: '/categories', register: '/signup',
-        login: '/login', help: '/help', plans: '/pricing', contact: '/contact', forgot: '/forgot-password',
-        verify: '/verify-email', setup: '/profile-setup', dashboard: '/dashboard', profile: '/profile',
-        'my-skills': '/my-skills', partners: '/skill-partners', requests: '/swap-requests', sessions: '/sessions',
-        chat: '/chat', subscription: '/subscription', path: '/career-path-setup', timeline: '/career-path',
-        history: '/learning-paths', 'apply-expert': '/apply-expert', 'expert-applications': '/my-expert-applications',
-        workspace: '/expert-workspace'
+        home: '/Home/Index', about: '/Home/About', catalogue: '/Skills/Categories', register: '/Account/Signup',
+        login: '/Account/Login', help: '/Home/Help', plans: '/Membership/Pricing', contact: '/Contact/Index', forgot: '/Account/ForgotPassword',
+        verify: '/Account/VerifyEmail', setup: '/Account/ProfileSetup', dashboard: '/Account/Dashboard', profile: '/Account/Profile',
+        'my-skills': '/ManageSkills/Index', partners: '/Skills/SkillPartners', requests: '/PeerRequests/List', sessions: '/Sessions/Sessions',
+        chat: '/LearningChat/Index', subscription: '/Membership/Subscription', path: '/Career/CareerPathSetup', timeline: '/Career/CareerPath',
+        history: '/Career/Saved', 'apply-expert': '/ExpertApplications/Apply', 'expert-applications': '/ExpertApplications/Index',
+        workspace: '/Sessions/ExpertWorkspace'
     };
 
     function element(tag, className, text) {
@@ -175,7 +175,7 @@ function initialize(root) {
                 if (!safeSlug(group?.slug) || typeof group.name !== 'string') continue;
                 const item = element('li');
                 const link = element('a', 'ss-ai-result-title', group.name);
-                const route = group.subcategory === true ? '/sub-category' : '/category-overview';
+                const route = group.subcategory === true ? '/Skills/SubCategory' : '/Skills/CategoryOverview';
                 link.href = route + '?' + new URLSearchParams({ slug: group.slug });
                 item.append(link);
                 list.append(item);
@@ -188,7 +188,7 @@ function initialize(root) {
             const item = element('div', 'ss-ai-result');
             const title = element('a', 'ss-ai-result-title', skill.name);
             title.dir = 'auto';
-            title.href = '/skill-details?' + new URLSearchParams({ slug: skill.slug });
+            title.href = '/Skills/SkillDetails?' + new URLSearchParams({ slug: skill.slug });
             item.append(title);
             const details = [skill.category, copy.cards[skill.level], skill.requiresPlus ? copy.cards.plus : copy.cards.free]
                 .filter(Boolean).join(' · ');

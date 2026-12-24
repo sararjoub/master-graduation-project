@@ -67,7 +67,7 @@ public partial class AccountController(
         {
             foreach (var period in Enum.GetValues<BillingPeriod>())
             {
-                if (returnUrl != $"/subscription-checkout.html?period={period}") continue;
+                if (!IsCheckoutReturn(returnUrl, period)) continue;
                 TempData["MembershipPeriod"] = (int)period;
                 return RedirectToAction(nameof(ProfileSetup));
             }
@@ -81,7 +81,7 @@ public partial class AccountController(
         // نفس صفحة الدخول، لكن الأدمن ينتقل إلى لوحة تحكم الأدمن.
         if (await userManager.IsInRoleAsync(user, "Admin"))
         {
-            return Redirect("/Admin/admin-html/dashboard.html");
+            return Redirect("/Admin/Dashboard/Index");
         }
 
         // المستخدم العادي يجب أن يكمل ملفه أولاً.
@@ -98,6 +98,11 @@ public partial class AccountController(
             controllerName: "Account"
         );
     }
+
+    private static bool IsCheckoutReturn(string? returnUrl, BillingPeriod period) =>
+        returnUrl == $"/Membership/SubscriptionCheckout?period={period}" ||
+        returnUrl == $"/subscription-checkout.html?period={period}" ||
+        returnUrl == $"/subscription-checkout?period={period}";
 
     private bool PasskeysAvailable => HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<MemberPasskeyOptions>>()
         .Value.IsAvailable(Request);
@@ -526,7 +531,7 @@ public partial class AccountController(
         await db.SaveChangesAsync();
         if (TempData["MembershipPeriod"] is int selected && Enum.IsDefined((BillingPeriod)selected))
             return RedirectToAction("SubscriptionCheckout", "Membership", new { period = (BillingPeriod)selected });
-        return Redirect("/welcome.html?mode=member");
+        return Redirect("/Account/Welcome?mode=member");
     }
 
     [HttpPost("/account/logout")]
@@ -535,7 +540,7 @@ public partial class AccountController(
     public async Task<IActionResult> Logout()
     {
         await signInManager.SignOutAsync();
-        return Redirect("/home.html");
+        return Redirect("/Home/Index");
     }
 
     [HttpGet("/dashboard.html")]

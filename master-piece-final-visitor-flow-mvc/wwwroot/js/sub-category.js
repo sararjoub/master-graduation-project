@@ -66,4 +66,4 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('loginRequiredModal').classList.add('hidden');
     });
 });
-document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('#skillsGrid .skill-card').forEach(card=>{const b=card.querySelector('.start-learning-btn');if(!b)return;b.classList.add('btn','btn-primary');b.removeAttribute('onclick');b.addEventListener('click',()=>{if(card.dataset.access==='plus'&&!window.SkillAccess.isPlus()){window.SkillAccess.showUpgrade();return;}window.SitePrefs.navigate('skill-details.html?skill='+encodeURIComponent(card.dataset.skillId));});});});
+document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('#skillsGrid .skill-card').forEach(card=>{const b=card.querySelector('.start-learning-btn');if(!b)return;b.classList.add('btn','btn-primary');b.removeAttribute('onclick');b.addEventListener('click',()=>{if(card.dataset.access==='plus'&&!window.SkillAccess.isPlus()){window.SkillAccess.showUpgrade();return;}window.SitePrefs.navigate('/Skills/SkillDetails?skill='+encodeURIComponent(card.dataset.skillId));});});});

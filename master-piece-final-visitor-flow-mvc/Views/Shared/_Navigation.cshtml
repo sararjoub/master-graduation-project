@@ -8,10 +8,11 @@
         ViewContext.RouteData.Values["action"] as string is "Categories" or "CategoryOverview" or "SubCategory" or "SkillDetails" or "TechnologyCategory";
     var navigationInitials = NameFormatting.Initials(navigationUser?.FullName);
     var isMember = navigationUser is not null && User.IsInRole("Member") && !User.IsInRole("Admin");
-    var path = Context.Request.Path.Value;
-    var dashboardActive = path == "/dashboard.html";
+    var currentController = ViewContext.RouteData.Values["controller"] as string;
+    var currentAction = ViewContext.RouteData.Values["action"] as string;
+    var dashboardActive = currentController == "Account" && currentAction == "Dashboard";
     var careerActive = ViewContext.RouteData.Values["controller"] as string == "Career";
-    var discoveryActive = path is "/skill-partners.html" or "/partner-profile.html" or "/expert-profile.html";
+    var discoveryActive = currentController == "Skills" && currentAction is "SkillPartners" or "PartnerProfile" or "ExpertProfile";
     var discoverySkill = ViewData.Model switch
     {
         SkillDetailsViewModel skill => skill.Slug,
@@ -19,27 +20,27 @@
         VerifiedExpertProfile expert => expert.SkillSlug,
         _ => null
     };
-    var findPartnersUrl = string.IsNullOrWhiteSpace(discoverySkill) ? "/skill-partners.html" :
-        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/skill-partners.html", "skillSlug", discoverySkill);
+    var findPartnersUrl = string.IsNullOrWhiteSpace(discoverySkill) ? "/Skills/SkillPartners" :
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/Skills/SkillPartners", "skillSlug", discoverySkill);
 }
 <nav class="navbar navbar-authed">
     <div class="navbar-container">
         
         <!-- الشعار -->
-        <a href="/home.html" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
+        <a href="/Home/Index" class="navbar-logo"><span class="brand-symbol"><svg data-brand-mark viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10L3 14L7 18M3 14H15M17 6L21 10L17 14M21 10H9"/></g></svg></span><span class="brand-text"><span class="brand-wordmark" data-no-translate>Skills <span>Swap</span></span></span></a>
 
         <!-- روابط التنقل -->
         <div class="navbar-links">
             @if (isMember)
             {
-                <a href="/dashboard.html" class="navbar-link @(dashboardActive ? "active" : null)" aria-current="@(dashboardActive ? "page" : null)">Dashboard</a>
+                <a href="/Account/Dashboard" class="navbar-link @(dashboardActive ? "active" : null)" aria-current="@(dashboardActive ? "page" : null)">Dashboard</a>
             }
             else
             {
-                <a href="/home.html" class="navbar-link">Home</a>
+                <a href="/Home/Index" class="navbar-link">Home</a>
             }
-            <a href="/categories.html" class="navbar-link @(categoriesActive ? "active" : "")" aria-current="@(categoriesActive ? "page" : null)">Categories</a>
-            <a href="/learning-journey.html" class="navbar-link @(careerActive ? "active" : null)" aria-current="@(careerActive ? "page" : null)">Career Path</a>
+            <a href="/Skills/Categories" class="navbar-link @(categoriesActive ? "active" : "")" aria-current="@(categoriesActive ? "page" : null)"><partial name="_CatalogueDisplayName" model='("Skills", "المهارات")' /></a>
+            <a href="/Career/LearningJourney" class="navbar-link @(careerActive ? "active" : null)" aria-current="@(careerActive ? "page" : null)">Career Path</a>
             <a href="@findPartnersUrl" class="navbar-link @(discoveryActive ? "active" : null)" aria-current="@(discoveryActive ? "page" : null)">Find Partners</a>
         </div>
 
@@ -72,19 +73,19 @@
                     
                     <div class="dropdown-divider"></div> @await Html.PartialAsync("_ProfileMembership", "links")
                     
-                    <a href="/profile.html" class="dropdown-item">
+                    <a href="/Account/Profile" class="dropdown-item">
                         <span class="dropdown-icon">👤</span>
                         My Profile
                     </a>
-                    <a href="/dashboard.html" class="dropdown-item">
+                    <a href="/Account/Dashboard" class="dropdown-item">
                         <span class="dropdown-icon">📊</span>
                         Dashboard
                     </a>
-                    <a href="/my-skills.html" class="dropdown-item">
+                    <a href="/ManageSkills/Index" class="dropdown-item">
                         <span class="dropdown-icon">🎯</span>
                         My Skills
                     </a>
-                    <a href="/swap-requests.html" class="dropdown-item">
+                    <a href="/PeerRequests/List" class="dropdown-item">
                         <span class="dropdown-icon">🔄</span>
                         Swap Requests
                     </a>
@@ -101,8 +102,8 @@
             }
             else
             {
-                <a href="/login.html" class="btn btn-outline">Login</a>
-                <a href="/signup.html" class="btn btn-primary">Sign Up</a>
+                <a href="/Account/Login" class="btn btn-outline">Login</a>
+                <a href="/Account/Signup" class="btn btn-primary">Sign Up</a>
             }
 
         </div>

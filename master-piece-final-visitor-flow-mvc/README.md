@@ -172,3 +172,9 @@ The assistant suite uses test data and mocked Gemini responses. For SQL Server i
 ## Design reference
 
 The [Skills Swap Figma design](https://www.figma.com/design/JYHU8VnkKdfMe62bl6MhxT/Skills-Swap-%C2%B7-Complete-Individual-User-Flow?node-id=0-1&t=xeU2gOqMuB3bXGL7-1) documents the original interaction design. The MVC project is the working implementation.
+
+## Project Documentation & Presentation
+
+- [Graduation Project Documentation (Word)](./Documentation/Skills_Swap_Graduation_Project_Documentation_Final_Updated.docx)
+
+- [Graduation Project Presentation (PowerPoint)](./Documentation/Skills_Swap_Graduation_Presentation_Canvas.pptx)

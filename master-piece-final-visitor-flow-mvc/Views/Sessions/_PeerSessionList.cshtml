@@ -34,7 +34,7 @@
                         </div>
                         <span class="wf-badge peer-session-state">@(elapsed ? "Scheduled · Completion pending" : state)</span>
                         <div class="peer-session-actions peer-session-row-actions">
-                            <a class="btn btn-outline btn-sm" href="/session-details.html?id=@row.Id">View details</a>
+                            <a class="btn btn-outline btn-sm" href="/Sessions/SessionDetails?id=@row.Id">View details</a>
                             @await Html.PartialAsync("_VideoMeetingActions", row)
                         </div>
                     </li>

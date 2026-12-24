@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 showNotification('Welcome back, Admin! ✓', 'success');
 
                 setTimeout(() => {
-                    window.SitePrefs.navigate('dashboard.html');
+                    window.SitePrefs.navigate('/Admin/Dashboard/Index');
                 }, 800);
             }, 1200);
         });

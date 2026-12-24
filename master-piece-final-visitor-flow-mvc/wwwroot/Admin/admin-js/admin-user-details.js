@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================
     if (editUserBtn) {
         editUserBtn.addEventListener('click', () => {
-            window.SitePrefs.navigate('edit-user.html');
+            window.SitePrefs.navigate('/Admin/Users/Edit');
         });
     }
 
@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 action: () => {
                     showAdminNotification('User deleted successfully.', 'success');
                     setTimeout(() => {
-                        window.SitePrefs.navigate('manage-users.html');
+                        window.SitePrefs.navigate('/Admin/Users/Index');
                     }, 1200);
                 }
             });

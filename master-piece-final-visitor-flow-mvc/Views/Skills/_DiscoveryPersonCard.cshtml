@@ -11,9 +11,9 @@
         {
             <li>
                 @if (Model.IsVerifiedExpert)
-                { <a href="/expert-profile.html?expertId=@Model.UserId&skillId=@skill.Id"><span>Verified for</span> <partial name="_CatalogueDisplayName" model="(skill.Name, skill.NameAr)" /></a> }
+                { <a href="/Skills/ExpertProfile?expertId=@Model.UserId&skillId=@skill.Id"><span>Verified for</span> <partial name="_CatalogueDisplayName" model="(skill.Name, skill.NameAr)" /></a> }
                 else
-                { <a href="/skill-partners.html?skillSlug=@Uri.EscapeDataString(skill.Slug)"><partial name="_CatalogueDisplayName" model="(skill.Name, skill.NameAr)" /></a> }
+                { <a href="/Skills/SkillPartners?skillSlug=@Uri.EscapeDataString(skill.Slug)"><partial name="_CatalogueDisplayName" model="(skill.Name, skill.NameAr)" /></a> }
                 <span> · @skill.Level</span>
             </li>
         }
@@ -21,19 +21,19 @@
     }
     else if (Model.IsVerifiedExpert)
     {
-        <a class="btn btn-outline" href="/expert-profile.html?expertId=@Model.UserId&skillId=@Model.SkillId">View expert profile</a>
+        <a class="btn btn-outline" href="/Skills/ExpertProfile?expertId=@Model.UserId&skillId=@Model.SkillId">View expert profile</a>
         <span class="action-note">Booking is not available yet and will require Plus</span>
     }
     else if (Model.AcceptedRelationshipId is long relationshipId)
     {
-        <a class="btn btn-primary" href="/sessions.html?requestId=@relationshipId">Manage Sessions</a>
+        <a class="btn btn-primary" href="/Sessions/Sessions?requestId=@relationshipId">Manage Sessions</a>
     }
     else if (Model.PendingPeerRequestId is long pendingId)
     {
-        <a class="btn btn-primary" href="/request-sent.html?id=@pendingId">View Existing Request</a>
+        <a class="btn btn-primary" href="/PeerRequests/Detail?id=@pendingId">View Existing Request</a>
     }
     else
     {
-        <a class="btn btn-primary" href="/exchange-request.html?teacherId=@Model.UserId&skillId=@Model.SkillId">Request learning</a>
+        <a class="btn btn-primary" href="/PeerRequests/Compose?teacherId=@Model.UserId&skillId=@Model.SkillId">Request learning</a>
     }</div>
 </article>

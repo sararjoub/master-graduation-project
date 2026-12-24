@@ -4,13 +4,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Send Exchange Request - Skills Swap</title>
 
-    <link rel="stylesheet" href="css/shared.css">
-    <link rel="stylesheet" href="css/exchange-request.css">
-<script src="js/site-preferences-init.js"></script><link rel="stylesheet" href="css/site-preferences.css">
-<link rel="stylesheet" href="css/responsive-refinements.css">
-<link rel="stylesheet" href="css/brand.css">
-<link rel="icon" type="image/svg+xml" href="assests/brand-mark.svg">
-<link rel="stylesheet" href="css/interface-polish.css">
+    <link rel="stylesheet" href="/css/shared.css">
+    <link rel="stylesheet" href="/css/exchange-request.css">
+<script src="/js/site-preferences-init.js"></script><link rel="stylesheet" href="/css/site-preferences.css">
+<link rel="stylesheet" href="/css/responsive-refinements.css">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="icon" type="image/svg+xml" href="/assests/brand-mark.svg">
+<link rel="stylesheet" href="/css/interface-polish.css">
 }
 @await Html.PartialAsync("_Navigation")
 <section class="exchange-section"><div class="container">
@@ -33,12 +33,12 @@
             {
                 <div class="exchange-form">
                     <p role="status">You already have an active learning request for this teacher and skill.</p>
-                    <a class="btn btn-primary" href="/request-sent.html?id=@activeId">View Existing Request</a>
+                    <a class="btn btn-primary" href="/PeerRequests/Detail?id=@activeId">View Existing Request</a>
                 </div>
             }
             else
             {
-            <form class="exchange-form" action="/exchange-request.html" method="post">
+            <form class="exchange-form" action="/PeerRequests/Create" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="TeacherId" value="@Model.Input.TeacherId">
                 <input type="hidden" name="SkillId" value="@Model.Input.SkillId">
@@ -48,7 +48,7 @@
                     <textarea id="message" name="Message" class="form-textarea" rows="5" maxlength="1500" required>@Model.Input.Message</textarea>
                 </div>
                 <div class="form-actions">
-                    <a class="btn btn-outline btn-large" href="/skill-partners.html?skillSlug=@Uri.EscapeDataString(Model.Target.SkillSlug)">Cancel</a>
+                    <a class="btn btn-outline btn-large" href="/Skills/SkillPartners?skillSlug=@Uri.EscapeDataString(Model.Target.SkillSlug)">Cancel</a>
                     <button type="submit" class="btn btn-primary btn-large">Send Learning Request →</button>
                 </div>
             </form>
@@ -57,7 +57,7 @@
     </div>
 </div></section>
 @await Html.PartialAsync("_Footer2")
-    <script src="js/animations.js"></script>
-<script src="js/site-ar.js"></script><script src="js/site-preferences.js"></script>
-<script src="js/icon-tones.js"></script>
-<script src="js/interface-polish.js"></script>
+    <script src="/js/animations.js"></script>
+<script src="/js/site-ar.js"></script><script src="/js/site-preferences.js"></script>
+<script src="/js/icon-tones.js"></script>
+<script src="/js/interface-polish.js"></script>
