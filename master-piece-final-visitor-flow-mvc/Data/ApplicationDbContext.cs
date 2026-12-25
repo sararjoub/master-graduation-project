@@ -5,9 +5,14 @@ using SkillsSwap.Models;
 
 namespace SkillsSwap.Data;
 
-public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options,
+    NotificationSettings? notificationSettings = null, TimeProvider? notificationClock = null)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    internal bool NotificationsEnabled => notificationSettings?.Enabled == true;
+    internal TimeProvider NotificationClock => notificationClock ?? TimeProvider.System;
+    public DbSet<PlatformNotification> PlatformNotifications => Set<PlatformNotification>();
+
     public DbSet<MemberAccountStatusHistory> MemberAccountStatusHistory => Set<MemberAccountStatusHistory>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<Category> Categories => Set<Category>();
@@ -162,6 +167,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             if (fk.PrincipalEntityType.ClrType == typeof(ApplicationUser) &&
                 fk.DeclaringEntityType.ClrType != typeof(IdentityUserPasskey<Guid>))
                 fk.DeleteBehavior = DeleteBehavior.Restrict;
+
+        b.ApplyConfiguration(new PlatformNotificationConfiguration());
 
         if (b.Model.FindEntityType(typeof(IdentityUserPasskey<Guid>)) is not null)
             b.Entity<IdentityUserPasskey<Guid>>().HasKey(x => x.CredentialId).IsClustered(false);

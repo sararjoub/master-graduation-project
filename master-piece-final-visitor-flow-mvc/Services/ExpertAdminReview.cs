@@ -100,7 +100,7 @@ public sealed class ExpertAdminReview(ApplicationDbContext db, ExpertDocumentSto
             application.AdminReason = string.IsNullOrEmpty(reason) ? null : reason;
             application.ReviewedByUserId = reviewer;
             application.ReviewedAtUtc = now;
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             await transaction.CommitAsync(ct);
             return ExpertReviewResult.Saved;
         }

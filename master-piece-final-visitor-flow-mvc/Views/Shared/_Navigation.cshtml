@@ -53,6 +53,7 @@
             @if (navigationUser is not null)
             {
                 @await Html.PartialAsync("_LearningChatNavigation")
+                <partial name="_PlatformNotificationBell" model="false" />
                 <div class="navbar-user" id="userMenu">
                 <button class="navbar-avatar" id="avatarBtn">
                     <span>@navigationInitials</span>

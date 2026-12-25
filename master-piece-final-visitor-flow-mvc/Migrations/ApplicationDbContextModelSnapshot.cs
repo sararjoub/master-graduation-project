@@ -1619,6 +1619,66 @@ namespace SkillsSwap.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SkillsSwap.Models.PlatformNotification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("OccursAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ReadAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedGuid")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("RelatedId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("SkillId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId", "Audience", "Id")
+                        .HasFilter("[ReadAtUtc] IS NULL");
+
+                    b.HasIndex("RecipientId", "Audience", "CreatedAtUtc", "Id")
+                        .IsDescending(false, false, true, true);
+
+                    b.HasIndex("RecipientId", "Audience", "Kind", "EventKey")
+                        .IsUnique();
+
+                    b.ToTable("PlatformNotifications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlatformNotifications_Audience", "[Audience] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_PlatformNotifications_ReadAt", "[ReadAtUtc] IS NULL OR [ReadAtUtc] >= [CreatedAtUtc]");
+                        });
+                });
+
             modelBuilder.Entity("SkillsSwap.Models.Review", b =>
                 {
                     b.Property<long>("Id")
@@ -3127,6 +3187,15 @@ namespace SkillsSwap.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("SkillsSwap.Models.PlatformNotification", b =>
+                {
+                    b.HasOne("SkillsSwap.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SkillsSwap.Models.Review", b =>

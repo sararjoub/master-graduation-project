@@ -73,7 +73,7 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
             };
             if (error is not null) return error;
 
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct, actor);
             await tx.CommitAsync(ct);
             return null;
         }
@@ -144,7 +144,7 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
             if (pending is not null)
             {
                 // Materialize the key within the same transaction; fulfillment commits with the session.
-                await db.SaveChangesAsync(ct);
+                await db.SaveWithNotificationsAsync(ct);
                 pending.FulfilledSessionId = session.Id;
                 Resolve(pending, LearningSessionRequestStatus.Fulfilled, actor, now);
             }
@@ -275,7 +275,7 @@ public sealed class PeerSessionService(ApplicationDbContext db, TimeProvider clo
         {
             await MarkCompletedAsync(session, now, now, ct);
         }
-        await db.SaveChangesAsync(ct);
+        await db.SaveWithNotificationsAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
     }

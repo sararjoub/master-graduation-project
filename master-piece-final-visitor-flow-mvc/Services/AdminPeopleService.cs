@@ -121,7 +121,7 @@ public sealed class AdminPeopleService(ApplicationDbContext db, UserManager<Appl
             member.SecurityStamp = Guid.NewGuid().ToString("D");
             member.ConcurrencyStamp = Guid.NewGuid().ToString("D");
 
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             await transaction.CommitAsync(ct);
             return AdminStatusChange.Saved;
         }

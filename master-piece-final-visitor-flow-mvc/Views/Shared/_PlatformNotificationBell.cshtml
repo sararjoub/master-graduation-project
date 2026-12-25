@@ -1,0 +1,49 @@
+@model bool
+@inject NotificationSettings NotificationSettings
+@if (NotificationSettings.Enabled)
+{
+    var admin = Model;
+    var ar = Context.Request.Query["lang"] == "ar";
+    var root = admin ? "/Admin/Notifications" : "/Notifications";
+    var lang = ar ? "ar" : "en";
+    var theme = Context.Request.Query["theme"] == "dark" ? "dark" : "light";
+    var wave = Context.Request.Query["wave"] == "off" ? "off" : "on";
+    string T(string en, string arabic) => NotificationText.Choose(ar, en, arabic);
+    <div class="platform-notifications @(admin ? "platform-notifications--admin" : "")" data-platform-notifications
+         data-root="@root" data-lang="@lang" data-theme="@theme" data-wave="@wave"
+         data-label="@T("Notifications", "الإشعارات")" data-unread-label="@T("Unread notifications", "إشعارات غير مقروءة")"
+         data-empty="@T("You're all caught up.", "لا توجد إشعارات لعرضها.")"
+         data-loading="@T("Loading notifications…", "جارٍ تحميل الإشعارات…")"
+         data-error="@T("Notifications are temporarily unavailable.", "الإشعارات غير متاحة مؤقتًا.")"
+         data-expired="@T("Sign in again to view your notifications.", "سجّل الدخول مجددًا لعرض إشعاراتك.")"
+         data-mark="@T("Mark as read", "تحديد كمقروء")" data-new="@T("Unread", "غير مقروء")" data-no-translate>
+        <button class="platform-notifications__bell" type="button" aria-expanded="false"
+                aria-controls="platform-notification-panel" aria-label="@T("Notifications", "الإشعارات")"
+                data-notification-toggle>
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" />
+            </svg>
+            <span class="platform-notifications__badge" data-notification-badge hidden aria-hidden="true"></span>
+        </button>
+        <div id="platform-notification-panel" class="platform-notifications__panel" role="region"
+             aria-labelledby="platform-notification-heading" hidden>
+            <div class="platform-notifications__header">
+                <h2 id="platform-notification-heading">@T("Notifications", "الإشعارات")</h2>
+                <button type="button" class="platform-notifications__text-button" data-notification-read-all disabled>
+                    @T("Mark all as read", "تحديد الكل كمقروء")
+                </button>
+            </div>
+            <div class="platform-notifications__filters" role="group" aria-label="@T("Filter notifications", "تصفية الإشعارات")">
+                <button type="button" aria-pressed="true" data-notification-filter="all">@T("All", "الكل")</button>
+                <button type="button" aria-pressed="false" data-notification-filter="unread">@T("Unread", "غير مقروء")</button>
+            </div>
+            <p class="platform-notifications__empty" data-notification-status role="status"></p>
+            <ul class="platform-notifications__list" data-notification-list></ul>
+            <a class="platform-notifications__history" href="@NotificationText.WithPreferences(root + "/Index", lang, theme, wave)">
+                @T("View all notifications", "عرض كل الإشعارات")
+            </a>
+            <form method="post" data-notification-token hidden>@Html.AntiForgeryToken()</form>
+        </div>
+    </div>
+}

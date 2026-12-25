@@ -94,7 +94,7 @@ public sealed class PayPalCheckoutService(ApplicationDbContext db, SubscriptionP
             if (current.State == PayPalCheckoutState.AwaitingApproval)
             {
                 current.Evidence = PayPalEvidence.Unverified;
-                await db.SaveChangesAsync(ct);
+                await db.SaveWithNotificationsAsync(ct);
                 await review.CommitAsync(ct);
             }
             return true;
@@ -218,7 +218,7 @@ public sealed class PayPalCheckoutService(ApplicationDbContext db, SubscriptionP
         else
             return;
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveWithNotificationsAsync(ct);
         await tx.CommitAsync(ct);
     }
 

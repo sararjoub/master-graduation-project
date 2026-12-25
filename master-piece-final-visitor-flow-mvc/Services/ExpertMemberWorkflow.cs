@@ -122,7 +122,7 @@ public sealed class ExpertMemberWorkflow(ApplicationDbContext db, ExpertApplicat
                 Type = previousStatus is null ? ExpertApplicationEventType.Submitted : ExpertApplicationEventType.Resubmitted,
                 PreviousStatus = previousStatus, NewStatus = application.Status, ActorUserId = owner, CreatedAtUtc = now
             });
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             commitAttempted = true;
             await transaction.CommitAsync(ct);
             committed = true;
@@ -175,7 +175,7 @@ public sealed class ExpertMemberWorkflow(ApplicationDbContext db, ExpertApplicat
                 Type = ExpertApplicationEventType.Withdrawn, ActorUserId = owner, CreatedAtUtc = now
             });
             application.Status = ExpertApplicationStatus.Withdrawn;
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             await transaction.CommitAsync(ct);
             return new(ExpertWriteStatus.Saved, id);
         }

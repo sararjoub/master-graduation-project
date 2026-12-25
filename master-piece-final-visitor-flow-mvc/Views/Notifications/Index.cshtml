@@ -1,0 +1,44 @@
+@model NotificationPage
+@{
+    var ar = Model.Language == "ar";
+    ViewData["Title"] = ar ? "الإشعارات" : "Notifications";
+}
+@section Head {
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Skills Swap</title>
+    @if (Model.IsAdmin)
+    {
+        <partial name="~/Views/Admin/_AdminManagementHead.cshtml" />
+    }
+    else
+    {
+        <script src="~/js/site-preferences-init.js" asp-append-version="true"></script>
+        <link rel="stylesheet" href="~/css/shared.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/site-preferences.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/responsive-refinements.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/interface-polish.css" asp-append-version="true" />
+    }
+}
+@if (Model.IsAdmin)
+{
+    <div class="admin-layout">
+        <partial name="~/Views/Admin/_ExpertAdminSidebar.cshtml" />
+        <main class="admin-main">
+            <partial name="~/Views/Admin/_AdminManagementHeader.cshtml" />
+            <partial name="~/Views/Notifications/_NotificationHistory.cshtml" model="Model" />
+        </main>
+    </div>
+    <script src="~/Admin/admin-js/admin-shared.js" asp-append-version="true"></script>
+}
+else
+{
+    <partial name="_Navigation" />
+    <main><partial name="~/Views/Notifications/_NotificationHistory.cshtml" model="Model" /></main>
+    <partial name="_Footer2" />
+    <script src="~/js/site-ar.js" asp-append-version="true"></script>
+    <script src="~/js/site-preferences.js" asp-append-version="true"></script>
+    <script src="~/js/interface-polish.js" asp-append-version="true"></script>
+}
+

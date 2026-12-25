@@ -85,7 +85,7 @@ public sealed class ExpertBookingService(ApplicationDbContext db, ExpertEligibil
                 }
             };
             db.Add(booking);
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             if (!await ledger.TryRecordNewBookingAsync(booking.Id, learner, ct)) return new(null, SlotUnavailable);
             await transaction.CommitAsync(ct);
             return new(booking.Id, null);
@@ -132,7 +132,7 @@ public sealed class ExpertBookingService(ApplicationDbContext db, ExpertEligibil
             LearningSessionId = booking.LearningSessionId, ReviewerId = learner, ReviewedUserId = booking.TeacherId,
             Rating = (byte)rating, Comment = comment?.Trim(), CreatedAtUtc = clock.GetUtcNow().UtcDateTime
         });
-        await db.SaveChangesAsync(ct);
+        await db.SaveWithNotificationsAsync(ct);
         await transaction.CommitAsync(ct);
         return "Your expert session review was submitted.";
     }

@@ -1,4 +1,5 @@
 @inject SkillsSwap.Services.DefenseDemoMode DefenseDemo
+@inject NotificationSettings NotificationSettings
 @{
     var showAiChatbot = !DefenseDemo.Enabled &&
         !Context.Request.Path.StartsWithSegments("/Admin") &&
@@ -32,6 +33,11 @@
         <link rel="stylesheet" href="/css/ai-chatbot.css" asp-append-version="true">
     }
     <link rel="stylesheet" href="~/css/site-headings.css" asp-append-version="true">
+    @if (NotificationSettings.Enabled && User.Identity?.IsAuthenticated == true)
+    {
+        <link rel="stylesheet" href="~/css/platform-notifications.css" asp-append-version="true">
+        <script src="~/js/platform-notifications.js" asp-append-version="true" defer></script>
+    }
 </head>
 <body class="@ViewData["BodyClass"]">
     @if (DefenseDemo.Enabled)

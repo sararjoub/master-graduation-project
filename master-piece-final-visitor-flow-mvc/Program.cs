@@ -18,6 +18,10 @@ var defenseDemo = DefenseDemoMode.FromConfiguration(
     builder.Configuration.GetValue<bool>("DefenseDemo:Enabled"), builder.Environment.IsDevelopment());
 builder.Services.AddSingleton(defenseDemo);
 builder.Services.AddScoped<DefenseDemoSessionService>();
+builder.Services.AddSingleton(sp => new NotificationSettings(!defenseDemo.Enabled &&
+    sp.GetRequiredService<IConfiguration>().GetValue<bool>("Notifications:Enabled")));
+builder.Services.AddScoped<NotificationInbox>();
+builder.Services.AddHostedService<NotificationReminderWorker>();
 if (defenseDemo.Enabled)
 {
     builder.Configuration["AccountEmail:EnableDevelopmentPreview"] = "true";
@@ -263,6 +267,28 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 var app = builder.Build();
+var notifications = app.Services.GetRequiredService<NotificationSettings>();
+
+if (notifications.Enabled)
+{
+    using var notificationScope = app.Services.CreateScope();
+    var db = notificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    try
+    {
+        if (!await db.Database.SqlQueryRaw<int>(
+                "SELECT CASE WHEN OBJECT_ID(N'dbo.PlatformNotifications', N'U') IS NULL THEN 0 ELSE 1 END AS [Value]")
+            .AnyAsync(value => value == 1))
+        {
+            notifications.DisableUntilRestart();
+            app.Logger.LogWarning("Platform notifications are disabled until the notification migration is applied.");
+        }
+    }
+    catch (System.Data.Common.DbException ex)
+    {
+        notifications.DisableUntilRestart();
+        app.Logger.LogWarning("Platform notifications are unavailable ({ErrorType}).", ex.GetType().Name);
+    }
+}
 
 using (var scope = app.Services.CreateScope())
 {

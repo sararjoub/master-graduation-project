@@ -1,0 +1,98 @@
+@model NotificationPage
+@inject TimeProvider Clock
+@using System.Globalization
+@{
+    var ar = Model.Language == "ar";
+    string T(string en, string arabic) => NotificationText.Choose(ar, en, arabic);
+    string Link(string path) => NotificationText.WithPreferences(Model.Root + "/" + path, Model.Language, Model.Theme, Model.Wave);
+    string PageLink(int page) => Link($"Index?page={page}&unread={Model.UnreadOnly}&kind={Model.Kind}");
+    var heading = T("Notifications", "الإشعارات");
+}
+<section class="platform-inbox" aria-labelledby="platform-inbox-heading" data-no-translate>
+    <header class="platform-inbox__heading">
+        <div>
+            <h1 id="platform-inbox-heading">@heading</h1>
+            <p>@T("Updates about your activity on Skills Swap.", "تحديثات نشاطك على منصة Skills Swap.")</p>
+        </div>
+        <form action="@Link("ReadAll")" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="unread" value="@Model.UnreadOnly.ToString().ToLowerInvariant()" />
+            <input type="hidden" name="kind" value="@Model.Kind" />
+            <button type="submit" class="platform-notifications__text-button">@T("Mark all as read", "تحديد الكل كمقروء")</button>
+        </form>
+    </header>
+    <form action="@(Model.Root + "/Index")" method="get" class="platform-inbox__filters">
+        <input type="hidden" name="lang" value="@Model.Language" />
+        <input type="hidden" name="theme" value="@Model.Theme" />
+        <input type="hidden" name="wave" value="@Model.Wave" />
+        <label>
+            @T("Read status", "حالة القراءة")
+            <select name="unread">
+                <option value="false" selected="@(!Model.UnreadOnly)">@T("All", "الكل")</option>
+                <option value="true" selected="@(Model.UnreadOnly)">@T("Unread", "غير مقروء")</option>
+            </select>
+        </label>
+        @if (Model.IsAdmin)
+        {
+            <label>
+                @T("Notification type", "نوع الإشعار")
+                <select name="kind">
+                    <option value="">@T("All types", "كل الأنواع")</option>
+                    @foreach (var type in Model.Types)
+                    {
+                        <option value="@type.Kind" selected="@(type.Kind == Model.Kind)">@type.Title</option>
+                    }
+                </select>
+            </label>
+        }
+        <button type="submit" class="platform-notifications__text-button">@T("Filter", "تصفية")</button>
+    </form>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="platform-notifications__empty">@T("You're all caught up.", "لا توجد إشعارات لعرضها.")</p>
+    }
+    else
+    {
+        <ul class="platform-notifications__list">
+            @foreach (var item in Model.Rows)
+            {
+                <li class="platform-notifications__item @(item.Unread ? "is-unread" : "")">
+                    <form action="@Link("Open")" method="post" class="platform-notifications__open-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@item.Id" />
+                        <button type="submit" class="platform-notifications__entry">
+                            <span class="platform-notifications__icon"><partial name="_NotificationIcon" model="item.Icon" /></span>
+                            <span class="platform-notifications__copy">
+                                <strong>@item.Title</strong>
+                                <span>@item.Description</span>
+                                <time datetime="@item.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture)">
+                                    @NotificationText.Relative(item.CreatedAtUtc, Clock.GetUtcNow(), ar)
+                                </time>
+                                @if (item.Unread) { <span class="platform-notifications__sr">@T("Unread", "غير مقروء")</span> }
+                            </span>
+                        </button>
+                    </form>
+                    @if (item.Unread)
+                    {
+                        <form action="@Link("Read")" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <input type="hidden" name="unread" value="@Model.UnreadOnly.ToString().ToLowerInvariant()" />
+                            <input type="hidden" name="kind" value="@Model.Kind" />
+                            <input type="hidden" name="page" value="@Model.Page" />
+                            <button type="submit" class="platform-notifications__text-button">@T("Mark as read", "تحديد كمقروء")</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (Model.Page > 1 || Model.HasMore)
+    {
+        <nav class="platform-inbox__pages" aria-label="@T("Notification pages", "صفحات الإشعارات")">
+            @if (Model.Page > 1) { <a href="@PageLink(Model.Page - 1)">@T("Previous", "السابق")</a> }
+            <span>@T("Page", "صفحة") @Model.Page</span>
+            @if (Model.HasMore) { <a href="@PageLink(Model.Page + 1)">@T("Next", "التالي")</a> }
+        </nav>
+    }
+</section>

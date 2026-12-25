@@ -522,13 +522,20 @@ public partial class AccountController(
         user.FullName = model.FullName.Trim();
         user.Location = model.Location?.Trim();
         user.Bio = model.Bio?.Trim();
+        var firstCompletion = db.NotificationsEnabled && !user.IsProfileComplete;
         user.IsProfileComplete = true;
 
+        await using var registration = firstCompletion ? await db.Database.BeginTransactionAsync() : null;
         await db.UserSkills.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();
         db.UserSkills.AddRange(model.LearnSkillIds.Select(id => new UserSkill { UserId = user.Id, SkillId = id, Intent = SkillIntent.Learn, Level = SkillLevel.Beginner }));
         db.UserSkills.AddRange(model.TeachSkillIds.Select(id => new UserSkill { UserId = user.Id, SkillId = id, Intent = SkillIntent.Teach, Level = SkillLevel.Intermediate }));
-        await userManager.UpdateAsync(user);
+        var profileUpdate = await userManager.UpdateAsync(user);
         await db.SaveChangesAsync();
+        if (registration is not null)
+        {
+            if (profileUpdate.Succeeded) await db.MemberRegisteredAsync(user.Id, HttpContext.RequestAborted);
+            await registration.CommitAsync();
+        }
         if (TempData["MembershipPeriod"] is int selected && Enum.IsDefined((BillingPeriod)selected))
             return RedirectToAction("SubscriptionCheckout", "Membership", new { period = (BillingPeriod)selected });
         return Redirect("/Account/Welcome?mode=member");

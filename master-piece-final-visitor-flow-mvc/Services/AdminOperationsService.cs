@@ -148,7 +148,7 @@ public sealed class AdminOperationsService(ApplicationDbContext db, TimeProvider
         var item=await db.Subscriptions.FindAsync(id); if(item is null)return false;
         if(item.Status is SubscriptionStatus.Cancelled or SubscriptionStatus.Expired)return true;
         if (item.Status == SubscriptionStatus.Pending) return false;
-        item.Status=SubscriptionStatus.Cancelled; item.AutoRenew=false; await db.SaveChangesAsync();
+        item.Status=SubscriptionStatus.Cancelled; item.AutoRenew=false; await db.SaveWithNotificationsAsync();
         await tx.CommitAsync();
         return true;
     }

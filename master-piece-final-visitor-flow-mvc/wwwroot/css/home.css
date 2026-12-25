@@ -92,6 +92,8 @@ ul {
 
 
 .navbar {
+    margin: .45rem clamp(.25rem, 1.3vw, 1.5rem);
+    border-radius: 999px;
     /*  الخلفية الزجاجية  */
     background: rgba(255, 255, 255, 0.75);
     
@@ -109,10 +111,14 @@ ul {
     
     /* التثبيت  */
     position: sticky;
-    top: 0;
+    top: .45rem;
     z-index: 100;
     padding: 16px 0;
     transition: all 0.4s ease;
+}
+
+@media (max-width: 380px) {
+    .navbar { margin-inline: 0; }
 }
 
 .nav-container {

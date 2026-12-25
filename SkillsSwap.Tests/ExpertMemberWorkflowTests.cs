@@ -255,6 +255,48 @@ public sealed partial class ExpertMemberWorkflowTests
         Assert.Equal(ExpertWriteStatus.Conflict, (await fixture.WithdrawDirectAsync(await fixture.VersionAsync())).Status);
     }
 
+    [NotificationSqlFact]
+    public async Task Expert_submission_decisions_and_booking_create_scoped_notifications()
+    {
+        var clock = new ExpertSessionClock();
+        await using var fixture = await Fixture.CreateAsync(ready: true, clock: clock, notifications: true);
+        using var expert = fixture.Client();
+        using var admin = fixture.AdminClient();
+
+        var submitted = await fixture.SubmitDirectAsync();
+        Assert.Equal(ExpertWriteStatus.Saved, submitted.Status);
+        var applicationId = submitted.ApplicationId!.Value;
+        var review = $"/Admin/ExpertApplications/Details?id={applicationId}";
+        await Decide(admin, applicationId, await admin.GetStringAsync(review), "NeedsInformation", "Please update the qualification evidence.");
+        Assert.Equal(ExpertWriteStatus.Saved, (await fixture.SubmitDirectAsync(await fixture.VersionAsync())).Status);
+        await Decide(admin, applicationId, await admin.GetStringAsync(review), "Approved", null);
+
+        var day = DateTime.UtcNow.Date.AddDays(1);
+        await fixture.PrepareBookingTestAsync(day, jordanSchedule: true);
+        using var scope = fixture.Host.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ExpertBookingService>();
+        var request = new ExpertBookingInput { ExpertId = fixture.OwnerId, SkillId = fixture.Skill,
+            Start = new DateTimeOffset(day.AddHours(9)), ConfirmationKey = Guid.NewGuid(), AcceptPolicy = true };
+        var booking = await service.ConfirmAsync(fixture.Other, request, default);
+        Assert.NotNull(booking.Id);
+        Assert.Equal(booking.Id, (await service.ConfirmAsync(fixture.Other, request, default)).Id);
+
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var applicant = await db.PlatformNotifications.AsNoTracking().Where(n =>
+            n.RecipientId == fixture.OwnerId && n.SkillId == fixture.Skill).ToListAsync();
+        Assert.Equal(2, applicant.Count(n => n.Kind == NotificationKind.ExpertSubmitted));
+        Assert.Single(applicant, n => n.Kind == NotificationKind.ExpertNeedsInformation);
+        Assert.Single(applicant, n => n.Kind == NotificationKind.ExpertApproved);
+        Assert.Single(applicant, n => n.Kind == NotificationKind.ExpertBookingConfirmed);
+        Assert.Equal(2, await db.PlatformNotifications.CountAsync(n => n.RecipientId == fixture.ReviewerId &&
+            n.Kind == NotificationKind.ExpertReviewPending && n.RelatedId == applicationId));
+        Assert.Equal(1, await db.PlatformNotifications.CountAsync(n => n.RecipientId == fixture.Other &&
+            n.Kind == NotificationKind.ExpertBookingConfirmed));
+        var text = await new NotificationInbox(db, clock).ListAsync(fixture.OwnerId, NotificationAudience.Member,
+            false, NotificationKind.ExpertNeedsInformation, false, 0, 20, default);
+        Assert.DoesNotContain("qualification evidence", Assert.Single(text).Description);
+    }
+
     [SqlServerExpertFoundationFact]
     public async Task Admin_HTTP_reviews_current_revision_and_owner_sees_audited_decisions()
     {
@@ -3605,7 +3647,7 @@ public sealed partial class ExpertMemberWorkflowTests
         private bool academicFixture;
         private bool acceptanceFixture;
 
-        public static async Task<Fixture> CreateAsync(bool ready, bool kestrel = false, bool localMode = false, TimeProvider? clock = null, bool defenseDemo = false, bool chatPdf = false, bool academic = false, HttpMessageHandler? academicHandler = null, bool academicAcceptance = false, int academicTimeout = 90, IAccountEmailSender? accountMail = null)
+        public static async Task<Fixture> CreateAsync(bool ready, bool kestrel = false, bool localMode = false, TimeProvider? clock = null, bool defenseDemo = false, bool chatPdf = false, bool academic = false, HttpMessageHandler? academicHandler = null, bool academicAcceptance = false, int academicTimeout = 90, IAccountEmailSender? accountMail = null, bool notifications = false)
         {
             const string chatDatabase = "SkillsSwap_Phase09C_Integration";
             var academicDatabase = academicAcceptance ? "SkillsSwap_Phase10D_Integration" : "SkillsSwap_Phase10C_Integration";
@@ -3616,6 +3658,9 @@ public sealed partial class ExpertMemberWorkflowTests
             var phase13 = !defenseDemo && Environment.GetEnvironmentVariable("SKILLSWAP_PHASE13B1_SQL") == "1";
             if (phase13)
                 connectionString = $"Server=localhost;Database={phase13Database};Integrated Security=True;TrustServerCertificate=True";
+            const string notificationDatabase = "SkillsSwap_NotificationVerification_20261224";
+            if (notifications)
+                connectionString = $"Server=localhost;Database={notificationDatabase};Integrated Security=True;TrustServerCertificate=True";
             await using var connection = new SqlConnection(connectionString);
             await connection.OpenAsync();
             await using var guard = connection.CreateCommand();
@@ -3625,7 +3670,7 @@ public sealed partial class ExpertMemberWorkflowTests
                   OR (SELECT COUNT(*) FROM dbo.AspNetRoles WHERE NormalizedName IN ('MEMBER','ADMIN')) <> 2
                     THROW 51000, 'Isolated Phase 07C database or Identity fixture unavailable.', 1;
                 """;
-            guard.Parameters.AddWithValue("@database", phase13 ? phase13Database : defenseDemo ? DefenseDemoMode.DatabaseName : academic ? academicDatabase : chatPdf ? chatDatabase : "SkillsSwap_Phase07B_Integration");
+            guard.Parameters.AddWithValue("@database", notifications ? notificationDatabase : phase13 ? phase13Database : defenseDemo ? DefenseDemoMode.DatabaseName : academic ? academicDatabase : chatPdf ? chatDatabase : "SkillsSwap_Phase07B_Integration");
             await guard.ExecuteNonQueryAsync();
             var fixture = new Fixture { fixtureConnection = connectionString, academicFixture = academic, acceptanceFixture = academicAcceptance };
             try
@@ -3638,6 +3683,7 @@ public sealed partial class ExpertMemberWorkflowTests
                     builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
                     {
                                                 ["ConnectionStrings:DefaultConnection"] = defenseDemo ? Connection : connectionString,
+                        ["Notifications:Enabled"] = notifications.ToString(),
                         ["ChatPdf:AllowDevelopmentUpload"] = chatPdf.ToString(),
                         ["ChatPdf:AllowDefenseDemoUpload"] = "false",
                         ["AcademicPath:Enabled"] = academic.ToString(),

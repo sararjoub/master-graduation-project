@@ -20,7 +20,7 @@ public sealed class ContactMessagesService(ApplicationDbContext db, TimeProvider
         db.ContactMessages.Add(message);
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             return SaveResult.Saved;
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })

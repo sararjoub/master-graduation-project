@@ -58,7 +58,7 @@ public sealed class PeerRequestService(ApplicationDbContext db, TimeProvider? cl
                 CreatedAtUtc = DateTime.UtcNow, Status = RequestStatus.Pending, IsExpertBooking = false
             };
             db.LearningRequests.Add(request);
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             await transaction.CommitAsync(ct);
             return (request.Id, null);
         }
@@ -135,6 +135,7 @@ public sealed class PeerRequestService(ApplicationDbContext db, TimeProvider? cl
             (next == RequestStatus.Cancelled && r.LearnerId == actor ||
             (next == RequestStatus.Accepted || next == RequestStatus.Declined) && r.TeacherId == actor))
             .ExecuteUpdateAsync(set => set.SetProperty(r => r.Status, next).SetProperty(r => r.RespondedAtUtc, (DateTime?)now), ct);
+        if (updated == 1) await db.PeerResponseAsync(request, next, ct);
         await transaction.CommitAsync(ct);
         return updated == 1 ? null : "This request has already been processed.";
     }

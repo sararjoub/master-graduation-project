@@ -22,12 +22,13 @@
                 <span>@T("Log out", "تسجيل الخروج")</span>
             </button>
         </form>
+        <partial name="_PlatformNotificationBell" model="true" />
         <details class="admin-sidebar-settings" data-no-translate>
             <summary aria-label="@T("Display settings", "إعدادات العرض")" title="@T("Display settings", "إعدادات العرض")">
                 <partial name="_AdminIcon" model="@("settings")" />
             </summary>
             <div class="admin-settings-panel">
-                <strong>@T("Language", "اللغة")</strong>
+                <strong><span class="site-language-icon" aria-hidden="true"></span>@T("Language", "اللغة")</strong>
                 <div class="admin-settings-options">
                     <a href="@Preference("lang", "en")" data-admin-preference="lang" aria-current="@(!ar ? "true" : null)" lang="en">English</a>
                     <a href="@Preference("lang", "ar")" data-admin-preference="lang" aria-current="@(ar ? "true" : null)" lang="ar">العربية</a>

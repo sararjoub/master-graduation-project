@@ -112,7 +112,7 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
         payment.Status = QuoteStale(payment, now, tail) ? PaymentStatus.Cancelled : gateway.Process(choice);
         if (payment.Status == PaymentStatus.Paid) Activate(sub, tail ?? now, now);
         else sub.Status = SubscriptionStatus.Cancelled;
-        await db.SaveChangesAsync(ct);
+        await db.SaveWithNotificationsAsync(ct);
         await tx.CommitAsync(ct);
         return true;
     }
@@ -168,7 +168,7 @@ public sealed class SubscriptionPayments(ApplicationDbContext db, TimeProvider c
             Allocate(sub, now);
             if (sub.EndsAtUtc <= now) sub.Status = SubscriptionStatus.Expired;
         }
-        await db.SaveChangesAsync(ct);
+        await db.SaveWithNotificationsAsync(ct);
         await tx.CommitAsync(ct);
     }
 

@@ -73,7 +73,7 @@ public sealed class ExpertSettlementService(ApplicationDbContext db, PeerSession
         if (await Disputes.AnyAsync(d => d.ExpertBookingId == id, ct))
             return "A dispute already exists for this booking.";
         db.Add(new ExpertDispute { ExpertBookingId = id, LearnerSubmitterId = learner, SubmittedAtUtc = now, Reason = reason });
-        await db.SaveChangesAsync(ct);
+        await db.SaveWithNotificationsAsync(ct);
         await transaction.CommitAsync(ct);
         return "Your dispute was submitted for administrator review.";
     }
@@ -102,7 +102,7 @@ public sealed class ExpertSettlementService(ApplicationDbContext db, PeerSession
             session.CancelledAtUtc = now;
             session.CancellationReason = reason;
             db.Add(new ExpertDispute { ExpertBookingId = id, OpenedByAdministratorId = administrator, SubmittedAtUtc = now, Reason = reason });
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             await transaction.CommitAsync(ct);
             return "Exceptional expert cancellation recorded. Resolve the pending earning after the dispute window.";
         }
@@ -131,7 +131,7 @@ public sealed class ExpertSettlementService(ApplicationDbContext db, PeerSession
         dispute.DecidedAtUtc = now;
         if (decision == ExpertDisputeDecision.ExpertAbsent)
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
             if (!await ledger.TryResolveFailedBookingAsync(id, earning.Booking.LearnerId, ct))
                 return "The decision and credit update could not be recorded. Try again.";
         }
@@ -139,7 +139,7 @@ public sealed class ExpertSettlementService(ApplicationDbContext db, PeerSession
         {
             earning.State = decision == ExpertDisputeDecision.ExpertFulfilled ? ExpertEarningState.Earned : ExpertEarningState.Voided;
             earning.SettledAtUtc = now;
-            await db.SaveChangesAsync(ct);
+            await db.SaveWithNotificationsAsync(ct);
         }
         await transaction.CommitAsync(ct);
         return "Settlement decision recorded.";
